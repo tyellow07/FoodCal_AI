@@ -250,3 +250,21 @@ CLI 的 validation YOLO 路徑會寫入私有 audit 並要求 validation 核准�
 - 六種語言都有翻譯（`recog.recipes_head`、`meta.in_dish`、`start.lead`）。
 - **測試**：`tests/test_demo_ui.py` 新增菜名、食譜和「屬於…」的顯示（含切換英文、全部暫時取消）；`tests/test_gemini_vision.py` 新增兩層答案的解析；`tests/test_recognition_eval.py` 新增同一道菜的食材合回一道。
 
+
+## 手動加食材、改正認錯的食物（2026-12-02）
+
+辨識改成逐一食材後，「＋ 加一道菜」仍只列 25 種整道菜（Roboflow 15 類、3 種標註類別、7 種飲料），226 種食材表裡的豆腐、高麗菜、
+雞肉都加不進去；Gemini 認錯一樣食物時，也只能取消它，沒辦法換成對的。現在（`app.manual_food_choice`、`app.manual_food_box`、
+`portions.manual_ingredient`）：
+
+- **要加什麼**：預設「一樣食材」，選食材（可以打字找，226 種）、怎麼煮（16 種烹調方式）和看起來的樣子
+  （堆起來、平鋪、整顆／整塊、裝在碗裡、裝在杯裡）。和 Gemini 的食材一樣帶組成與烹調方式，所以營養模型照算，看不到的油糖照樣
+  分開顯示；堆起來／平鋪用 `docs/rough_volume_estimation_v0.md` 第 10 節的厚度，碗和杯子用容器的體積。也可以改選「一整道菜」，就是原本的 25 種。
+- **改正認錯的食物**：先在它旁邊勾「暫時取消」，再按「＋ 加一道菜」；有暫時取消的食物時，多一個「框」的選項，可以「沿用『照燒雞』的框」，
+  不必重畫。例：Gemini 把滷豆腐認成雞肉 → 取消雞肉 → 加「豆腐、滷／紅燒、平鋪」並沿用雞肉的框。
+- 手動加的食材名稱由食材表的鍵決定，切換語言會跟著換。
+- 六種語言都有翻譯（`pick.kind*`、`pick.which_ingredient`、`pick.how_cooked`、`pick.look`、`look.*`、`pick.box_*`）。
+- **測試**：`tests/test_demo_ui.py` 新增改正流程（取消 → 加豆腐 → 沿用框 → 有熱量 → 切英文）與整道菜選項；`tests/test_rough_volume.py`
+  新增手動食材的份量與熱量；`tests/test_i18n.py` 新增名稱跟著語言。
+- **實測**：headless Chrome 預覽腳本（假辨識結果，沒有送給 Gemini）看過 1280 px 中文和 360 px 越南文，新選項會換行、沒有左右捲動。
+- **已知限制（原本就有）**：拖曳框選的照片寬 540 px，手機上右邊會被切掉，只能框左邊的部分；要做手機版框選得另外處理。

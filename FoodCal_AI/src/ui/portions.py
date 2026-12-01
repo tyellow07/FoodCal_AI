@@ -9,7 +9,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from src.portion.multi_view import multi_view_volume
-from src.portion.nutrition_model import DEFAULT_COMPONENTS, energy_for_grams, food_nutrition
+from src.portion.nutrition_model import COOKING_METHODS, DEFAULT_COMPONENTS, INGREDIENTS, energy_for_grams, food_nutrition
 from src.portion.rough_volume import REFERENCE_COLUMNS, kcal_for_grams, load_food_reference, rough_portion
 from .explain import dish_name
 from .i18n import t
@@ -40,6 +40,30 @@ def read_food_reference_csv(path):
         if tuple(reader.fieldnames or ()) != REFERENCE_COLUMNS:
             raise ValueError('food_reference_columns_mismatch')
         return load_food_reference(list(reader))
+
+
+# How a hand-added ingredient lies, as the add-a-dish picker offers it: on a plate heaped, flat or whole (the shapes
+# Gemini reports), or filling a bowl or a cup (then the container's volume is used, as for Gemini's bowls and cups).
+LOOKS = ('mound', 'flat', 'whole', 'bowl', 'cup')
+
+
+def manual_ingredient(key, method, look):
+    """A hand-added food made of one ingredient of the nutrition table, cooked one way, measured as look says.
+
+    Returns the item fields without detection_id and bounding_box. Like Gemini's ingredients it carries its
+    composition and cooking method, so the nutrition model counts it; its class_name never matches a dish template,
+    so its volume comes from the container and the look.
+    """
+    if key not in INGREDIENTS:
+        raise ValueError('unknown_ingredient: ' + str(key))
+    if look not in LOOKS:
+        raise ValueError('unknown_look: ' + str(look))
+    container = look if look in ('bowl', 'cup') else 'plate'
+    item = {'class_name': 'ingredient_' + key, 'ingredient': key, 'components': [(key, 100)],
+            'cooking_method': method if method in COOKING_METHODS else 'none', 'container': container}
+    if container == 'plate':
+        item['shape'] = look
+    return item
 
 
 def _point(value):

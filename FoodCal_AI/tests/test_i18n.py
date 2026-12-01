@@ -118,6 +118,10 @@ class TranslatedTextTests(LanguageScope):
         old = {'detection_id': 'G2', 'class_name': 'cooked_rice_region', 'display_name': '白飯'}  # no names yet
         set_language('ko')
         self.assertEqual(dish_name(old), '밥 (熟米飯)')
+        by_hand = {'detection_id': 'M1', 'class_name': 'ingredient_tofu', 'ingredient': 'tofu'}  # named by its key
+        self.assertEqual(dish_name(by_hand), '두부')
+        set_language('zh-TW')
+        self.assertEqual(dish_name(by_hand), INGREDIENTS['tofu'][0])
         set_language(DEFAULT)
         self.assertEqual(dish_name(old), '白飯')
         set_language('vi')

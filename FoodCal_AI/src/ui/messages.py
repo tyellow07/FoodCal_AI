@@ -365,9 +365,11 @@ MESSAGES = {
                        'Klik keempat sudut kartu mahasiswa di foto (boleh miring); dipakai untuk menghitung porsi',
                        'Bấm vào bốn góc thẻ sinh viên trên ảnh (thẻ nằm nghiêng cũng được); dùng để quy đổi khẩu phần'),
     'btn.add_dish': _('＋ 加一道菜', '+ Add a dish', '＋ 料理を追加', '+ 요리 추가', '+ Tambah hidangan', '+ Thêm món'),
-    'btn.add_help': _('Gemini 漏掉的菜，自己在照片上框出來', 'Box a dish Gemini missed on the photo yourself',
-                      'Gemini が見落とした料理を、写真の上で自分で囲みます', 'Gemini가 놓친 요리를 사진 위에 직접 표시합니다',
-                      'Tandai sendiri di foto hidangan yang terlewat oleh Gemini', 'Tự khoanh trên ảnh món mà Gemini bỏ sót'),
+    'btn.add_help': _('Gemini 漏掉或認錯的食物，自己在照片上框出來', 'Box a food Gemini missed or named wrong on the photo yourself',
+                      'Gemini が見落とした・間違えた食べ物を、写真の上で自分で囲みます',
+                      'Gemini가 놓치거나 잘못 알아본 음식을 사진 위에 직접 표시합니다',
+                      'Tandai sendiri di foto makanan yang terlewat atau salah dikenali Gemini',
+                      'Tự khoanh trên ảnh món mà Gemini bỏ sót hoặc nhận sai'),
     'plate_mode.card': _('標學生證', 'Mark the card', '学生証を指定', '학생증 표시', 'Tandai kartu', 'Đánh dấu thẻ'),
     'plate_mode.add': _('加一道菜', 'Add a dish', '料理を追加', '요리 추가', 'Tambah hidangan', 'Thêm món'),
     'pick.card_lead': _(
@@ -383,14 +385,40 @@ MESSAGES = {
     'pick.corners_status': _('已點 {n}/4 個角', '{n} of 4 corners', '{n}/4 隅', '{n}/4 모서리', '{n} dari 4 sudut', '{n}/4 góc'),
     'pick.corners_reset': _('重點', 'Start over', 'やり直す', '다시 찍기', 'Ulangi', 'Làm lại'),
     'pick.add_lead': _(
-        '選菜名，再在照片上拖曳框住這道菜（碗裝的菜框整個碗口）。',
-        'Pick the dish, then drag a box around it on the photo (for a bowl, box the whole rim).',
-        '料理名を選び、写真の上でドラッグしてその料理を囲みます（お椀の料理は口全体を囲む）。',
-        '요리 이름을 고른 뒤 사진 위에서 드래그해 그 요리를 표시하세요(그릇에 담긴 요리는 그릇 입구 전체).',
-        'Pilih nama hidangan, lalu seret kotak di sekelilingnya pada foto (untuk mangkuk, tandai seluruh bibir mangkuk).',
-        'Chọn tên món, rồi kéo khung quanh món đó trên ảnh (món trong bát thì khoanh cả miệng bát).'),
+        '選一樣食材和它怎麼煮（或一整道菜），再在照片上拖曳框住它（碗裝、杯裝的框整個口）。Gemini 認錯的食物：先在它旁邊勾'
+        '「暫時取消」，再到這裡加對的，可以沿用它的框。',
+        'Pick an ingredient and how it is cooked (or a whole dish), then drag a box around it on the photo (for a bowl '
+        'or cup, box the whole rim). For a food Gemini named wrong: tick "Skip for now" beside it first, then add the '
+        'right one here; you can reuse its box.',
+        '食材と調理法（または料理まるごと）を選び、写真の上でドラッグして囲みます（お椀やカップは口全体）。Gemini が間違えた'
+        '食べ物は、先にその横の「一時的に外す」にチェックし、ここで正しいものを追加します。その枠をそのまま使えます。',
+        '식재료와 조리 방법(또는 요리 하나 전체)을 고른 뒤 사진 위에서 드래그해 표시하세요(그릇·컵은 입구 전체). Gemini가 잘못 '
+        '알아본 음식은 먼저 옆의 "잠시 빼기"를 체크하고 여기서 맞는 것을 추가하세요. 그 상자를 그대로 쓸 수 있습니다.',
+        'Pilih bahan dan cara memasaknya (atau satu hidangan utuh), lalu seret kotak di sekelilingnya pada foto (untuk '
+        'mangkuk atau gelas, tandai seluruh bibirnya). Untuk makanan yang salah dikenali Gemini: centang "Lewati dulu" '
+        'di sebelahnya, lalu tambahkan yang benar di sini; kotaknya bisa dipakai lagi.',
+        'Chọn nguyên liệu và cách nấu (hoặc cả một món), rồi kéo khung quanh nó trên ảnh (bát hoặc cốc thì khoanh cả '
+        'miệng). Món Gemini nhận sai: đánh dấu "Tạm bỏ" bên cạnh món đó trước, rồi thêm món đúng ở đây; có thể dùng lại '
+        'khung của nó.'),
+    'pick.kind': _('要加什麼', 'What to add', '追加するもの', '추가할 것', 'Yang ditambahkan', 'Thêm gì'),
+    'pick.kind_ingredient': _('一樣食材', 'One ingredient', '食材を 1 つ', '식재료 하나', 'Satu bahan', 'Một nguyên liệu'),
+    'pick.kind_dish': _('一整道菜', 'A whole dish', '料理まるごと', '요리 하나 전체', 'Satu hidangan utuh', 'Cả một món'),
     'pick.which_dish': _('哪一道菜', 'Which dish', 'どの料理', '어떤 요리', 'Hidangan apa', 'Món nào'),
-    'btn.add_this': _('加入這道菜', 'Add this dish', 'この料理を追加', '이 요리 추가', 'Tambahkan hidangan ini', 'Thêm món này'),
+    'pick.which_ingredient': _('哪一樣食材（可以打字找）', 'Which ingredient (type to search)', 'どの食材（入力して検索）',
+                               '어떤 식재료(입력해서 검색)', 'Bahan apa (ketik untuk mencari)', 'Nguyên liệu nào (gõ để tìm)'),
+    'pick.how_cooked': _('怎麼煮的', 'How it is cooked', '調理法', '조리 방법', 'Cara dimasak', 'Cách nấu'),
+    'pick.look': _('看起來', 'How it lies', '盛り付け', '담긴 모양', 'Bentuknya', 'Trông như thế nào'),
+    'look.mound': _('堆起來', 'Heaped', '山盛り', '수북이', 'Menumpuk', 'Chất đống'),
+    'look.flat': _('平鋪', 'Flat', '平たく', '납작하게', 'Datar', 'Trải phẳng'),
+    'look.whole': _('整顆／整塊', 'Whole piece', '丸ごと', '통째로', 'Utuh', 'Nguyên miếng'),
+    'look.bowl': _('裝在碗裡', 'In a bowl', 'お椀に入っている', '그릇에 담김', 'Dalam mangkuk', 'Trong bát'),
+    'look.cup': _('裝在杯裡', 'In a cup', 'カップに入っている', '컵에 담김', 'Dalam gelas', 'Trong cốc'),
+    'pick.box_source': _('框', 'Box', '枠', '상자', 'Kotak', 'Khung'),
+    'pick.box_draw': _('自己在照片上框', 'Draw it on the photo', '写真の上で囲む', '사진 위에 직접 그리기', 'Gambar di foto',
+                       'Tự khoanh trên ảnh'),
+    'pick.box_reuse': _('沿用「{name}」的框', 'Use the box of "{name}"', '「{name}」の枠を使う', '"{name}"의 상자 사용',
+                        'Pakai kotak "{name}"', 'Dùng khung của "{name}"'),
+    'btn.add_this': _('加入', 'Add', '追加', '추가', 'Tambahkan', 'Thêm'),
 
     # ---- Recognised dishes and grams -------------------------------------------------------------------------
     'recog.none': _('沒有找到食物', 'No food found', '料理が見つかりません', '음식을 찾지 못했습니다',

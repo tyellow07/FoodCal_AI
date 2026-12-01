@@ -11,7 +11,7 @@ from src.portion.rough_volume import (FOOD_TEMPLATES, GENERIC_TEMPLATES, REFEREN
                                       cm_per_px, kcal_for_grams, load_food_reference, rough_portion, rough_volume)
 from src.ui.adapter import draw_predictions
 from src.ui.explain import FOOD_NAMES
-from src.ui.portions import note_text, portion_rows, range_text, read_food_reference_csv
+from src.ui.portions import LOOKS, manual_ingredient, note_text, portion_rows, range_text, read_food_reference_csv
 
 CARD = [100, 100, 956, 639.8]  # 856 x 539.8 px: exactly 0.01 cm per pixel
 
@@ -162,6 +162,25 @@ class PortionRowsTests(unittest.TestCase):
         self.assertEqual(rows[0]['notes'], [])
         self.assertGreater(rows[1]['hidden_kcal']['high'], rows[1]['hidden_kcal']['low'])  # soup oil range
         self.assertEqual(total['mid'], total['visible']['mid'] + total['hidden']['mid'])
+
+    def test_hand_added_ingredient_counts_like_a_recognised_one(self):
+        """An ingredient added by hand (tofu, braised, laid flat) is measured and counted by the nutrition model."""
+        tofu = {'detection_id': 'M2', **manual_ingredient('tofu', 'braised', 'flat'),
+                'bounding_box': dict(zip(('x_min', 'y_min', 'x_max', 'y_max'), (0, 0, 1000, 1000)))}
+        [row], total, missing = portion_rows([tofu], CARD, {}, {})
+        self.assertEqual(missing, [])
+        self.assertEqual(row['volume_ml'], rough_volume('x', [0, 0, 1000, 1000], CARD, 'plate', 'flat')['volume_ml'])
+        self.assertEqual(row['grams']['mid'], row['volume_ml']['mid'])  # TFDA tofu row: density 1.0
+        self.assertEqual(row['kcal']['mid'], (row['grams']['mid'] * Decimal('0.88')).quantize(Decimal('1')))  # 88 kcal
+        self.assertGreater(row['hidden_kcal']['high'], 0)  # braising sugar, recipe-based
+        self.assertEqual(row['name'], '豆腐')
+        bowl = manual_ingredient('clear_broth', 'soup', 'bowl')
+        self.assertEqual((bowl['container'], 'shape' in bowl), ('bowl', False))
+        self.assertEqual(manual_ingredient('tofu', 'no_such_method', 'mound')['cooking_method'], 'none')
+        for bad in (('unicorn', 'none', 'flat'), ('tofu', 'none', 'sideways')):
+            with self.assertRaises(ValueError):
+                manual_ingredient(*bad)
+        self.assertEqual(set(LOOKS), {'mound', 'flat', 'whole', 'bowl', 'cup'})
 
     def test_with_a_card_rough_values_and_total(self):
         rows, total, missing = portion_rows(self.items, CARD, self.table, {1: None})

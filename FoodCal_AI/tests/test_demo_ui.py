@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 from PIL import Image
 from src.ui.adapter import analyze_upload, decode_upload, draw_predictions, fixture_demo, MAX_UPLOAD_BYTES
 from src.pipeline.diagnostic_demo import DEFAULT_FIXTURES, run_demo
+from src.portion.nutrition_model import INGREDIENTS
 
 
 def image_bytes():
@@ -343,8 +344,8 @@ class StreamlitOfflineTests(unittest.TestCase):
         app.toggle(key='show_boxes').set_value(False).run()
         next(b for b in app.button if b.label == '＋ 加一道菜').click().run()
         self.assertEqual(app.session_state['plate_mode'], 'add')
-        self.assertTrue(any(s.label == '哪一道菜' for s in app.selectbox))
-        self.assertTrue(next(b for b in app.button if b.label == '加入這道菜').disabled)  # nothing boxed yet
+        self.assertTrue(any(s.label == '哪一樣食材（可以打字找）' for s in app.selectbox))  # ingredients first
+        self.assertTrue(next(b for b in app.button if b.label == '加入').disabled)  # nothing boxed yet
         next(b for b in app.button if b.label == '取消').click().run()
         self.assertIsNone(app.session_state['plate_mode'])
         self.assertFalse(app.toggle(key='show_boxes').value)  # kept while the switch was hidden
@@ -440,6 +441,52 @@ class StreamlitOfflineTests(unittest.TestCase):
         app.checkbox(key=f'skip_{tag}_G1').check().run()
         app.checkbox(key=f'skip_{tag}_G2').check().run()
         self.assertFalse(any('class="fc-recipes"' in m.value for m in app.markdown))  # no ingredient left of it
+
+    def test_a_wrongly_named_food_is_corrected_in_its_own_box(self):
+        """Skip the wrong food, add the right ingredient with its cooking method, reusing the skipped food's box."""
+        app = self.photo_app()
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app).run()
+        tag = str(app.session_state['input_key'][0])[:12]
+        app.checkbox(key=f'skip_{tag}_G1').check().run()  # Gemini called it rice
+        next(b for b in app.button if b.label == '＋ 加一道菜').click().run()
+        lang = 'zh-TW'
+        self.assertEqual(app.radio(key=f'manual_kind_{tag}_{lang}').value, 'ingredient')
+        app.selectbox(key=f'manual_ingredient_{tag}_{lang}').set_value('tofu').run()
+        app.selectbox(key=f'manual_method_{tag}_{lang}').set_value('braised').run()
+        app.radio(key=f'manual_look_{tag}_{lang}').set_value('flat').run()
+        source = app.radio(key=f'manual_box_source_{tag}_{lang}')
+        self.assertEqual(source.options, ['自己在照片上框', '沿用「白飯」的框'])
+        source.set_value('G1').run()
+        self.assertFalse(app.exception)
+        add = next(b for b in app.button if b.label == '加入')
+        self.assertFalse(add.disabled)  # the reused box is enough
+        add.click().run()
+        self.assertFalse(app.exception)
+        [added] = app.session_state['manual_items']
+        self.assertEqual({k: added[k] for k in ('detection_id', 'ingredient', 'components', 'cooking_method', 'shape',
+                                                 'container')},
+                         {'detection_id': 'M1', 'ingredient': 'tofu', 'components': [('tofu', 100)],
+                          'cooking_method': 'braised', 'shape': 'flat', 'container': 'plate'})
+        self.assertEqual(added['bounding_box'], {'x_min': 240, 'y_min': 120, 'x_max': 480, 'y_max': 360})
+        self.assertIsNone(app.session_state['plate_mode'])
+        tofu = INGREDIENTS['tofu'][0]
+        self.assertTrue(any(f'class="fc-name">{tofu}（手動加入）<' in m.value and '滷／紅燒' in m.value
+                            for m in app.markdown))
+        self.assertTrue(any('class="fc-kcal"' in m.value for m in app.markdown))  # counted with the card's scale
+        app.selectbox(key='lang').set_value('en').run()  # the hand-added name follows the language
+        self.assertTrue(any('class="fc-name">Tofu' in m.value and 'Braised in soy' in m.value for m in app.markdown))
+
+    def test_a_whole_dish_can_still_be_added_by_hand(self):
+        app = self.photo_app()
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app).run()
+        tag = str(app.session_state['input_key'][0])[:12]
+        next(b for b in app.button if b.label == '＋ 加一道菜').click().run()
+        app.radio(key=f'manual_kind_{tag}_zh-TW').set_value('dish').run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any(s.label == '哪一道菜' for s in app.selectbox))
+        self.assertFalse(any(r.key == f'manual_box_source_{tag}_zh-TW' for r in app.radio))  # nothing skipped to reuse
 
     def test_hand_added_dish_has_its_own_remove_button(self):
         app = self.photo_app()

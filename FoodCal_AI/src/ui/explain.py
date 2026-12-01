@@ -6,6 +6,7 @@ The Chinese texts below are the source; messages.py holds the other languages.
 """
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 
+from src.portion.nutrition_model import COOKING_METHODS, INGREDIENTS
 from .i18n import DEFAULT, language, t
 
 # Detection taxonomy (15 Roboflow Taiwanese-food classes), annotation spec v2 ingredient classes and shop drinks
@@ -118,13 +119,26 @@ def food_name(name):
     return t('food.pattern', name=t('food.' + name), original=FOOD_NAMES[name])
 
 
+def ingredient_name(key):
+    """An ingredient of the nutrition table (nutrition_model.INGREDIENTS) in the page language."""
+    return t('ingredient.' + key, INGREDIENTS[key][0]) if key in INGREDIENTS else str(key)
+
+
+def method_name(key):
+    """A cooking method (nutrition_model.COOKING_METHODS) in the page language."""
+    return t('method.' + key, COOKING_METHODS[key][0]) if key in COOKING_METHODS else str(key)
+
+
 def dish_name(item):
     """Name of a recognised or hand-added dish in the page language.
 
     Gemini names each dish in every page language ('names'); results without that name fall back to the fixed food
-    table, then to the English name, then to the name Gemini gave in Chinese (display_name).
+    table, then to the English name, then to the name Gemini gave in Chinese (display_name). A hand-added ingredient
+    ('ingredient') is named from the ingredient table, so a language switch rewords it too.
     """
     code = language()
+    if not item.get('names') and item.get('ingredient') in INGREDIENTS:
+        return ingredient_name(item['ingredient'])
     names = item.get('names') or {}
     if names.get(code):
         return names[code]
