@@ -769,8 +769,8 @@ def developer_details(result):
         st.markdown(t('dev.title'))
         st.json({k: v for k, v in result.items() if k != 'items'}, expanded=False)
         st.json(result.get('items', []), expanded=False)
-        st.caption(t('dev.methods') + '、'.join(f'{k}={v[0]}' for k, v in COOKING_METHODS.items()))
-        st.caption(t('dev.ingredients') + '、'.join(f'{k}={v[0]}' for k, v in INGREDIENTS.items()))
+        st.caption(t('dev.methods') + join(f'{k}={v[0]}' for k, v in COOKING_METHODS.items()))
+        st.caption(t('dev.ingredients') + join(f'{k}={v[0]}' for k, v in INGREDIENTS.items()))
 
 
 def show_developer_details(result):

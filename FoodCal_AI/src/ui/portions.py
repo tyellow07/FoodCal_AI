@@ -158,7 +158,7 @@ def range_text(interval, unit):
         return '—'
     if interval['low'] == interval['high']:
         return f"{interval['mid']} {unit}"
-    return f"約 {interval['mid']} {unit}（{interval['low']}–{interval['high']}）"
+    return t('portions.range', mid=interval['mid'], unit=unit, low=interval['low'], high=interval['high'])
 
 
 def note_text(code):
