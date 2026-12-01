@@ -4,6 +4,7 @@ Everything here is synthetic: exact geometry, a pinhole-camera simulator with kn
 images and fake Gemini clients. It checks the method's geometry, not its accuracy on real food (that needs weighed
 meals, docs/multi_view_volume_v0.md).
 """
+from decimal import Decimal
 import json
 import math
 from pathlib import Path
@@ -217,6 +218,22 @@ class SideViewWiringTests(unittest.TestCase):
         fallback = portion_rows([item], s['top_card'], {}, {}, bad)[0][0]
         self.assertEqual(fallback['volume_method'], 'top')
         self.assertIn('invalid_side_box', fallback['notes'])
+
+    def test_side_table_keeps_top_only_grams_for_reference_table_dishes(self):
+        rng = random.Random(4)
+        s = sim.scene('heap', rng, **NO_NOISE)
+        x0, y0, x1, y1 = s['top_box']
+        item = {'detection_id': 'G1', 'class_name': 'mystery_dish', 'display_name': '家常菜', 'container': 'plate',
+                'bounding_box': {'x_min': x0, 'y_min': y0, 'x_max': x1, 'y_max': y1}}
+        reference = {'mystery_dish': {'density': Decimal('0.800'), 'kcal_per_100g': Decimal('120'),
+                                      'density_source_url': 'https://example.org/d',
+                                      'kcal_source_url': 'https://example.org/k'}}
+        side = {'geometry': side_view_geometry(s['side_card']), 'boxes': {'G1': {'food': s['side_box'], 'container': None}}}
+        rows, total, _ = portion_rows([item], s['top_card'], reference, {}, side)
+        self.assertIsNotNone(rows[0]['single_grams'])
+        self.assertIsNotNone(total)
+        html = theme.side_table(rows)
+        self.assertIn(f"{rows[0]['single_grams']['low']}–{rows[0]['single_grams']['high']} g", html)
 
 
 if __name__ == '__main__':

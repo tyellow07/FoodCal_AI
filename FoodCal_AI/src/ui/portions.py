@@ -78,8 +78,10 @@ def _with_side(row, rough, detection, box, card_box, side):
     except ValueError as error:
         row['notes'].append(str(error).split(':')[0])
         return rough
-    row.update(volume_method='side', single_volume_ml=rough['volume_ml'], height_cm=both['height_cm'],
-               shape=both['shape'])
+    single_grams = (_scale(rough['volume_ml'], row['nutrition']['density']) if row.get('nutrition') is not None
+                    else rough.get('grams'))
+    row.update(volume_method='side', single_volume_ml=rough['volume_ml'], single_grams=single_grams,
+               height_cm=both['height_cm'], shape=both['shape'])
     rough = {**rough, 'volume_ml': both['volume_ml']}
     density = (rough.get('reference') or {}).get('density')
     if rough.get('grams') is not None and density is not None:
@@ -108,7 +110,7 @@ def portion_rows(items, card_box, reference, user_grams, side=None):
                'name': dish_name(detection),
                'volume_ml': None, 'grams': None, 'grams_source': None, 'kcal': None, 'hidden_kcal': None,
                'nutrition': nutrition, 'notes': [], 'volume_method': 'top', 'single_volume_ml': None,
-               'height_cm': None, 'shape': None}
+               'single_grams': None, 'height_cm': None, 'shape': None}
         if card_box is None:
             row['notes'].append('card_missing')
         else:

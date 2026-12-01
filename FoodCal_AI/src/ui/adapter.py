@@ -141,6 +141,13 @@ def label_layout(draw, font, size, detections):
     return placed
 
 
+def _rect_box(box):
+    """Normalised (x0, y0, x1, y1) box coordinates so Pillow never fails on swapped corners."""
+    x0, x1 = sorted((float(box['x_min']), float(box['x_max'])))
+    y0, y1 = sorted((float(box['y_min']), float(box['y_max'])))
+    return x0, y0, x1, y1
+
+
 def draw_predictions(image, result, card_box=None, manual_items=None):
     """Draw Detection predictions plus the user's card box and hand-added foods. GT fields are deliberately ignored."""
     canvas = image.copy()
@@ -151,16 +158,14 @@ def draw_predictions(image, result, card_box=None, manual_items=None):
         raise ValueError('display_coordinate_mismatch')
     detections = snapshot.get('detections', [])
     for prediction in detections:
-        box = prediction['bounding_box']
-        draw.rectangle(tuple(box[k] for k in ('x_min', 'y_min', 'x_max', 'y_max')), outline='#e36c25', width=3)
+        draw.rectangle(_rect_box(prediction['bounding_box']), outline='#e36c25', width=3)
     for label, (left, top, right, bottom) in label_layout(draw, font, image.size, detections):
         draw.rectangle((left, top, right - 1, bottom - 1), fill='#171717')
         draw.text((left + 4, top + 4), label, font=font, anchor='lt', fill='white')
     big = ImageFont.load_default(size=max(16, image.width // 45))  # readable after the page scales the photo down
     for item in manual_items or []:
         box = item['bounding_box']
-        draw.rectangle(tuple(box[k] for k in ('x_min', 'y_min', 'x_max', 'y_max')), outline='#2b6cb0',
-                       width=max(3, image.width // 300))
+        draw.rectangle(_rect_box(box), outline='#2b6cb0', width=max(3, image.width // 300))
         left, top = box['x_min'] + 4, box['y_min'] + 4
         x0, y0, x1, y1 = draw.textbbox((left, top), item['detection_id'], font=big, anchor='lt')
         draw.rectangle((x0 - 4, y0 - 4, x1 + 4, y1 + 4), fill='#2b6cb0')
@@ -251,9 +256,7 @@ def draw_items(image, items, card=None, show_boxes=True):
         return canvas
     for index, item in enumerate(items, 1):
         fill, edge = PILLS[(item.get('number', index) - 1) % len(PILLS)]
-        box = item['bounding_box']
-        draw.rounded_rectangle(tuple(box[k] for k in ('x_min', 'y_min', 'x_max', 'y_max')), radius=max(6, line * 3),
-                               outline=edge, width=line)
+        draw.rounded_rectangle(_rect_box(item['bounding_box']), radius=max(6, line * 3), outline=edge, width=line)
     tags = tag_layout(draw, font, items, canvas.size, line, has_names)
     for index, (item, (text, (left, top, right, bottom), offset)) in enumerate(zip(items, tags), 1):
         fill, edge = PILLS[(item.get('number', index) - 1) % len(PILLS)]

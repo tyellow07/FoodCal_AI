@@ -192,6 +192,14 @@ class UIAdapterTests(unittest.TestCase):
         self.assertEqual(result['status'], 'blocked')
         self.assertIsNone(result['detection_snapshot'])
 
+    def test_draw_handles_inverted_box_coordinates(self):
+        from src.ui.adapter import draw_items
+        result, image = fixture_demo()
+        inverted = {'x_min': 300, 'y_min': 240, 'x_max': 120, 'y_max': 80}
+        result['detection_snapshot']['detections'][0]['bounding_box'] = inverted
+        draw_predictions(image, result, manual_items=[{'detection_id': 'M1', 'bounding_box': inverted}])
+        draw_items(image, [{'detection_id': 'G1', 'display_name': '白飯', 'bounding_box': inverted}])
+
 
 try:
     from streamlit.testing.v1 import AppTest
