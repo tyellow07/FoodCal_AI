@@ -7,8 +7,8 @@ import unittest
 
 from PIL import Image
 
-from src.portion.rough_volume import (FOOD_TEMPLATES, REFERENCE_COLUMNS, cm_per_px, kcal_for_grams,
-                                      load_food_reference, rough_portion, rough_volume)
+from src.portion.rough_volume import (FOOD_TEMPLATES, GENERIC_TEMPLATES, REFERENCE_COLUMNS, SHAPE_THICKNESS,
+                                      cm_per_px, kcal_for_grams, load_food_reference, rough_portion, rough_volume)
 from src.ui.adapter import draw_predictions
 from src.ui.explain import FOOD_NAMES
 from src.ui.portions import note_text, portion_rows, range_text, read_food_reference_csv
@@ -54,6 +54,29 @@ class RoughVolumeTests(unittest.TestCase):
         as_bowl = rough_volume('braised_napa_cabbage', [0, 0, 1000, 1000], CARD)
         on_plate = rough_volume('braised_napa_cabbage', [0, 0, 1000, 1000], CARD, container='plate')
         self.assertEqual((as_bowl['shape'], on_plate['shape']), ('bowl', 'plate'))
+
+    def test_flat_and_heaped_ingredients_get_their_own_thickness(self):
+        # Ingredient boxes (Gemini since 2026-11-26): 10 x 10 cm of teriyaki chicken laid flat is thinner than the
+        # same box of heaped stir-fried cabbage, and both differ from the look-unknown generic plate.
+        box = [0, 0, 1000, 1000]
+        flat = rough_volume('teriyaki_chicken', box, CARD, container='plate', shape='flat')
+        mound = rough_volume('stir_fried_cabbage', box, CARD, container='plate', shape='mound')
+        unknown = rough_volume('mystery_food', box, CARD, container='plate')
+        self.assertEqual(flat['assumptions']['thickness_cm'], SHAPE_THICKNESS['flat'])
+        self.assertEqual(mound['assumptions']['thickness_cm'], SHAPE_THICKNESS['mound'])
+        self.assertEqual(unknown['assumptions']['thickness_cm'], GENERIC_TEMPLATES['plate'][1])
+        self.assertEqual(flat['volume_ml'], {'low': Decimal(30), 'mid': Decimal(71), 'high': Decimal(170)})
+        self.assertEqual(mound['volume_ml'], {'low': Decimal(90), 'mid': Decimal(175), 'high': Decimal(340)})
+        self.assertLess(flat['volume_ml']['mid'], unknown['volume_ml']['mid'])
+        self.assertLess(unknown['volume_ml']['mid'], mound['volume_ml']['mid'])
+        # A food's own template knows it better than the look: rice stays rice whatever Gemini calls it.
+        rice = rough_volume('cooked_rice_region', box, CARD, container='plate', shape='flat')
+        self.assertEqual(rice['assumptions']['thickness_cm'], FOOD_TEMPLATES['cooked_rice_region'][1])
+        # A known bowl key seen on a plate uses the generic plate, so the look applies to it too.
+        on_plate = rough_volume('braised_napa_cabbage', box, CARD, container='plate', shape='mound')
+        self.assertEqual(on_plate['assumptions']['thickness_cm'], SHAPE_THICKNESS['mound'])
+        # The look never changes bowls and cups.
+        self.assertEqual(rough_volume('mystery_soup', box, CARD, container='bowl', shape='flat')['shape'], 'bowl')
 
     def test_bowl_food_uses_rim_diameter_depth_and_fill(self):
         volume = rough_volume('beef_noodles', [0, 0, 1600, 1600], CARD)  # 16 cm bowl
