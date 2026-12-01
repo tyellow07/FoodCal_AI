@@ -394,9 +394,24 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertEqual(app.checkbox(key=f'skip_{tag}_G1').label, '已暫時取消「白飯」（把勾拿掉就加回來）')
         self.assertFalse(any('class="fc-kcal"' in m.value for m in app.markdown))  # no dish left to count
+        # The panel says why and how to add a dish, not "after recognition" or "mark the card".
+        self.assertTrue(any('class="fc-empty"' in m.value and '沒有要算的食物' in m.value and '＋ 加一道菜' in m.value
+                            for m in app.markdown))
         app.checkbox(key=f'skip_{tag}_G1').uncheck().run()
         self.assertEqual(app.checkbox(key=f'skip_{tag}_G1').label, '暫時取消')
         self.assertTrue(any('class="fc-kcal"' in m.value for m in app.markdown))
+
+    def test_no_food_found_says_so_even_without_a_card(self):
+        app = self.photo_app()
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app)
+        app.session_state['result'] = {**app.session_state['result'], 'items': [], 'dishes': []}
+        app.session_state['card_box'], app.session_state['card_source'] = None, None
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any('class="fc-dish"' in m.value and '沒有找到食物' in m.value for m in app.markdown))
+        self.assertTrue(any('class="fc-empty"' in m.value and '沒有要算的食物' in m.value for m in app.markdown))
+        self.assertFalse(any('class="fc-empty"' in m.value and '還沒有學生證' in m.value for m in app.markdown))
 
     def test_ingredients_are_listed_under_their_dishes_with_the_recipe(self):
         app = self.photo_app()

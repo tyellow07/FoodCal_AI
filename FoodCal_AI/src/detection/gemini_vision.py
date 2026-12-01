@@ -248,7 +248,7 @@ def ingredient_key(text):
 def _dishes_from(answer):
     """{dish number: {'id': 'D1', 'names': {page language: name}, 'display_name', 'recipe'}} from an answer."""
     dishes = {}
-    for dish in answer.get('dishes') or []:
+    for dish in answer.get('dishes') if isinstance(answer.get('dishes'), list) else []:
         if not isinstance(dish, dict) or not isinstance(dish.get('number'), int) or dish['number'] in dishes:
             continue
         names = {code: dish[field].strip() for code, field in NAME_FIELDS
@@ -278,7 +278,8 @@ def _answer_from(response):
             food = {**food, 'components': parts}
         dish = dishes.get(food.get('dish_number')) if isinstance(food.get('dish_number'), int) else None
         foods.append({**food, 'box': {'x_min': x0, 'y_min': y0, 'x_max': x1, 'y_max': y1}, 'dish': dish})
-    return {'foods': foods, 'dishes': list(dishes.values()), 'notes': answer.get('notes', '')}
+    notes = answer.get('notes')
+    return {'foods': foods, 'dishes': list(dishes.values()), 'notes': notes.strip() if isinstance(notes, str) else ''}
 
 
 def _generate(contents, instructions, schema, clients, models=None):
@@ -430,4 +431,6 @@ def recognize_side_view(image, dishes, *, clients, models=None, notes_language='
             continue
         boxes[dishes[entry['number'] - 1][0]] = {'food': food,
                                                  'container': _side_box(entry.get('container_box_2d'), width, height)}
-    return {'boxes': boxes, 'notes': answer.get('notes', ''), **_meta(response, model, endpoint, latency)}
+    notes = answer.get('notes')
+    return {'boxes': boxes, 'notes': notes.strip() if isinstance(notes, str) else '',
+            **_meta(response, model, endpoint, latency)}

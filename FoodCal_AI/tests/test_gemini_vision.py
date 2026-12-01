@@ -222,6 +222,23 @@ class GeminiVisionTests(unittest.TestCase):
         result = run(FakeClient(reply(bad, food())), self.image)
         self.assertEqual([i['detection_id'] for i in result['items']], ['G1'])
 
+    def test_missing_fields_fall_back_instead_of_breaking_the_page(self):
+        """The schema marks every field required, but an answer that drops one must not crash the page."""
+        bare = {'box_2d': [200, 100, 700, 600], 'name_zh': '白飯'}  # no food_key, name_en, container, confidence
+        odd = {'box_2d': [0, 0, 400, 400], 'name_en': 'Mystery stew', 'food_key': ['not', 'a', 'key'],
+               'container': 'pot', 'confidence': 'certain', 'visible_ingredients': 'beef'}
+        nameless = {'box_2d': [500, 500, 900, 900]}
+        not_a_food = 'rice'
+        result = run(FakeClient(reply(text=json.dumps({'dishes': 3, 'foods': [bare, odd, nameless, not_a_food],
+                                                        'notes': None}))), self.image)
+        first, second, third = result['items']
+        self.assertEqual((first['display_name'], first['class_name'], first['container'], first['confidence']),
+                         ('白飯', 'food', 'plate', 'low'))
+        self.assertEqual((second['display_name'], second['class_name'], second['container'],
+                          second['visible_ingredients']), ('Mystery stew', 'mystery_stew', 'plate', []))
+        self.assertEqual((third['display_name'], third['names']), ('', {}))
+        self.assertEqual((result['dishes'], result['notes']), ([], ''))
+
     def test_card_is_painted_over_on_a_copy(self):
         photo = Image.new('RGB', (400, 300), (250, 10, 10))
         masked = mask_card(photo, [[50, 50], [200, 50], [200, 145], [50, 145]])
