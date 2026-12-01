@@ -101,6 +101,17 @@ def language_picker():
                      on_change=remember_language, label_visibility='collapsed')
 
 
+def selection_box(selection, width, height):
+    """[x0, y0, x1, y1] from an Altair interval selection, or None when empty or zero-area."""
+    if not isinstance(selection, dict) or 'x' not in selection or 'y' not in selection:
+        return None
+    xs, ys = selection['x'], selection['y']
+    if not xs or not ys:
+        return None
+    box = [max(0, round(min(xs))), max(0, round(min(ys))), min(width, round(max(xs))), min(height, round(max(ys)))]
+    return box if box[0] < box[2] and box[1] < box[3] else None
+
+
 def box_picker(image, key, name):
     """Drag a box on the photo; returns [x0, y0, x1, y1] in original image pixels, or None."""
     import base64
@@ -129,10 +140,7 @@ def box_picker(image, key, name):
     # width='content' keeps the chart at the photo's size; a stretched chart would no longer match the image mark.
     event = st.altair_chart(chart, on_select='rerun', selection_mode=name, key=key, theme=None, width='content')
     selection = (event or {}).get('selection', {}).get(name) or {}
-    if 'x' in selection and 'y' in selection:
-        xs, ys = selection['x'], selection['y']
-        return [max(0, round(min(xs))), max(0, round(min(ys))), min(width, round(max(xs))), min(height, round(max(ys)))]
-    return None
+    return selection_box(selection, width, height)
 
 
 def card_references():

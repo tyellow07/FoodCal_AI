@@ -576,6 +576,14 @@ class OwnKeyHelperTests(unittest.TestCase):
         for bad in ('', 'AIza key', 'AIza\tkey', '金鑰', 'AIza\x00'):
             self.assertFalse(well_formed_key(bad), repr(bad))
 
+    def test_selection_box_rejects_empty_and_zero_area_selections(self):
+        from src.ui.app import selection_box
+        self.assertEqual(selection_box({'x': [10.4, 120.6], 'y': [20.2, 80.7]}, 640, 480), [10, 20, 121, 81])
+        self.assertEqual(selection_box({'x': [-5, 700], 'y': [-2, 500]}, 640, 480), [0, 0, 640, 480])
+        for bad in (None, {}, {'x': [], 'y': []}, {'x': [100.1, 100.4], 'y': [40, 90]},
+                    {'x': [40, 90], 'y': [100.1, 100.4]}, {'x': [700, 800], 'y': [10, 50]}):
+            self.assertIsNone(selection_box(bad, 640, 480), bad)
+
 
 if __name__ == '__main__':
     unittest.main()
