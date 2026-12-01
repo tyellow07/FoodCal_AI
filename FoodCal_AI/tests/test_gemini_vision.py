@@ -133,9 +133,18 @@ class GeminiVisionTests(unittest.TestCase):
             self.assertEqual(str(caught.exception), code)
 
     def test_network_errors_from_either_http_library(self):
-        import httpx
         import httpx2
-        for error in (httpx2.ConnectError('nodename nor servname provided'), httpx.ConnectError('dns'), ConnectionError('x')):
+        httpx_error = type('FakeHttpxConnectError', (Exception,), {'__module__': 'httpx._exceptions'})('dns')
+        httpcore2_error = type('FakeHttpcore2Error', (Exception,), {'__module__': 'httpcore2._exceptions'})('reset')
+        errors = [httpx2.ConnectError('nodename nor servname provided'), httpx_error, httpcore2_error,
+                  ConnectionError('x'), TimeoutError('timed out')]
+        try:
+            import httpx
+        except ImportError:
+            pass
+        else:
+            errors.append(httpx.ConnectError('dns'))
+        for error in errors:
             with self.assertRaises(RecognitionError) as caught:
                 run(FakeClient(error), self.image)
             self.assertEqual(str(caught.exception), 'gemini_network_error')
