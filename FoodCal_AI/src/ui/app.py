@@ -617,7 +617,8 @@ def recognition_card(result, rows, items):
 
 def nutrition_card(result, rows, total, missing, macros):
     if total is None:
-        reason = (t('nut.reason_no_card') if st.session_state.get('card_box') is None else
+        reason = (t('nut.reason_no_food', button=t('btn.add_dish')) if not rows else
+                  t('nut.reason_no_card') if st.session_state.get('card_box') is None else
                   t('nut.reason_missing', names=join(missing)) if missing else t('nut.reason_wait'))
         st.markdown(theme.nutrition_panel(None, None, '', [], reason), unsafe_allow_html=True)
         return

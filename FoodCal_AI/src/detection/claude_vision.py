@@ -12,6 +12,7 @@ RecognitionError with a readable code. Nothing is written to disk.
 from base64 import standard_b64encode
 from io import BytesIO
 import json
+import math
 import re
 import time
 
@@ -23,6 +24,7 @@ GRID = 1000
 FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 CONFIDENCE = ('high', 'medium', 'low')
 CONTAINERS = ('plate', 'bowl', 'cup')
+BOX_KEYS = ('x_min', 'y_min', 'x_max', 'y_max')
 
 SCHEMA = {
     'type': 'object',
@@ -90,6 +92,11 @@ def _snake(text):
     return slug[:48] or 'food'
 
 
+def _coordinate(value):
+    """True for a usable box coordinate: a finite number (JSON true/false and NaN are not)."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
 def _clamp(value):
     return max(0, min(GRID, int(value)))
 
@@ -117,24 +124,31 @@ def items_from_answer(answer, width, height, prefix='C'):
 
     display_name is the Chinese name (English when there is none); names maps each page language to the name the
     answer gave in it, for the page to show in the visitor's language.
+
+    A schema answer may still lack a field (models do not always keep to it): a food without a usable box is left
+    out, any other missing field gets its fallback, so one malformed food never breaks the page.
     """
     items = []
-    for index, food in enumerate(answer.get('foods', []), 1):
-        box = food['box']
+    for index, food in enumerate(answer.get('foods') or [], 1):
+        box = food.get('box') if isinstance(food, dict) else None
+        if not (isinstance(box, dict) and all(_coordinate(box.get(k)) for k in BOX_KEYS)):
+            continue
         x0, x1 = sorted((_clamp(box['x_min']), _clamp(box['x_max'])))
         y0, y1 = sorted((_clamp(box['y_min']), _clamp(box['y_max'])))
         if x1 - x0 < 5 or y1 - y0 < 5:  # degenerate box: keep the name, let the user draw the box
             continue
-        known = food['food_key'] in FOOD_TEMPLATES
+        names = {code: food[field].strip() for code, field in NAME_FIELDS
+                 if isinstance(food.get(field), str) and food[field].strip()}
+        known = isinstance(food.get('food_key'), str) and food['food_key'] in FOOD_TEMPLATES
         items.append({
             'detection_id': f'{prefix}{index}',
-            'class_name': food['food_key'] if known else _snake(food['name_en']),
-            'display_name': food['name_zh'] or food['name_en'],
-            'names': {code: food[field].strip() for code, field in NAME_FIELDS
-                      if isinstance(food.get(field), str) and food[field].strip()},
-            'container': food['container'] if food['container'] in CONTAINERS else 'plate',
-            'confidence': food['confidence'] if food['confidence'] in CONFIDENCE else 'low',
-            'visible_ingredients': list(food.get('visible_ingredients') or []),
+            'class_name': food['food_key'] if known else _snake(names.get('en', '')),
+            'display_name': names.get('zh-TW') or names.get('en') or '',
+            'names': names,
+            'container': food.get('container') if food.get('container') in CONTAINERS else 'plate',
+            'confidence': food.get('confidence') if food.get('confidence') in CONFIDENCE else 'low',
+            'visible_ingredients': [v for v in food.get('visible_ingredients') or [] if isinstance(v, str)]
+                                   if isinstance(food.get('visible_ingredients'), list) else [],
             **_composition(food),
             **({'dish': food['dish']} if isinstance(food.get('dish'), dict) else {}),  # Gemini: the dish it is part of
             'bounding_box': {'x_min': round(x0 * width / GRID, 1), 'y_min': round(y0 * height / GRID, 1),

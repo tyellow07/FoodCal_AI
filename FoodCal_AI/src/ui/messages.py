@@ -472,6 +472,18 @@ MESSAGES = {
         '아직 합계를 낼 수 없습니다: {names}의 칼로리 수치가 없습니다. 그램 수를 입력하거나 제외하세요.',
         'Total belum bisa dihitung: {names} belum punya angka kalori; isi gramnya atau kecualikan.',
         'Chưa tính được tổng: {names} chưa có số calo; hãy nhập số gam hoặc loại bỏ.'),
+    'nut.reason_no_food': _(
+        '沒有要算的食物：Gemini 沒有找到，或全部都暫時取消了。漏掉的菜可以按照片下面的「{button}」自己框出來。',
+        'Nothing to count: Gemini found no food, or every item is skipped for now. Box a missed dish yourself with '
+        '"{button}" under the photo.',
+        '数える食べ物がありません。Gemini が見つけられなかったか、すべて一時的に外されています。見落とされた料理は写真の下の'
+        '「{button}」で自分で囲めます。',
+        '계산할 음식이 없습니다. Gemini가 찾지 못했거나 모두 잠시 빼 두었습니다. 놓친 요리는 사진 아래의 "{button}"으로 직접 '
+        '표시할 수 있습니다.',
+        'Tidak ada makanan untuk dihitung: Gemini tidak menemukan makanan, atau semuanya sedang dilewati. Tandai sendiri '
+        'hidangan yang terlewat dengan "{button}" di bawah foto.',
+        'Không có món nào để tính: Gemini không tìm thấy món ăn, hoặc tất cả đang tạm bỏ. Hãy tự khoanh món bị sót bằng '
+        '"{button}" dưới ảnh.'),
     'nut.reason_wait': _('辨識後，熱量和營養素會顯示在這裡。', 'After recognition, calories and nutrients appear here.',
                          '認識が終わると、ここにカロリーと栄養素が表示されます。', '인식이 끝나면 여기에 칼로리와 영양소가 표시됩니다.',
                          'Setelah dikenali, kalori dan zat gizi muncul di sini.',
