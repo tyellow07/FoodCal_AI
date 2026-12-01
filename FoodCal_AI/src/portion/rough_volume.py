@@ -66,6 +66,11 @@ FOOD_TEMPLATES = {
 }
 # Foods with no template of their own use one of these, chosen by the container the vision model reports.
 GENERIC_TEMPLATES = {'plate': ('plate', (D('1'), D('3'))), 'bowl': ('bowl', None), 'cup': ('cup', None)}
+# Average thickness (cm) of a plate food with no template of its own, by the look the vision model reports (since
+# 2026-11-26 Gemini boxes each ingredient and says whether it lies flat or is heaped). mound spans the heaped templates
+# above (rice 1.5-3, noodles 2-4 cm); flat spans the flat ones (fried egg 0.8-1.5, cutlet 1-2 cm) down to 0.5 cm for a
+# topping spread over rice (an assumption). Rough priors like the rest, to be replaced by measured values.
+SHAPE_THICKNESS = {'flat': (D('0.5'), D('2')), 'mound': (D('1.5'), D('4'))}
 REFERENCE_COLUMNS = ('food', 'grams', 'volume_ml', 'density_source_url', 'kcal_per_100g', 'kcal_source_url',
                      'retrieved_at', 'entered_by')
 DENSITY_RANGE = (D('0.05'), D('3'))
@@ -174,13 +179,16 @@ def rough_volume(food, box_px, card_box_px, container=None, shape=None):
     """Volume interval in mL for one food box, using the card in the same photo for scale.
 
     Foods without their own template use the generic plate, bowl or cup template for the container given.
-    shape 'whole' (from the vision model) measures a plate food as a whole item, an ellipsoid in its box.
+    shape (from the vision model): 'whole' measures a plate food as a whole item, an ellipsoid in its box; 'flat' and
+    'mound' pick the thickness of a plate food that has no template of its own (SHAPE_THICKNESS).
     """
     template = FOOD_TEMPLATES.get(food)
     if container in GENERIC_TEMPLATES and (template is None or template[0] != container):
         template = GENERIC_TEMPLATES[container]  # what the photo shows (plate, bowl, cup) wins over a mismatched key
     if template is None:
         raise ValueError('no_shape_template: ' + str(food))
+    if template is GENERIC_TEMPLATES['plate'] and shape in SHAPE_THICKNESS:
+        template = ('plate', SHAPE_THICKNESS[shape])  # a food's own template stays: it knows that food better
     scale = cm_per_px(card_box_px)
     width, height = (v * scale for v in _box(box_px, 'invalid_food_box'))
     kind, thickness = template
