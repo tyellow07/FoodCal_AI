@@ -190,10 +190,13 @@ class GeminiVisionTests(unittest.TestCase):
         dish = dict(food(name_zh='滷肉飯', name_en='Braised pork rice', key='braised_pork_over_rice', container='bowl'),
                     components=[{'ingredient': 'Cooked Rice', 'share_percent': 70},
                                 {'ingredient': 'braised-pork-mince', 'share_percent': 20},
+                                {'ingredient': 'egg', 'share_percent': True},
                                 {'ingredient': 'unicorn_steak', 'share_percent': 10}, 'not a component'],
                     cooking_method='braised')
-        [item] = run(FakeClient(reply(dish)), self.image)['items']
+        result = run(FakeClient(reply(dish, notes=None)), self.image)
+        [item] = result['items']
         self.assertEqual(item['components'], [('cooked_rice', 70), ('braised_pork_mince', 20), ('other', 10)])
+        self.assertEqual(result['notes'], '')
 
     def test_ingredients_carry_their_dish_and_its_recipe(self):
         """Each ingredient has its own box; the dish it belongs to (names, recipe) comes along for the page."""
