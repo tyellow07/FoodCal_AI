@@ -74,6 +74,41 @@ class UsabilityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'analysis_blocked'):
             measure(image_bytes(), runs=1, detector_factory=lambda: failing)
 
+    def test_gemini_latency_from_saved_batch_answers(self):
+        """Rubric 4c for the page's real engine: the request times tools.run_gemini_batch saved, nothing re-sent."""
+        from tools.measure_latency import gemini_latency, main
+        from src.evaluation.recognition_metrics import PREDICTIONS_SCHEMA
+        images = {f'meal_{i:02d}': {'items': [], 'model': 'gemini-test-lite', 'latency_s': float(i)}
+                  for i in range(1, 21)}
+        images['meal_21'] = {'skipped': 'card_not_found'}
+        images['meal_22'] = {'error': 'RecognitionError: gemini_quota_exceeded'}
+        images['meal_23'] = {'items': [], 'model': 'gemini-test-flash', 'latency_s': 4.5}
+        report = gemini_latency({'schema': PREDICTIONS_SCHEMA, 'images': images})
+        self.assertEqual((report['photos_timed'], report['photos_without_time']), (21, 2))
+        self.assertEqual(report['p95_seconds'], '19.0')  # nearest rank of 21 timings
+        self.assertEqual(report['max_seconds'], '20.0')
+        self.assertEqual(report['models'], {'gemini-test-flash': 1, 'gemini-test-lite': 20})
+        self.assertFalse(report['p95_within_5_seconds'])
+        for bad in ({'schema': 'other', 'images': {}}, {'schema': PREDICTIONS_SCHEMA, 'images': {'a': {'error': 'x'}}}):
+            with self.assertRaises(ValueError):
+                gemini_latency(bad)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'predictions.json'
+            path.write_text(json.dumps({'schema': PREDICTIONS_SCHEMA, 'images': {'a': {'items': [], 'latency_s': 3.2}}}),
+                            encoding='utf-8')
+            out = io.StringIO()
+            with redirect_stdout(out):
+                main(['--predictions', str(path)])
+            self.assertEqual(json.loads(out.getvalue())['p95_seconds'], '3.2')
+            self.assertTrue(json.loads(out.getvalue())['p95_within_5_seconds'])
+
+    def test_correction_task_t5_is_scored(self):
+        rows = task_rows(5) + [{'participant_id': f'P{i}', 'task': 'T5', 'outcome': 'assisted', 'seconds': ''}
+                               for i in range(1, 6)]
+        summary = summarize_usability(sus_rows([[4, 2] * 5] * 5), rows)
+        self.assertEqual(summary['task_attempts'], 25)
+        self.assertEqual(summary['task_success_rate'], Decimal('0.8'))
+
     def test_cli_and_templates(self):
         from tools.score_usability import main
         root = Path(__file__).resolve().parents[1] / 'docs/examples'

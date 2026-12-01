@@ -1,7 +1,7 @@
 """Score a usability study (docs/usability_test_v0.md); read-only, prints JSON.
 
 --sus    CSV: participant_id,q1,...,q10 (answers 1-5)
---tasks  CSV: participant_id,task,outcome,seconds (task T1-T4; outcome completed | assisted | failed)
+--tasks  CSV: participant_id,task,outcome,seconds (task T1-T5; outcome completed | assisted | failed)
 --latency-p95-seconds  from tools.measure_latency
 --check  checklist items that passed (repeatable): no_raw_json_on_main_screen,
          chinese_reasons_and_next_steps, phone_width_t1_without_side_scroll

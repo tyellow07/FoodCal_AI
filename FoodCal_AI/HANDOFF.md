@@ -19,7 +19,7 @@
 | Annotation → Visual evidence | tools/ingredient_pilot.py visual_evidence_from_annotation；src/visual_ingredients ingredient_annotation_envelope | 2026-11-19：通過 validate_annotation 的人工標註轉成 ingredient_annotation 證據，保留 annotation_id、image_sha256、annotator、reviewer，可進入份量契約與照片審查；不改訓練資格 |
 | Campus meal workflow | tools/meal_workspace.py、run_meal_pipeline.py；標註 `reference_card` | 2026-11-19：校園餐照片建立校準／評估兩種工作區（不可混用）、GUI 學生證框模式、由標註＋秤重匯出校準 CSV、校準核可、估計→份量複核→熱量→predictions.csv（docs/campus_meal_workflow_v0.md）；只有合成測試 |
 | Stage metrics／red-line audit | src/evaluation/stage_metrics.py；tools/evaluate_stages.py | 2026-11-19：辨識 F1（IoU ≥ 0.5）與類別涵蓋率、份量 MAPE／涵蓋率、營養對應 ±10%、第 2 項點數；紅線 R1–R4 稽核（run_meal_pipeline energy 自動輸出）；只有合成測試 |
-| Usability study | src/evaluation/usability.py；tools/score_usability.py、measure_latency.py | 2026-11-19：測試流程、中文 SUS、任務成功標準、記錄範本（docs/usability_test_v0.md）、SUS／成功率／p95 反應時間與第 4 項點數；尚未找人測試 |
+| Usability study | src/evaluation/usability.py；tools/score_usability.py、measure_latency.py | 2026-11-19：測試流程、中文 SUS、任務成功標準、記錄範本（docs/usability_test_v0.md）、SUS／成功率／p95 反應時間與第 4 項點數；2026-12-02 任務改成現在的網頁、新增 T5（改正認錯），p95 改用 Gemini 批次答案（`measure_latency --predictions`）；尚未找人測試 |
 | Meal evaluation | src/evaluation/meal_metrics.py；tools/evaluate_meals.py | 2026-11-19：整餐參考熱量對照（docs/meal_evaluation_protocol_v0.md），計算 MAPE、涵蓋率、寬度、B0、作答率、拒答正確率與評分表點數；沒有真實測試集 |
 | Portion Estimation | src/portion/contract.py、estimation.py、reference_card.py；assess_portions、estimate_with_reference_card | Contract v0（docs/photo_portion_estimation_contract_v0.md）：可見質量區間、秤重／校準方法、校準紀錄門檻與獨立複核。2026-11-19 新增估算方法 reference_card_area_ratio v0 與 tools/build_portion_calibration.py（docs/portion_calibration_protocol_v0.md）；2026-11-20 營養模型 nutrition_model.py（docs/nutrition_model_v0.md：組成食材 × TFDA 熱量＋依食譜估計的油糖，分開顯示、不重複計算）；2026-11-20 網頁辨識改為只用 Google Gemini 免費 API（src/detection/gemini_vision.py，docs/gemini_vision_v0.md；同意後才送、先塗掉學生證）；YOLO 與 Claude（claude_vision.py）先放棄、程式保留；2026-11-20 新增 reference_card_volume_density v0（volume_density.py：體積 × 網路密度，同文件第 5 節）；2026-11-20 團隊改用粗估份量做為網頁主流程（rough_volume.py＋card_locator.py＋src/ui/portions.py，docs/rough_volume_estimation_v0.md：用學生證背面 logo 自動找卡片、找不到再框選、排除錯誤辨識、形狀模板、密度表、手動加菜、自己填重量；不經校準，標為粗估，嚴格流程保留）；沒有真實秤重資料或校準紀錄，預設 photo_mass_unknown，photo_portion_grams=null |
 | Nutrition Estimation | src/portion/estimation.py；estimate_photo_energy | photo_calculation 四 gate 全 passed、明示食用聲明才計算 Decimal 能量區間；basis 可由 build_photo_nutrition_basis 從照片審查產生（合成資料端到端可算），但沒有真實審查、份量紀錄或 gate 紀錄，實際輸出仍 unavailable；diagnostic／YOLO／Streamlit 結果以 `photo_energy_estimate` 呈現逐項原因 |
@@ -64,6 +64,7 @@ python -B -m src.pipeline.diagnostic_demo
 - 2026-11-26 海鮮 27 種（`docs/nutrition_model_v0.md` 第 10 節）：649 tests，649 passed，0 skipped；diagnostic_demo exit 0。
 - 2026-11-26 菜色辨識評估（`docs/recognition_evaluation_v0.md`、`tools/run_gemini_batch.py`、`tools/evaluate_recognition.py`、`tests/test_recognition_eval.py`）：666 tests，666 passed，0 skipped（新增 17 項）；只用合成標註、合成回答與合成照片，沒有送任何照片給 Gemini。
 - 2026-11-26 六種語言 × 五種寬度（360–1280 px）檢查，修正被截掉的語言選單、按鈕與開關文字（`docs/demo_ui_v0.md` 最後一節）：666 tests，666 passed，0 skipped；diagnostic_demo exit 0；src/ 涵蓋率 91.4%。
+- 2026-12-02 半成品功能補齊：(1) 只用俯視照時 Gemini 的平鋪／堆起來形狀原本沒被用到，改為各自的厚度（`docs/rough_volume_estimation_v0.md` 第 10 節）；(2) Gemini 回答少欄位時整頁 traceback，改為略過或用預設值，沒找到食物時營養區說明原因（`docs/gemini_vision_v0.md` 第 10 節）；(3) 「＋ 加一道菜」可加 226 種食材任一種（含烹調方式與樣子），並可沿用暫時取消的食物的框來改正認錯（`docs/demo_ui_v0.md` 最後一節）；(4) `tools.measure_latency --predictions` 從批次答案算 Gemini p95，易用性測試流程改成現在的網頁並新增 T5（`docs/usability_test_v0.md`）。只用合成資料與假辨識結果，沒有送照片給 Gemini。
 
 ## 私有測試與缺席資源
 
@@ -109,6 +110,7 @@ python -B -m src.pipeline.diagnostic_demo
 2. 菜名辨識評估：依 `docs/recognition_evaluation_v0.md` 人工標出同一批校園照片的正確菜名和框，跑 `tools.run_gemini_batch`、`tools.evaluate_recognition`，列出 ≥ 3 個失敗案例。
 3. 團隊決策：照片審查第 10 節八項、TFDA 條款核對者、校準核可者與份量複核者。
 4. 找 ≥ 5 位非組員做易用性測試（`docs/usability_test_v0.md`），其中一次用真手機完成 T1（模擬器已在 360／390 px、六種語言看過，`docs/demo_ui_v0.md` 最後一節）。
-5. 辨識速度：Gemini 一次 8.9–37 秒，評分表 4c 要 p95 ≤ 5 秒。
+5. 辨識速度：Gemini 一次 8.9–37 秒，評分表 4c 要 p95 ≤ 5 秒（量法：`tools.run_gemini_batch` 後跑 `tools.measure_latency --predictions`）。
+   手機上拖曳框選的照片固定 540 px 寬，會被切掉右邊（手動加食材時），要另做手機版框選。
 6. 工程：組員在 macOS 與 Windows 各做一次乾淨安裝；之後的變更走 PR，由作者以外的人 review。
 7. 已完成：標註的 `reference_card` 框與校園餐工作流程（2026-11-19）；食材表 226 種，含肉類與海鮮（2026-11-26，`docs/nutrition_model_v0.md` 第 9、10 節）。

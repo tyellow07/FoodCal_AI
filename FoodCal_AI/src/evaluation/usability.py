@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from .meal_metrics import _median, _ratio, _tier
 
-TASKS = ('T1', 'T2', 'T3', 'T4')
+TASKS = ('T1', 'T2', 'T3', 'T4', 'T5')  # T5 (correct a misrecognised food) since 2026-12-02
 OUTCOMES = ('completed', 'assisted', 'failed')
 CHECKLIST = ('no_raw_json_on_main_screen', 'chinese_reasons_and_next_steps', 'phone_width_t1_without_side_scroll')
 MIN_PARTICIPANTS = 5
