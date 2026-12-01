@@ -64,6 +64,7 @@ python -B -m src.pipeline.diagnostic_demo
 - 2026-11-26 海鮮 27 種（`docs/nutrition_model_v0.md` 第 10 節）：649 tests，649 passed，0 skipped；diagnostic_demo exit 0。
 - 2026-11-26 菜色辨識評估（`docs/recognition_evaluation_v0.md`、`tools/run_gemini_batch.py`、`tools/evaluate_recognition.py`、`tests/test_recognition_eval.py`）：666 tests，666 passed，0 skipped（新增 17 項）；只用合成標註、合成回答與合成照片，沒有送任何照片給 Gemini。
 - 2026-11-26 六種語言 × 五種寬度（360–1280 px）檢查，修正被截掉的語言選單、按鈕與開關文字（`docs/demo_ui_v0.md` 最後一節）：666 tests，666 passed，0 skipped；diagnostic_demo exit 0；src/ 涵蓋率 91.4%。
+- 2026-12-01 macOS / Python 3.12.16（Homebrew 全新 `.venv`，安裝 `requirements.txt`、`requirements-ui.txt`、`requirements-vision.txt`，未安裝 `python-tk@3.12`）：修正 `test_gemini_vision.py` 無 `httpx` 時的匯入與 Tk GUI 測試的 skip 保護、UI 退化框選／多語 `range_text`／側面表參考密度／成分欄位防呆後，`.venv/bin/python -B -m unittest discover -s tests` 共 685 項，671 passed、0 failures、0 errors、14 skipped（皆為缺 `_tkinter` 的 Tk GUI 測試）；`diagnostic_demo` exit 0；`streamlit run src/ui/app.py` 於 `127.0.0.1:8501` 正常啟動並顯示頁面。
 
 ## 私有測試與缺席資源
 
