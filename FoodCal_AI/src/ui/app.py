@@ -4,7 +4,7 @@ Layout follows the proposal deck: workflow steps and the KEY RULE banner on top.
 shows one centred upload box with photo tips, and the sample photos apart below it. Once a photo is chosen it has two
 columns: the photo on the left and the start card on the right, where an optional side photo can join the top one.
 After recognition the left column holds the photo with numbered tags, the tools as buttons right under it (box the
-card, add a missed dish; the photo itself turns into the box picker), the side photo, then the dishes with their
+card, add a missed or misnamed food; the photo itself turns into the box picker), the side photo, then the dishes with their
 recipes and the numbered ingredients with editable grams (Gemini boxes each visible ingredient, so each portion is
 measured from its own box; the cooking method comes from the dish's recipe, never shown as visual proof); the right column holds the nutrition panel (big kcal, macro bar, visible-vs-recipe split). Nothing a
 user needs sits in a collapsed section; Gemini's raw answer shows only with ?dev=1 in the address. User images and
@@ -26,9 +26,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import streamlit as st
 from src.ui import theme
 from src.ui.adapter import decode_upload, draw_items, draw_predictions, fixture_demo
-from src.ui.explain import dish_name, food_name, reason_text, summarize
+from src.ui.explain import dish_name, food_name, ingredient_name, method_name, reason_text, summarize
 from src.ui.i18n import DEFAULT, FALLBACK, LANGUAGES, NOTES_LANGUAGE, from_locale, join, known, language, set_language, t
-from src.ui.portions import note_text, nutrition_of, portion_rows, read_food_reference_csv
+from src.ui.portions import LOOKS, manual_ingredient, note_text, nutrition_of, portion_rows, read_food_reference_csv
 from src.portion.card_locator import find_card, load_card_designs, load_card_reference
 from src.ui.corner_picker import corner_picker
 from src.portion.multi_view import side_view_geometry
@@ -398,7 +398,7 @@ def plate_card(result, raw, items, rows, key):
         if mode == 'card':
             card_picker(image)
         elif mode == 'add':
-            add_dish_picker(image)
+            add_dish_picker(image, result)
         else:
             result_photo(result, image, items)
             side_section(items, rows, key)
@@ -454,20 +454,57 @@ def card_picker(image):
         set_plate_mode(None)
 
 
-def add_dish_picker(image):
-    """The photo as a box picker for a dish Gemini missed."""
+def manual_food_choice(tag):
+    """The hand-added food's fields: one ingredient with its cooking method and look (as Gemini reports ingredients),
+    or one of the known dishes with their default recipe. Menus are worded now; one set per language (see main)."""
+    lang = language()
+    kind = st.radio(t('pick.kind'), ('ingredient', 'dish'), format_func=lambda k: t('pick.kind_' + k),
+                    horizontal=True, key=f'manual_kind_{tag}_{lang}')
+    if kind == 'dish':
+        names = {food: food_name(food) for food in FOOD_TEMPLATES}
+        food = st.selectbox(t('pick.which_dish'), list(names), format_func=names.get, key=f'manual_food_{tag}_{lang}')
+        return {'class_name': food}
+    which, how = st.columns(2)
+    ingredient = which.selectbox(t('pick.which_ingredient'), list(INGREDIENTS), format_func=ingredient_name,
+                                 key=f'manual_ingredient_{tag}_{lang}')
+    method = how.selectbox(t('pick.how_cooked'), list(COOKING_METHODS), format_func=method_name,
+                           key=f'manual_method_{tag}_{lang}')
+    look = st.radio(t('pick.look'), LOOKS, format_func=lambda k: t('look.' + k), horizontal=True,
+                    key=f'manual_look_{tag}_{lang}')
+    return manual_ingredient(ingredient, method, look)
+
+
+def manual_food_box(image, result, tag):
+    """The new food's box: dragged on the photo, or the box of a recognised food that was skipped for now, so a
+    wrongly named food is corrected by skipping it and adding the right one in its place."""
+    _, skipped, _ = current_items(result)
+    by_id = {item['detection_id']: item for item in skipped}
+    choice = 'draw'
+    if skipped:
+        choice = st.radio(t('pick.box_source'), ['draw', *by_id],
+                          format_func=lambda o: t('pick.box_draw') if o == 'draw' else
+                          t('pick.box_reuse', name=dish_name(by_id[o])),
+                          horizontal=True, key=f'manual_box_source_{tag}_{language()}')
+    if choice == 'draw':
+        box = box_picker(image, key='food_picker_' + tag, name='food')
+        return dict(zip(('x_min', 'y_min', 'x_max', 'y_max'), box)) if box else None
+    reused = by_id[choice]
+    st.image(draw_items(image, [{**reused, 'display_name': dish_name(reused)}], st.session_state.get('card_box')),
+             width='stretch')
+    return dict(reused['bounding_box'])
+
+
+def add_dish_picker(image, result):
+    """The photo as a box picker for a food Gemini missed or named wrong."""
     tag = input_tag()
     st.markdown(theme.pick_intro(t('plate_mode.add'), t('pick.add_lead')), unsafe_allow_html=True)
-    names = {food: food_name(food) for food in FOOD_TEMPLATES}  # worded now; one menu per language (see main)
-    food = st.selectbox(t('pick.which_dish'), list(names), format_func=names.get,
-                        key=f'manual_food_{tag}_{language()}')
-    box = box_picker(image, key='food_picker_' + tag, name='food')
+    food = manual_food_choice(tag)
+    box = manual_food_box(image, result, tag)
     add, cancel = st.columns(2)
     if add.button(t('btn.add_this'), type='primary', disabled=box is None, key='manual_add_' + tag, width='stretch'):
         manual = st.session_state.setdefault('manual_items', [])
         number = 1 + max((int(item['detection_id'][1:]) for item in manual), default=0)
-        manual.append({'detection_id': f'M{number}', 'class_name': food,
-                       'bounding_box': dict(zip(('x_min', 'y_min', 'x_max', 'y_max'), box))})
+        manual.append({'detection_id': f'M{number}', **food, 'bounding_box': box})
         set_plate_mode(None)
     if cancel.button(t('btn.cancel'), key='add_cancel', width='stretch'):
         set_plate_mode(None)
