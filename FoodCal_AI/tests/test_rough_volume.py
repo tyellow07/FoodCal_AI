@@ -200,6 +200,7 @@ class PortionRowsTests(unittest.TestCase):
         self.assertEqual(range_text({'low': 1, 'mid': 1, 'high': 1}, 'g'), '1 g')
         self.assertEqual(range_text({'low': 1, 'mid': 2, 'high': 4}, 'g'), '約 2 g（1–4）')
         self.assertIn('學生證', note_text('card_missing'))
+        self.assertNotEqual(note_text('invalid_food_box'), 'invalid_food_box')
 
     def test_reference_csv(self):
         template = Path(__file__).resolve().parents[1] / 'docs/examples/food_reference_template.csv'

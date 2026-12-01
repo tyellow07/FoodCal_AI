@@ -374,9 +374,13 @@ def side_table(rows):
     for row in rows:
         if row.get('volume_method') != 'side':
             continue
-        density, single = (row.get('nutrition') or {}).get('density'), row.get('single_volume_ml')
-        one = (f"{(single['low'] * density).quantize(Decimal('1'))}–{(single['high'] * density).quantize(Decimal('1'))} g"
-               if single is not None and density is not None else '—')
+        single_grams = row.get('single_grams')
+        if single_grams is not None:
+            one = f"{single_grams['low']}–{single_grams['high']} g"
+        else:
+            density, single = (row.get('nutrition') or {}).get('density'), row.get('single_volume_ml')
+            one = (f"{(single['low'] * density).quantize(Decimal('1'))}–{(single['high'] * density).quantize(Decimal('1'))} g"
+                   if single is not None and density is not None else '—')
         grams = row.get('grams')
         two = (t('meta.typed') if row.get('grams_source') == 'user' else
                f"{grams['low']}–{grams['high']} g" if grams else '—')

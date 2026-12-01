@@ -1168,6 +1168,16 @@ def whole_density(key):
     return INGREDIENTS[key][2]
 
 
+def _positive_share(value):
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        share = D(str(value).strip())
+    except ArithmeticError:
+        return None
+    return share if share.is_finite() and share > 0 else None
+
+
 def food_nutrition(components, method, whole=False):
     """{'density', 'visible_kcal_per_100g', 'hidden_kcal_per_100g': (low, high), 'known_share', 'parts'} or None.
 
@@ -1175,7 +1185,15 @@ def food_nutrition(components, method, whole=False):
     parts and method carry the Chinese names; part_keys and method_key the keys, so the page can name them in its
     own language. whole: the food was measured whole or in its peel, so the density counts edible grams only.
     """
-    known = [(key, D(str(share))) for key, share in components or [] if key in INGREDIENTS and D(str(share)) > 0]
+    parsed = []
+    for entry in components or []:
+        if not isinstance(entry, (list, tuple)) or len(entry) != 2:
+            continue
+        key, raw_share = entry
+        share = _positive_share(raw_share)
+        if share is not None:
+            parsed.append((key, share))
+    known = [(key, share) for key, share in parsed if key in INGREDIENTS]
     total = sum((share for _, share in known), D(0))
     if not known or total == 0:
         return None
@@ -1201,7 +1219,7 @@ def food_nutrition(components, method, whole=False):
             cooked_share += weight
             hidden_low += weight * (oil[0] * OIL_KCAL_PER_G + sugar[0] * SUGAR_KCAL_PER_G)
             hidden_high += weight * (oil[1] * OIL_KCAL_PER_G + sugar[1] * SUGAR_KCAL_PER_G)
-    stated = sum((D(str(share)) for _, share in components if D(str(share)) > 0), D(0))
+    stated = sum((share for _, share in parsed), D(0))
     return {'density': density.quantize(D('0.01')), 'visible_kcal_per_100g': visible.quantize(D('0.1')),
             'hidden_kcal_per_100g': (hidden_low.quantize(D('0.1')), hidden_high.quantize(D('0.1'))),
             'known_share': (total / stated).quantize(D('0.01')) if stated else D(0),

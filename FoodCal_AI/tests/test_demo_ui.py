@@ -193,6 +193,14 @@ class UIAdapterTests(unittest.TestCase):
         self.assertEqual(result['status'], 'blocked')
         self.assertIsNone(result['detection_snapshot'])
 
+    def test_draw_handles_inverted_box_coordinates(self):
+        from src.ui.adapter import draw_items
+        result, image = fixture_demo()
+        inverted = {'x_min': 300, 'y_min': 240, 'x_max': 120, 'y_max': 80}
+        result['detection_snapshot']['detections'][0]['bounding_box'] = inverted
+        draw_predictions(image, result, manual_items=[{'detection_id': 'M1', 'bounding_box': inverted}])
+        draw_items(image, [{'detection_id': 'G1', 'display_name': '白飯', 'bounding_box': inverted}])
+
 
 try:
     from streamlit.testing.v1 import AppTest
@@ -637,6 +645,14 @@ class OwnKeyHelperTests(unittest.TestCase):
         self.assertTrue(well_formed_key('AIzaSyA-1_b2'))
         for bad in ('', 'AIza key', 'AIza\tkey', '金鑰', 'AIza\x00'):
             self.assertFalse(well_formed_key(bad), repr(bad))
+
+    def test_selection_box_rejects_empty_and_zero_area_selections(self):
+        from src.ui.app import selection_box
+        self.assertEqual(selection_box({'x': [10.4, 120.6], 'y': [20.2, 80.7]}, 640, 480), [10, 20, 121, 81])
+        self.assertEqual(selection_box({'x': [-5, 700], 'y': [-2, 500]}, 640, 480), [0, 0, 640, 480])
+        for bad in (None, {}, {'x': [], 'y': []}, {'x': [100.1, 100.4], 'y': [40, 90]},
+                    {'x': [40, 90], 'y': [100.1, 100.4]}, {'x': [700, 800], 'y': [10, 50]}):
+            self.assertIsNone(selection_box(bad, 640, 480), bad)
 
 
 if __name__ == '__main__':

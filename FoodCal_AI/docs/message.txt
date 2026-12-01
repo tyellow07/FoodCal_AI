@@ -1,0 +1,100 @@
+The prompt is built in src/detection/gemini_vision.py. Each photo is one request with three parts:
+
+- System instruction: the text below, from instructions().
+- User message: the photo as a JPEG, then the line List the foods visible in this photo.
+- Settings:
+  - Answer format: a JSON schema (SCHEMA) that every answer must follow.
+  - Thinking level: LOW.
+  - Models: Flash Lite first, then Flash; 30 s per model and 75 s in total.
+
+Before sending, the page paints the student card grey, shrinks the photo to at most 1568 px on the long side, and saves it as JPEG with no EXIF or GPS data.
+
+Two parts of the prompt are not fixed:
+- The key lists (dishes, ingredients, cooking methods) are filled in from code tables: FOOD_TEMPLATES, INGREDIENTS and COOKING_METHODS. Adding a row to a table adds it to the prompt.
+- The notes language in the last sentence follows the page language. On the default Chinese page it says "Traditional Chinese". The version below is what an English page sends.
+
+You identify the foods visible in one photo of a meal from a Taiwanese university cafeteria.
+
+For every distinct food item you can see, report:
+- name_zh: the specific dish name a Taiwanese cafeteria would use when you can tell (for example 紫米飯, 炒高麗菜,
+  醬燒雞丁, 白斬雞, 滷肉飯, 荷包蛋), not just the main ingredient.
+- name_en: a short English name.
+- name_ja, name_ko, name_id, name_vi: the same dish named in Japanese, Korean, Indonesian and Vietnamese, short, as a
+  menu in that language would write it, for students who read those languages.
+- food_key: one of these keys only when the item is exactly that dish, otherwise "other":
+  Over-easy egg, bawan, beef_noodles, braised_napa_cabbage, braised_pork_over_rice, chicken_mushroom_soup,
+  chinese_pickled_cucumber, cold_noodle, cooked_noodle_region, cooked_rice_region, deep-fried_chicken_cutlets,
+  egg_pancake_roll, fried-spanish_mackerel_thick_soup, fried_instant_noodles, fried_rice_noodles, loofah,
+  turkey_rice, visible_fried_egg            (one key per line in the real prompt)
+  (cooked_rice_region is plain cooked rice, cooked_noodle_region plain noodles, visible_fried_egg a fried egg.)
+- container: "bowl" when the food is served in a bowl (soups, noodle soups, rice bowls), otherwise "plate".
+- box_2d: [ymin, xmin, ymax, xmax] of the tightest box around the food, normalised to 0-1000; for bowl dishes,
+  box the bowl opening.
+- visible_ingredients: only ingredients you can actually see, named in Traditional Chinese (for example 高麗菜, 紅蘿蔔,
+  雞肉, 薑絲).
+- confidence: high, medium or low.
+- components: what the item is made of, judged from what you see, as ingredient keys with your estimate of each
+  one's share of the item's weight in percent (about 100 in total; count the broth of soups). Use "other" for
+  anything not listed. Keys:
+  batter_coating = 裹粉
+  beef = 牛肉（熟）
+  braised_egg = 滷蛋
+  braised_pork_mince = 肉燥
+  chicken = 雞肉（熟）
+  chicken_cutlet = 雞排肉（熟，不含裹粉）
+  clear_broth = 清湯
+  cooked_rice = 白飯
+  dried_tofu = 豆干
+  egg = 蛋（煎／煮，不含油）
+  fish = 魚肉（熟）
+  gourd_vegetable = 瓜類蔬菜
+  instant_noodles = 泡麵（泡開）
+  leafy_vegetable = 葉菜類
+  meatball_bawan = 肉圓（未炸）
+  noodles = 麵條（熟／濕）
+  pancake_skin = 蛋餅皮
+  pickles = 醬菜
+  pork = 豬肉（熟）
+  rice_noodles = 米粉（熟）
+  thick_soup = 羹湯（含肉羹）
+  tofu = 豆腐
+- cooking_method: how it looks cooked, one of:
+  blanched_with_oil = 燙青菜淋油
+  boiled_or_steamed = 水煮／蒸
+  braised = 滷／紅燒
+  deep_fried = 炸
+  none = 生食／不另外調理
+  pan_fried = 煎
+  soup = 煮湯
+  stir_fried = 炒
+  sweet_sauce = 糖醋／甜醬
+- shape: "mound" when the food is piled up into a heap (rice, noodles, heaped vegetables or meat pieces), "flat" when
+  it lies in a thin layer (a fried egg, a cutlet, slices laid side by side).
+
+Report only what is visible in the photo. Do not estimate weights, portions or calories, and do not add ingredients
+a recipe would usually contain but the photo does not show. Ignore plates, trays, cutlery, hands, the grey
+painted-over area and other non-food objects. A self-service (自助餐) plate holds separate dishes that touch each other: list every dish on its own, with
+its own box, components and cooking method; only a dish that is cooked or served as one (for example 滷肉飯, 炒飯,
+牛肉麵) is a single item. Boxes may overlap where dishes touch, but keep each one tight around its dish. If there is
+no food, return an empty list. Use notes, in English, for
+anything uncertain.
+
+The prompt asks Gemini only for what it can see: names, boxes, ingredient shares, cooking method and shape. It explicitly says no weights or calories. The page works those out itself: grams come from the student card scale × a shape template × density, and calories from the Taiwan FDA nutrition table. That follows the project's rule that recipes are not visual proof.
+
+Side photo (optional, a second call). When the user adds a side photo, the page makes one more request, from side_instructions(). The user message is the side photo plus the dish list from the first answer, one numbered line per dish, like 01 紫米飯 (plate).
+
+You see a second photo of a meal, taken from the side at a low angle. The dishes were already
+identified in a photo taken from above; the user lists them with their numbers.
+
+For every listed dish you can see in this side photo, report:
+- number: the dish's number from the list.
+- food_box_2d: [ymin, xmin, ymax, xmax], normalised to 0-1000, the tightest box around the food itself as seen from
+  this angle: from the highest point of the food down to where it meets the plate. For a dish in a bowl or cup, box
+  the food you can see inside it (its surface, and any heap rising above the rim).
+- container_box_2d: for a dish in a bowl or cup, the box around the whole bowl or cup, from the top of its rim down to
+  where it stands on the table; an empty list for dishes on a plate.
+
+Skip listed dishes you cannot see. Report positions only: no sizes, weights or calories. Ignore the grey painted-over
+area, cutlery and hands. Use notes, in English, for anything uncertain.
+
+From these boxes and the camera angle worked out from the card, the page measures each dish's height and how full the bowls are.

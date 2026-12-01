@@ -219,6 +219,12 @@ class NutritionModelTests(unittest.TestCase):
         self.assertEqual(visible, {'low': D(20), 'mid': D(30), 'high': D(40)})
         self.assertEqual((hidden['low'], hidden['high']), (D(26), D(146)))
 
+    def test_malformed_component_shares_are_ignored_safely(self):
+        self.assertIsNone(food_nutrition([('cooked_rice', None), ('egg', True), ('pork', 'bad'), 'bad_entry'], 'none'))
+        partial = food_nutrition([('cooked_rice', 80), ('other', 'not-a-number'), ('egg', False), ('durian', 20)], 'none')
+        self.assertEqual(partial['known_share'], D('0.80'))
+        self.assertEqual(partial['parts'], [('白飯', 80)])
+
 
 if __name__ == '__main__':
     unittest.main()

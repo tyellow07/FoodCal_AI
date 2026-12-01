@@ -133,9 +133,18 @@ class GeminiVisionTests(unittest.TestCase):
             self.assertEqual(str(caught.exception), code)
 
     def test_network_errors_from_either_http_library(self):
-        import httpx
         import httpx2
-        for error in (httpx2.ConnectError('nodename nor servname provided'), httpx.ConnectError('dns'), ConnectionError('x')):
+        httpx_error = type('FakeHttpxConnectError', (Exception,), {'__module__': 'httpx._exceptions'})('dns')
+        httpcore2_error = type('FakeHttpcore2Error', (Exception,), {'__module__': 'httpcore2._exceptions'})('reset')
+        errors = [httpx2.ConnectError('nodename nor servname provided'), httpx_error, httpcore2_error,
+                  ConnectionError('x'), TimeoutError('timed out')]
+        try:
+            import httpx
+        except ImportError:
+            pass
+        else:
+            errors.append(httpx.ConnectError('dns'))
+        for error in errors:
             with self.assertRaises(RecognitionError) as caught:
                 run(FakeClient(error), self.image)
             self.assertEqual(str(caught.exception), 'gemini_network_error')
@@ -181,10 +190,13 @@ class GeminiVisionTests(unittest.TestCase):
         dish = dict(food(name_zh='滷肉飯', name_en='Braised pork rice', key='braised_pork_over_rice', container='bowl'),
                     components=[{'ingredient': 'Cooked Rice', 'share_percent': 70},
                                 {'ingredient': 'braised-pork-mince', 'share_percent': 20},
+                                {'ingredient': 'egg', 'share_percent': True},
                                 {'ingredient': 'unicorn_steak', 'share_percent': 10}, 'not a component'],
                     cooking_method='braised')
-        [item] = run(FakeClient(reply(dish)), self.image)['items']
+        result = run(FakeClient(reply(dish, notes=None)), self.image)
+        [item] = result['items']
         self.assertEqual(item['components'], [('cooked_rice', 70), ('braised_pork_mince', 20), ('other', 10)])
+        self.assertEqual(result['notes'], '')
 
     def test_ingredients_carry_their_dish_and_its_recipe(self):
         """Each ingredient has its own box; the dish it belongs to (names, recipe) comes along for the page."""

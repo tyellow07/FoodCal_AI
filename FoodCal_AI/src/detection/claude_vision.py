@@ -105,7 +105,8 @@ def _composition(food):
     """Optional components [(ingredient key, share percent)] and cooking method from a vision answer."""
     out = {}
     parts = [(c.get('ingredient'), c.get('share_percent')) for c in food.get('components') or [] if isinstance(c, dict)]
-    parts = [(k, int(v)) for k, v in parts if isinstance(k, str) and isinstance(v, (int, float)) and 0 < v <= 100]
+    parts = [(k, int(v)) for k, v in parts
+             if isinstance(k, str) and not isinstance(v, bool) and isinstance(v, (int, float)) and 0 < v <= 100]
     if parts:
         out['components'] = parts
     if isinstance(food.get('cooking_method'), str):

@@ -7,7 +7,10 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from tools.ingredient_box_edit import edit_box,write_revision
-from tools.annotate_ingredient_pilot import AnnotationApp
+try:
+    from tools.annotate_ingredient_pilot import AnnotationApp
+except ImportError:  # optional Tk GUI environment (e.g. Homebrew Python without python-tk)
+    AnnotationApp = None
 
 SPEC=json.loads((Path(__file__).resolve().parents[1]/'examples/visual_ingredient_detection_v2/annotation_spec.json').read_text(encoding='utf-8'))
 
@@ -57,6 +60,8 @@ class BoxEditTests(unittest.TestCase):
             self.assertEqual(len(list(directory.glob('*.json'))),3)
 
     def fake_app(self):
+        if AnnotationApp is None:
+            self.skipTest('Optional Tk GUI environment: install tkinter')
         app=AnnotationApp.__new__(AnnotationApp)
         app.annotation=deepcopy(self.annotation);app.selected_id=None;app.start=None;app.review=False
         app.box_list=Mock();app.box_list.curselection.return_value=(0,)

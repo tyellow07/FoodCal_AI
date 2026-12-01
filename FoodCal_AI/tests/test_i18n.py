@@ -175,6 +175,18 @@ class TranslatedTextTests(LanguageScope):
         self.assertIn('Natri', mobile)
         self.assertNotRegex(mobile, '[一-鿿]')
 
+    def test_range_text_follows_the_page_language(self):
+        from src.ui.portions import range_text
+        interval = {'low': 10, 'mid': 15, 'high': 25}
+        self.assertEqual(range_text(interval, 'g'), '約 15 g（10–25）')
+        for code, prefix in (('en', 'about 15 g'), ('ja', '約 15 g'), ('ko', '약 15 g'),
+                             ('id', 'sekitar 15 g'), ('vi', 'khoảng 15 g')):
+            set_language(code)
+            rendered = range_text(interval, 'g')
+            self.assertIn(prefix, rendered)
+            if code != 'ja':
+                self.assertNotRegex(rendered, '[一-鿿]')
+
 
 class RecognitionNamesTests(unittest.TestCase):
     def test_gemini_names_dishes_in_every_page_language(self):

@@ -18,6 +18,7 @@ NOTES = {
     'card_missing': '先在照片上標出學生證，才能估體積',
     'card_box_shape_not_a_card': '標出的形狀不像學生證（長寬約 1.6 : 1），請拖動角落調整或重點',
     'invalid_card_box': '學生證的位置不正確，請重新標',
+    'invalid_food_box': '食物的框不正確，請重新框一次',
     'no_shape_template': '這道菜還沒有形狀模板，請自己填重量',
     'density_missing': '密度表還沒有這道菜，只能估體積；可以自己填重量',
     'kcal_missing': '熱量表還沒有這道菜，只能顯示重量',
@@ -101,8 +102,10 @@ def _with_side(row, rough, detection, box, card_box, side):
     except ValueError as error:
         row['notes'].append(str(error).split(':')[0])
         return rough
-    row.update(volume_method='side', single_volume_ml=rough['volume_ml'], height_cm=both['height_cm'],
-               shape=both['shape'])
+    single_grams = (_scale(rough['volume_ml'], row['nutrition']['density']) if row.get('nutrition') is not None
+                    else rough.get('grams'))
+    row.update(volume_method='side', single_volume_ml=rough['volume_ml'], single_grams=single_grams,
+               height_cm=both['height_cm'], shape=both['shape'])
     rough = {**rough, 'volume_ml': both['volume_ml']}
     density = (rough.get('reference') or {}).get('density')
     if rough.get('grams') is not None and density is not None:
@@ -131,7 +134,7 @@ def portion_rows(items, card_box, reference, user_grams, side=None):
                'name': dish_name(detection),
                'volume_ml': None, 'grams': None, 'grams_source': None, 'kcal': None, 'hidden_kcal': None,
                'nutrition': nutrition, 'notes': [], 'volume_method': 'top', 'single_volume_ml': None,
-               'height_cm': None, 'shape': None}
+               'single_grams': None, 'height_cm': None, 'shape': None}
         if card_box is None:
             row['notes'].append('card_missing')
         else:
@@ -181,7 +184,7 @@ def range_text(interval, unit):
         return '—'
     if interval['low'] == interval['high']:
         return f"{interval['mid']} {unit}"
-    return f"約 {interval['mid']} {unit}（{interval['low']}–{interval['high']}）"
+    return t('portions.range', mid=interval['mid'], unit=unit, low=interval['low'], high=interval['high'])
 
 
 def note_text(code):

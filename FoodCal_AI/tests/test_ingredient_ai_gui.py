@@ -1,14 +1,21 @@
 """Real Tk widgets; synthetic image/workspace only. No private GT is written."""
 from copy import deepcopy
 import json
-import tkinter as tk
+import unittest
 from unittest.mock import patch
 
+try:
+    import tkinter as tk
+    from tools.annotate_ingredient_pilot import AnnotationApp
+except ImportError:  # optional Tk GUI environment (e.g. Homebrew Python without python-tk)
+    tk = None
+    AnnotationApp = None
+
 from tests.test_ingredient_ai_draft import DraftFixture
-from tools.annotate_ingredient_pilot import AnnotationApp
 from tools.ingredient_pilot import file_hash
 
 
+@unittest.skipIf(tk is None, 'Optional Tk GUI environment: install tkinter')
 class AIGuiTests(DraftFixture):
     def setUp(self):
         super().setUp()
