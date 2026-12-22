@@ -13,8 +13,20 @@ class ThemeTests(unittest.TestCase):
     def test_steps_mark_finished_cards(self):
         html = theme.steps(2)
         self.assertEqual(html.count('fc-step done'), 2)
-        self.assertEqual(html.count('class="fc-step"') + html.count('class="fc-step done"'), 5)
+        self.assertEqual(html.count('class="fc-step"') + html.count('class="fc-step done"'), 3)
         self.assertIn('KEY RULE', theme.key_rule())
+        self.assertNotIn('NTHU', theme.header())
+        self.assertIn('NTHU', theme.footer())
+        summary = theme.result_summary(
+            {'low': Decimal(300), 'mid': Decimal(480), 'high': Decimal(900),
+             'visible': {'mid': 440}, 'hidden': {'mid': 40}},
+            {'protein': Decimal('30.0'), 'carb': Decimal('55.0'), 'fat': Decimal('12.5')},
+            '約 400 g',
+        )
+        for token in ('fc-hero', '480<small>kcal</small>', '約 400 g', '食材 440 kcal', '烹調油糖 +40 kcal',
+                      '#B86852', '#C2954B', '#668499'):
+            self.assertIn(token, summary)
+        self.assertNotIn('300–900', summary)  # rough range lives in bottom details expander
 
     def test_empty_and_filled_nutrition_panel(self):
         self.assertIn('請先拍照', theme.nutrition_panel(None, None, '', [], '請先拍照'))
@@ -70,11 +82,12 @@ class DrawItemsTests(unittest.TestCase):
         card = [[500, 400], [700, 400], [700, 520], [500, 520]]
         drawn = draw_items(image, items, card)
         self.assertGreater(drawn.width, image.width)  # side margin added for the dish-name callout card
+        self.assertEqual(drawn.getpixel((12, 12)), (255, 255, 255))  # pure white outer margin canvas
         self.assertNotEqual(drawn.tobytes(), image.tobytes())
         hidden = draw_items(image, items, card, show_boxes=False)
         self.assertEqual(hidden.size, image.size)
         self.assertEqual(hidden.getpixel((100, 300)), (255, 255, 255))
-        self.assertNotEqual(hidden.getpixel((600, 400)), (255, 255, 255))
+        self.assertEqual(hidden.getpixel((600, 400)), (255, 255, 255))  # card is intentionally not boxed on display
         self.assertEqual(image.getpixel((100, 300)), (255, 255, 255))  # the original is untouched
 
     def test_food_tags_do_not_cover_each_other(self):

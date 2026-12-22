@@ -76,7 +76,7 @@ class TranslationTableTests(LanguageScope):
         self.assertEqual(t('nut.weight', grams=120), '約 120 g')
         set_language('xx')  # unknown codes mean the default
         self.assertEqual(language(), DEFAULT)
-        self.assertEqual(t('note.card_missing', NOTES['card_missing']), NOTES['card_missing'])  # the table's Chinese
+        self.assertEqual(t('note.no_shape_template', NOTES['no_shape_template']), NOTES['no_shape_template'])  # the table's Chinese
         set_language('en')
         self.assertEqual(join(['a', 'b']), 'a, b')
         set_language('zh-TW')
@@ -135,7 +135,7 @@ class TranslatedTextTests(LanguageScope):
         self.assertIn('gate_identity_pending', reason_text('gate_identity_pending'))
         self.assertIn('brand_new_code', reason_text('brand_new_code'))
         self.assertTrue(reason_text('calibration_revoked').startswith('This calibration'))  # English fallback
-        self.assertIn('kartu mahasiswa', note_text('card_missing'))
+        self.assertIn('kartu acuan', note_text('card_missing'))
         self.assertEqual(note_text('unknown_note'), 'unknown_note')
         from src.pipeline.diagnostic_demo import run_demo
         summary = summarize(run_demo())
@@ -168,7 +168,7 @@ class TranslatedTextTests(LanguageScope):
         macros = {'protein': Decimal('20.0'), 'carb': Decimal('80.0'), 'fat': Decimal('10.0')}
         set_language('vi')
         html = theme.nutrition_panel(total, macros, 'khoảng 400 g', [('Cơm', 500, 140)], nutrients=empty_nutrients())
-        for text in ('Ước tính dinh dưỡng', 'Chất đạm', 'Chất bột đường', 'kcal · khoảng 300–1380', 'Natri', 'Tổng'):
+        for text in ('Chi tiết dinh dưỡng', 'Chất đạm', 'Chất bột đường', 'kcal · khoảng 300–1380', 'Natri', 'Tổng'):
             self.assertIn(text, html)
         self.assertNotRegex(html, '[一-鿿]')  # no Chinese left on a Vietnamese page
         mobile = theme.mobile_summary(total, macros, empty_nutrients())
@@ -278,11 +278,12 @@ class LanguageSwitchTests(unittest.TestCase):
         self.assertEqual(app.query_params['lang'], 'en')  # a reload or a shared link keeps the language
         self.assertEqual(app.number_input(key=f'grams_{tag}_G1').value, 150.0)
         self.assertTrue(app.session_state['gemini_consent'])
-        self.assertEqual(app.radio[0].value, 'upload')  # keyed, so the new label cannot reset it
+        self.assertEqual(app.session_state['mode'], 'upload')  # keyed, so the language switch cannot reset it
         self.assertIn('result', app.session_state)
-        self.assertTrue(any(b.label == 'Change photo' for b in app.button))
+        self.assertTrue(any(b.label == 'Change' for b in app.button))
         self.assertTrue(any('class="fc-name"' in m.value and 'White rice' in m.value for m in app.markdown))
-        self.assertTrue(any('class="fc-panel"' in m.value and 'Nutrition' in m.value and '150 g' in m.value
+        self.assertTrue(any('fc-hero' in m.value and '150 g' in m.value for m in app.markdown))
+        self.assertTrue(any('class="fc-panel"' in m.value and 'Nutrition breakdown' in m.value
                             for m in app.markdown))
         self.assertFalse(any('high confidence' in m.value for m in app.markdown))
         app.selectbox(key='lang').set_value('ko').run()

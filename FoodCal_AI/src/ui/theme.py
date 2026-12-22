@@ -1,8 +1,16 @@
-"""Look of the web page, following the proposal deck: off-white page, white cards, dark green actions, pale green
-nutrition panel, numbered steps and the KEY RULE banner. Pure HTML/CSS strings; no Streamlit import here.
+"""Productized warm off-white & deep sage green UI theme helpers (pure HTML/CSS, no Streamlit import).
 
-Texts come from messages.py in the page language (i18n.t). Wording that CSS draws into Streamlit's upload boxes
-reads custom properties (--fc-t-...) that lang_css() sets for the page language.
+Palette:
+  - Main background: #FAF9F6 (warm off-white)
+  - Secondary surface / cards / expanders: #F1EFEA (light linen gray)
+  - Primary accent: #3F6A4E (deep sage green)
+  - Primary ink: #2B2D2A | Secondary ink: #636761
+  - Muted natural nutrition & dish palette:
+      vegetables #5B8A68 | carbs #C2954B | protein #B86852 | fat #668499
+
+Typography scale:
+  - Hero kcal: 52px bold | Macro values: 26px bold | Section titles: 19px bold
+  - Dish names, table rows, nutrient list: 16-17px | Body text & buttons: 14-15px
 """
 from html import escape
 
@@ -11,209 +19,302 @@ from .i18n import t
 
 CSS = """
 <style>
-:root { --fc-bg:#f7f6f2; --fc-card:#ffffff; --fc-line:#e5e1d8; --fc-ink:#1f2a24; --fc-muted:#6f746c;
-        --fc-green:#3d6b4f; --fc-green-soft:#e9efe4; --fc-step:#f2efe9; }
-.stApp { background: var(--fc-bg); }
-.block-container { padding-top: 3.6rem; max-width: 1280px; }
+:root {
+  --fc-bg:#FAF9F6; --fc-surface:#F1EFEA; --fc-card:#FFFFFF; --fc-line:#E6E2DA;
+  --fc-ink:#2B2D2A; --fc-muted:#636761;
+  --fc-green:#3F6A4E; --fc-green-hover:#355B42; --fc-green-soft:#EDF2EE; --fc-green-line:#CFE0D3;
+  --fc-warm-soft:#FBF5EB; --fc-warm-line:#EADBC2; --fc-warm-ink:#8E652B;
+  --fc-veg:#5B8A68; --fc-carb:#C2954B; --fc-protein:#B86852; --fc-fat:#668499;
+}
+.stApp { background: var(--fc-bg); color: var(--fc-ink); font-size: 15px; }
+.block-container { padding-top: 2.8rem; padding-bottom: 2.5rem; max-width: 1180px; }
+
+/* Harmonious cards with generous breathing room */
 .st-key-fc_plate, .st-key-fc_recognition, .st-key-fc_start, .st-key-fc_upload, .st-key-fc_samples {
   background: var(--fc-card); border-radius: 16px !important; border: 1px solid var(--fc-line) !important;
-  padding: 1rem 1.1rem !important; box-shadow: 0 1px 2px rgba(31,42,36,.04); }
-.st-key-fc_plate [data-testid="stImage"] img { max-height: 62vh; object-fit: contain; }
-/* Before a photo is chosen: one centred column, the upload box first and the samples apart below it. */
-.st-key-fc_upload, .st-key-fc_samples, .fc-or { max-width: 780px; width: 100%; margin-left: auto !important;
-  margin-right: auto !important; }
-.st-key-fc_upload, .st-key-fc_samples { padding: 1.3rem 1.5rem 1.2rem !important; }
-.fc-title2 { font-size:1.45rem; font-weight:700; color:var(--fc-ink); line-height:1.3; margin:.2rem 0 .15rem; }
-.fc-title3 { font-size:1.08rem; font-weight:650; color:var(--fc-ink); line-height:1.3; margin:.15rem 0 .1rem; }
-.fc-lead { color:var(--fc-muted); font-size:.9rem; line-height:1.5; margin-bottom:.35rem; }
-/* Streamlit's upload box, enlarged into one big drop area with Chinese text (the whole area opens the picker). */
-.st-key-fc_upload [data-testid="stFileUploaderDropzone"] { min-height:210px; border:2px dashed #b9cdb4;
-  border-radius:14px; background:#f6f8f3; flex-direction:column !important; align-items:center; justify-content:center;
-  gap:.55rem; padding:1.4rem 1rem; text-align:center; transition:background .15s ease, border-color .15s ease; }
-.st-key-fc_upload [data-testid="stFileUploaderDropzone"]:hover { background:#eef3ea; border-color:var(--fc-green); }
-.st-key-fc_upload [data-testid="stFileUploaderDropzone"]::before { content:''; order:0; width:54px; height:54px;
-  border-radius:50%; background:#e2ebdc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233d6b4f' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/svg%3E") center / 28px no-repeat; }
+  padding: 1.25rem 1.35rem !important; box-shadow: 0 1px 3px rgba(43,45,42,.03); }
+.st-key-fc_plate [data-testid="stImage"] img { max-height: 62vh; object-fit: contain; border-radius: 12px; }
+
+/* Homepage centred single-column flow */
+.st-key-fc_upload, .st-key-fc_samples, .st-key-fc_home_info, .fc-or {
+  max-width: 820px; width: 100%; margin-left: auto !important; margin-right: auto !important; }
+.st-key-fc_upload, .st-key-fc_samples { padding: 1.45rem 1.6rem 1.35rem !important; }
+.st-key-fc_home_info [data-testid="stExpander"],
+.st-key-fc_result_foot [data-testid="stExpander"] {
+  background: var(--fc-surface); border: 1px solid var(--fc-line) !important; border-radius: 14px !important;
+  margin-bottom: .55rem; overflow: hidden; }
+.st-key-fc_home_info [data-testid="stExpander"] summary,
+.st-key-fc_result_foot [data-testid="stExpander"] summary {
+  color: var(--fc-ink); font-weight: 600; font-size: 15px; }
+.st-key-fc_result_foot { margin-top: 1.15rem; }
+
+/* Typography */
+.fc-title2 { font-size:20px; font-weight:700; color:var(--fc-ink); line-height:1.35; margin:.2rem 0 .25rem; }
+.fc-title3 { font-size:18px; font-weight:700; color:var(--fc-ink); line-height:1.35; margin:.15rem 0 .2rem; }
+.fc-lead { color:var(--fc-muted); font-size:15px; line-height:1.55; margin-bottom:.55rem; }
+
+/* Upload dropzone */
+.st-key-fc_upload [data-testid="stFileUploaderDropzone"] { min-height:200px; border:1.5px dashed #BDD0C2;
+  border-radius:14px; background:#F8FAF8; flex-direction:column !important; align-items:center; justify-content:center;
+  gap:.6rem; padding:1.5rem 1.2rem; text-align:center; transition:background .15s ease, border-color .15s ease; }
+.st-key-fc_upload [data-testid="stFileUploaderDropzone"]:hover { background:var(--fc-green-soft); border-color:var(--fc-green); }
+.st-key-fc_upload [data-testid="stFileUploaderDropzone"]::before { content:''; order:0; width:52px; height:52px;
+  border-radius:50%; background:var(--fc-green-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233F6A4E' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/svg%3E") center / 26px no-repeat; }
 .st-key-fc_upload [data-testid="stFileUploaderDropzoneInstructions"] { order:1; width:100%; margin:0 !important;
   justify-content:center; text-align:center; }
 .st-key-fc_upload [data-testid="stFileUploaderDropzoneInstructions"] > div { align-items:center; }
 .st-key-fc_upload [data-testid="stFileUploaderDropzoneInstructions"] span { display:none; }
 .st-key-fc_upload [data-testid="stFileUploaderDropzoneInstructions"] > div::before { content:var(--fc-t-drop-title);
-  color:var(--fc-ink); font-weight:650; font-size:1.05rem; }
+  color:var(--fc-ink); font-weight:650; font-size:17px; }
 .st-key-fc_upload [data-testid="stFileUploaderDropzone"] > span { order:2; }
 .st-key-fc_upload [data-testid="stFileUploaderDropzone"]::after { content:var(--fc-t-drop-note);
-  order:3; color:var(--fc-muted); font-size:.78rem; }
+  order:3; color:var(--fc-muted); font-size:14px; }
 .st-key-fc_upload [data-testid="stFileUploaderDropzone"] button { background:var(--fc-green); border-color:var(--fc-green);
-  color:#fff; border-radius:10px; padding:.45rem 1.3rem; }
-.st-key-fc_upload [data-testid="stFileUploaderDropzone"] button:hover { background:#335b43; border-color:#335b43; color:#fff; }
+  color:#fff; border-radius:10px; padding:.5rem 1.4rem; font-size:15px; }
+.st-key-fc_upload [data-testid="stFileUploaderDropzone"] button:hover { background:var(--fc-green-hover); border-color:var(--fc-green-hover); color:#fff; }
 .st-key-fc_upload [data-testid="stFileUploaderDropzone"] button p { display:none; }
 .st-key-fc_upload [data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"]::after {
-  content:var(--fc-t-choose); font-weight:600; }
-.fc-tips { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.9rem; margin:.9rem 0 .45rem; }
-.fc-tip { display:flex; gap:.6rem; align-items:flex-start; color:var(--fc-muted); font-size:.8rem; line-height:1.45; }
+  content:var(--fc-t-choose); font-weight:600; font-size:15px; }
+
+/* Tips row under upload box */
+.fc-tips { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:1rem; margin:1.05rem 0 .35rem; }
+.fc-tip { display:flex; gap:.65rem; align-items:flex-start; color:var(--fc-muted); font-size:14px; line-height:1.5; }
 .fc-tip svg { flex:0 0 34px; }
-.fc-tip b { display:block; color:var(--fc-ink); font-size:.86rem; font-weight:650; }
-.fc-or { display:flex; align-items:center; gap:.8rem; color:var(--fc-muted); font-size:.82rem; margin-top:.5rem;
-  margin-bottom:.5rem; }
+.fc-tip b { display:block; color:var(--fc-ink); font-size:15px; font-weight:650; margin-bottom:.1rem; }
+
+.fc-or { display:flex; align-items:center; gap:.8rem; color:var(--fc-muted); font-size:14px; margin:.7rem 0; }
 .fc-or::before, .fc-or::after { content:''; flex:1; height:1px; background:var(--fc-line); }
-.st-key-fc_samples [data-testid="stImage"] img { height:150px; object-fit:cover; border-radius:10px; }
-.fc-sample-name { font-weight:650; color:var(--fc-ink); font-size:.9rem; margin:.05rem 0 -.25rem; }
-.fc-divider { height:1px; background:var(--fc-line); margin:.75rem 0 .6rem; }
-/* Box pickers keep the photo's size; on a narrow screen they scroll inside the card instead of spilling out. */
+.st-key-fc_samples [data-testid="stImage"] img { height:146px; object-fit:cover; border-radius:10px; }
+.fc-sample-name { font-weight:600; color:var(--fc-ink); font-size:15px; margin:.12rem 0 -.15rem;
+                  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.fc-divider { height:1px; background:var(--fc-line); margin:.9rem 0 .75rem; }
+
+/* Box pickers */
 .st-key-fc_plate [data-testid="stVegaLiteChart"] { overflow-x:auto; }
 .st-key-fc_plate [data-testid="stFullScreenFrame"]:has([data-testid="stVegaLiteChart"]) [data-testid="stElementToolbar"] {
-  display:none; }  /* "show data / download PNG / copy spec" mean nothing on a box picker */
-/* The optional side photo: a slim upload box - icon, two lines of text and the button in one row. */
-.st-key-fc_side_drop [data-testid="stFileUploaderDropzone"] { min-height:74px; border:1.5px dashed #c9d6c3;
-  border-radius:12px; background:#fafbf8; flex-direction:row !important; align-items:center; gap:.75rem;
-  padding:.6rem .8rem; transition:background .15s ease, border-color .15s ease; }
-.st-key-fc_side_drop [data-testid="stFileUploaderDropzone"]:hover { background:#f1f5ed; border-color:var(--fc-green); }
-.st-key-fc_side_drop [data-testid="stFileUploaderDropzone"]::before { content:''; order:0; flex:0 0 42px; height:42px;
-  border-radius:10px; background:#e9efe4 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%233d6b4f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 26.5h26'/%3E%3Cpath d='M15.5 20.5h13c0 3-2.9 5.5-6.5 5.5s-6.5-2.5-6.5-5.5z'/%3E%3Crect x='2.5' y='8.5' width='9' height='6.5' rx='1.3'/%3E%3Ccircle cx='7' cy='11.75' r='1.6'/%3E%3Cpath d='M12.5 13.5l4.5 4' stroke-dasharray='1.6 1.8'/%3E%3C/svg%3E") center / 30px no-repeat; }
+  display:none; }
+
+/* Compact side photo card */
+.st-key-fc_side_drop [data-testid="stFileUploaderDropzone"] { min-height:70px; border:1.5px dashed #C7D4C9;
+  border-radius:12px; background:var(--fc-bg); flex-direction:row !important; align-items:center; gap:.75rem;
+  padding:.55rem .85rem; transition:background .15s ease, border-color .15s ease; }
+.st-key-fc_side_drop [data-testid="stFileUploaderDropzone"]:hover { background:var(--fc-green-soft); border-color:var(--fc-green); }
+.st-key-fc_side_drop [data-testid="stFileUploaderDropzone"]::before { content:''; order:0; flex:0 0 40px; height:40px;
+  border-radius:10px; background:var(--fc-green-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%233F6A4E' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 26.5h26'/%3E%3Cpath d='M15.5 20.5h13c0 3-2.9 5.5-6.5 5.5s-6.5-2.5-6.5-5.5z'/%3E%3Crect x='2.5' y='8.5' width='9' height='6.5' rx='1.3'/%3E%3Ccircle cx='7' cy='11.75' r='1.6'/%3E%3Cpath d='M12.5 13.5l4.5 4' stroke-dasharray='1.6 1.8'/%3E%3C/svg%3E") center / 28px no-repeat; }
 .st-key-fc_side_drop [data-testid="stFileUploaderDropzoneInstructions"] { order:1; flex:1 1 auto; margin:0 !important;
   text-align:left; }
 .st-key-fc_side_drop [data-testid="stFileUploaderDropzoneInstructions"] > div { align-items:flex-start; }
 .st-key-fc_side_drop [data-testid="stFileUploaderDropzoneInstructions"] span { display:none; }
 .st-key-fc_side_drop [data-testid="stFileUploaderDropzoneInstructions"] > div::before { content:var(--fc-t-side-title);
-  color:var(--fc-ink); font-weight:650; font-size:.93rem; }
+  color:var(--fc-ink); font-weight:650; font-size:15px; }
 .st-key-fc_side_drop [data-testid="stFileUploaderDropzoneInstructions"] > div::after {
-  content:var(--fc-t-side-note); color:var(--fc-muted); font-size:.76rem; }
+  content:var(--fc-t-side-note); color:var(--fc-muted); font-size:14px; }
 .st-key-fc_side_drop [data-testid="stFileUploaderDropzone"] > span { order:2; }
-.st-key-fc_side_drop [data-testid="stFileUploaderDropzone"] button { border-radius:10px; }
+.st-key-fc_side_drop [data-testid="stFileUploaderDropzone"] button { border-radius:10px; white-space:nowrap !important; }
 .st-key-fc_side_drop [data-testid="stFileUploaderDropzone"] button p { display:none; }
 .st-key-fc_side_drop [data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"]::after {
-  content:var(--fc-t-choose); font-weight:600; }
-/* A chosen side photo: small thumbnail beside its name (after the plate image rule, so the thumbnail wins). */
-.st-key-fc_side_staged { background:#fafbf8; border:1px solid var(--fc-line); border-radius:12px;
-  padding:.55rem .65rem !important; }
+  content:var(--fc-t-choose); font-weight:600; font-size:14px; white-space:nowrap; }
+
+.fc-side-tip { margin-top:.35rem; font-size:14px; color:var(--fc-muted); }
+.fc-side-tip summary { cursor:pointer; color:var(--fc-green); font-weight:550; font-size:14px; list-style-position:inside; }
+.fc-side-tip p { margin:.3rem 0 0; line-height:1.55; color:var(--fc-muted); font-size:14px; }
+
+.st-key-fc_side_staged { background:var(--fc-bg); border:1px solid var(--fc-line); border-radius:12px;
+  padding:.6rem .75rem !important; }
 .st-key-fc_side_staged [data-testid="stHorizontalBlock"] { flex-wrap:nowrap !important; gap:.75rem !important; }
 .st-key-fc_side_staged [data-testid="stColumn"]:first-child { flex:0 0 112px !important; width:112px !important;
   min-width:112px !important; }
 .st-key-fc_side_staged [data-testid="stColumn"]:last-child { flex:1 1 auto !important; width:auto !important;
   min-width:0 !important; }
 .st-key-fc_side_staged [data-testid="stImage"] img { height:84px; object-fit:cover; border-radius:8px; }
-/* Language menu: pinned to the top right of the window, in Streamlit's header bar, so it stays in view on every
-   step and while scrolling. A globe drawn in front of the chosen language marks what it is. */
+
+/* Language menu pinned top right */
 .st-key-fc_lang { position:fixed; top:.6rem; right:3.4rem; width:13rem !important; z-index:999991; }
 .st-key-fc_lang [data-testid="stSelectbox"] [role="group"] { padding-left:1.8rem; background-repeat:no-repeat;
-  background-position:.65rem center;
-  background-size:16px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233d6b4f' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18'/%3E%3Cpath d='M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18'/%3E%3C/svg%3E"); }
-/* Buttons share narrow rows (four under the photo on a wide screen, two on a phone): a long label in English,
-   Indonesian or Japanese wraps onto a second line instead of ending in "…". */
+  background-position:.65rem center; background-size:16px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233F6A4E' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18'/%3E%3Cpath d='M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18'/%3E%3C/svg%3E"); }
+
+/* Readable buttons & checkboxes (14-15px minimum); plate action buttons stay single-line */
 [data-testid^="stBaseButton"] [data-testid="stMarkdownContainer"],
-[data-testid^="stBaseButton"] [data-testid="stMarkdownContainer"] p { white-space:normal; overflow:visible;
-  text-overflow:clip; text-align:center; line-height:1.3; }
+[data-testid^="stBaseButton"] [data-testid="stMarkdownContainer"] p {
+  font-size:15px !important; line-height:1.3; text-align:center; }
+.st-key-fc_plate_actions [data-testid^="stBaseButton"] { padding-left:.7rem !important; padding-right:.7rem !important; }
+.st-key-fc_plate_actions [data-testid^="stBaseButton"] [data-testid="stMarkdownContainer"],
+.st-key-fc_plate_actions [data-testid^="stBaseButton"] [data-testid="stMarkdownContainer"] p {
+  white-space:nowrap !important; word-break:keep-all !important; font-size:15px !important; overflow:visible !important; }
+.st-key-fc_plate_actions [data-testid="stCheckbox"] [data-testid="stWidgetLabel"] p {
+  white-space:nowrap !important; font-size:15px !important; }
 [data-testid="stCheckbox"] [data-testid="stWidgetLabel"] [data-testid="stMarkdownContainer"],
-[data-testid="stCheckbox"] [data-testid="stWidgetLabel"] [data-testid="stMarkdownContainer"] p { white-space:normal;
-  overflow:visible; text-overflow:clip; line-height:1.3; }
-.fc-brand { display:flex; justify-content:space-between; align-items:center; color:var(--fc-muted);
-            font-size:.78rem; letter-spacing:.14em; text-transform:uppercase; font-weight:600; }
-.fc-badge { background:#1f2a24; color:#fff; border-radius:6px; padding:2px 8px; font-size:.7rem; letter-spacing:.08em; }
-.fc-title { font-size:2.5rem; font-weight:700; color:var(--fc-ink); margin:.2rem 0 0; line-height:1.15; }
-.fc-tagline { color:var(--fc-muted); font-size:1.05rem; margin:.25rem 0 1rem; }
-.fc-steps { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:.6rem; margin:.4rem 0 .8rem; }
-.fc-step { background:var(--fc-step); border:1px solid var(--fc-line); border-radius:12px; padding:.7rem .8rem; }
-.fc-step.done { background:var(--fc-green-soft); border-color:#b9cdb4; }
-.fc-step .n { font-family: Georgia, 'Times New Roman', serif; color:var(--fc-muted); font-size:1.25rem; }
-.fc-step .t { font-weight:700; letter-spacing:.06em; font-size:.85rem; color:var(--fc-ink); margin-top:.15rem; }
-.fc-step .d { color:var(--fc-ink); font-size:.86rem; margin-top:.2rem; }
-.fc-step .s { color:var(--fc-muted); font-size:.74rem; margin-top:.25rem; }
-.fc-rule { display:flex; gap:1.2rem; align-items:center; background:#262626; color:#fff; border-radius:10px;
-           padding:.7rem 1.1rem; margin:.2rem 0 1.2rem; }
-.fc-rule b { letter-spacing:.08em; font-size:.8rem; white-space:nowrap; }
-.fc-rule span { font-size:.95rem; }
-.fc-label { color:var(--fc-muted); font-size:.72rem; letter-spacing:.16em; text-transform:uppercase; font-weight:700; }
-.fc-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:.3rem; }
-.fc-chip { background:#ece9e2; color:#4b524a; border-radius:6px; padding:2px 8px; font-size:.7rem;
-           letter-spacing:.1em; font-weight:700; text-transform:uppercase; }
-.fc-dish { font-size:1.65rem; font-weight:650; color:var(--fc-ink); line-height:1.25; margin:.2rem 0 .1rem; }
-.fc-sub { color:var(--fc-muted); font-size:.9rem; margin-bottom:.6rem; }
-.fc-row { display:flex; gap:.7rem; align-items:center; }
-.fc-num { flex:0 0 34px; height:34px; border-radius:50%; border:1px solid #cfd8c9; background:var(--fc-green-soft);
-          display:flex; align-items:center; justify-content:center; font-size:.8rem; color:#3b4a3f; }
-.fc-name { font-weight:650; color:var(--fc-ink); font-size:1.02rem; }
-.fc-meta { color:var(--fc-muted); font-size:.78rem; line-height:1.35; }
-.fc-hidden { color:#9a6b2f; font-size:.78rem; }
-.fc-recipes { border-left:3px solid #e2c99e; background:#fbf6ee; border-radius:0 10px 10px 0; padding:.55rem .8rem;
-              margin:.1rem 0 .9rem; }
-.fc-recipes-head { color:#9a6b2f; font-size:.74rem; font-weight:650; line-height:1.35; margin-bottom:.3rem; }
-.fc-recipe { color:var(--fc-ink); font-size:.84rem; line-height:1.4; margin:.15rem 0; }
+[data-testid="stCheckbox"] [data-testid="stWidgetLabel"] [data-testid="stMarkdownContainer"] p {
+  font-size:15px !important; line-height:1.35; }
+
+/* Minimal productized header (no NTHU team header or duplicate badge at top) */
+.fc-title { font-size:30px; font-weight:700; color:var(--fc-ink); margin:0; line-height:1.25; letter-spacing:-.01em; }
+.fc-title-compact { font-size:24px; font-weight:700; color:var(--fc-ink); margin:0 0 .85rem; line-height:1.25; letter-spacing:-.01em; }
+.fc-tagline { color:var(--fc-muted); font-size:16px; margin:.3rem 0 1.1rem; line-height:1.5; }
+
+/* 3-step onboarding bar (shown only on homepage before a photo is chosen) */
+.fc-steps { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.8rem; margin:.1rem 0 1.2rem; }
+.fc-step { display:flex; gap:.75rem; align-items:flex-start; background:var(--fc-surface);
+           border:1px solid var(--fc-line); border-radius:14px; padding:.9rem 1rem; transition:background .15s ease; }
+.fc-step.done { background:var(--fc-green-soft); border-color:var(--fc-green-line); }
+.fc-step .n { flex:0 0 28px; height:28px; border-radius:50%; background:var(--fc-card);
+              border:1px solid var(--fc-line); color:var(--fc-muted); font-size:14px; font-weight:700;
+              display:flex; align-items:center; justify-content:center; margin-top:.08rem; }
+.fc-step.done .n { background:var(--fc-green); border-color:var(--fc-green); color:#FFFFFF; }
+.fc-step .t { font-weight:700; font-size:16px; color:var(--fc-ink); line-height:1.35; }
+.fc-step .d { color:var(--fc-muted); font-size:14px; line-height:1.5; margin-top:.2rem; }
+
+/* Soft rule banner inside collapsible info sections */
+.fc-rule { display:flex; gap:.85rem; align-items:flex-start; background:var(--fc-card); color:var(--fc-ink);
+           border:1px solid var(--fc-line); border-left:3.5px solid var(--fc-green); border-radius:10px;
+           padding:.8rem 1rem; margin:.2rem 0 .75rem; }
+.fc-rule b { color:var(--fc-green); letter-spacing:.04em; font-size:14px; white-space:nowrap; margin-top:.1rem; }
+.fc-rule span { font-size:14px; line-height:1.55; color:var(--fc-ink); }
+
+/* FAQ items inside homepage expander */
+.fc-faq { display:flex; flex-direction:column; gap:.75rem; padding:.2rem 0; }
+.fc-faq-item { background:var(--fc-card); border:1px solid var(--fc-line); border-radius:12px; padding:.85rem 1rem; }
+.fc-faq-q { font-weight:700; color:var(--fc-ink); font-size:15px; margin-bottom:.28rem; }
+.fc-faq-a { color:var(--fc-muted); font-size:14px; line-height:1.6; }
+
+/* Top full-width Hero Summary (first layer on result screen — desktop & mobile) */
+.fc-hero { background:var(--fc-card); border:1px solid var(--fc-line); border-radius:18px;
+           padding:1.4rem 1.6rem; margin:0 0 1.2rem; box-shadow:0 1px 4px rgba(43,45,42,.04); }
+.fc-hero-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.28fr); gap:1.45rem; align-items:center; }
+.fc-hero-top { display:flex; justify-content:space-between; align-items:center; gap:.75rem; margin-bottom:.25rem; }
+.fc-hero-kcal { font-size:52px; font-weight:700; color:var(--fc-ink); line-height:1.05; letter-spacing:-.02em; margin:.15rem 0 .65rem; }
+.fc-hero-kcal small { font-size:20px; color:var(--fc-muted); font-weight:600; margin-left:.3rem; letter-spacing:0; }
+.fc-split-badges { display:flex; flex-wrap:wrap; gap:.55rem; margin:.15rem 0 0; }
+.fc-split-pill { display:inline-flex; align-items:center; gap:.4rem; padding:.38rem .85rem; border-radius:999px;
+                 font-size:14px; font-weight:650; line-height:1.3; }
+.fc-split-vis { background:var(--fc-green-soft); color:var(--fc-green); border:1px solid var(--fc-green-line); }
+.fc-split-rec { background:var(--fc-warm-soft); color:var(--fc-warm-ink); border:1px solid var(--fc-warm-line); }
+.fc-hero-macros { background:var(--fc-surface); border:1px solid var(--fc-line); border-radius:14px; padding:1rem 1.15rem; }
+.fc-macro-cards { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.6rem; margin-top:.75rem; }
+.fc-macro-card { background:var(--fc-card); border:1px solid var(--fc-line); border-radius:12px; padding:.65rem .75rem; }
+.fc-macro-card .lbl { display:flex; align-items:center; font-size:14px; color:var(--fc-muted); font-weight:600; white-space:nowrap; }
+.fc-macro-card .val { font-size:25px; font-weight:700; color:var(--fc-ink); margin-top:.22rem; line-height:1.15; white-space:nowrap; }
+.fc-macro-card .val small { font-size:15px; font-weight:600; color:var(--fc-muted); margin-left:2px; }
+.fc-hero-empty { background:var(--fc-surface); border:1px solid var(--fc-line); border-radius:16px;
+                 padding:1.1rem 1.35rem; margin:0 0 1.15rem; color:var(--fc-muted); font-size:15px; line-height:1.55; }
+
+/* Card titles (18-20px bold dark ink), dish list (16-17px), nutrition tables (16-17px) */
+.fc-label { color:var(--fc-ink); font-size:19px; font-weight:700; letter-spacing:0; line-height:1.3; }
+.fc-sublabel { color:var(--fc-muted); font-size:15px; font-weight:650; letter-spacing:0; }
+.fc-head { display:flex; justify-content:space-between; align-items:center; gap:.5rem; margin-bottom:.85rem; }
+.fc-chip { background:var(--fc-surface); color:var(--fc-muted); border:1px solid var(--fc-line);
+           border-radius:999px; padding:4px 12px; font-size:14px; font-weight:600; white-space:nowrap; }
+.fc-dish { font-size:20px; font-weight:700; color:var(--fc-ink); line-height:1.35; margin:.1rem 0 .6rem; }
+.fc-sub { color:var(--fc-muted); font-size:15px; margin-bottom:.75rem; line-height:1.55; }
+.fc-row { display:flex; gap:.8rem; align-items:center; padding:.15rem 0; }
+.fc-num { flex:0 0 36px; height:36px; border-radius:50%; border:1.5px solid var(--fc-green-line); background:var(--fc-green-soft);
+          display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; color:var(--fc-green); }
+.fc-name { font-weight:700; color:var(--fc-ink); font-size:17px; line-height:1.3; }
+.fc-meta { color:var(--fc-muted); font-size:14px; line-height:1.45; margin-top:.1rem; }
+.fc-hidden { color:var(--fc-warm-ink); font-size:14px; margin-top:.15rem; }
+
+.fc-recipes { border-left:3px solid var(--fc-warm-line); background:var(--fc-warm-soft); border-radius:0 10px 10px 0;
+              padding:.6rem .85rem; margin:.15rem 0 .9rem; }
+.fc-recipes-head { color:var(--fc-warm-ink); font-size:14px; font-weight:650; line-height:1.4; margin-bottom:.3rem; }
+.fc-recipe { color:var(--fc-ink); font-size:14px; line-height:1.45; margin:.15rem 0; }
 .fc-recipe b { font-weight:650; margin-right:.35rem; }
-.fc-panel { background:var(--fc-green-soft); border:1px solid #d5e0cf; border-radius:16px; padding:1.1rem 1.2rem; }
-.fc-kcal { font-size:3.3rem; font-weight:600; color:var(--fc-ink); line-height:1; }
-.fc-kcal small { font-size:.85rem; color:var(--fc-muted); font-weight:500; margin-left:.3rem; }
-.fc-bar { display:flex; height:8px; border-radius:6px; overflow:hidden; margin:.8rem 0 .6rem; background:#d8e0d2; }
-.fc-macro { display:flex; justify-content:space-between; padding:.45rem 0; border-bottom:1px solid #d5e0cf; font-size:.92rem; }
-.fc-dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:.5rem; }
-.fc-note { background:#f6f8f3; border:1px solid #d5e0cf; border-radius:10px; padding:.6rem .75rem; font-size:.8rem;
-           color:#3b4a3f; margin:.8rem 0; }
-.fc-nut-head { margin:1rem 0 .15rem; color:var(--fc-muted); font-size:.72rem; letter-spacing:.12em; font-weight:700; }
-.fc-nut { display:flex; justify-content:space-between; align-items:flex-start; gap:.6rem; padding:.35rem 0;
-          border-bottom:1px solid #e1e8dc; font-size:.88rem; }
-.fc-nut b { white-space:nowrap; }
-.fc-table { width:100%; border-collapse:collapse; font-size:.8rem; }
-.fc-table th { color:var(--fc-muted); font-weight:600; text-align:right; padding:.3rem .2rem; border-bottom:1px solid #d5e0cf; }
+
+/* Right-hand detail nutrition panel */
+.fc-panel { background:var(--fc-surface); border:1px solid var(--fc-line); border-radius:16px; padding:1.15rem 1.2rem; }
+.fc-panel-card { background:var(--fc-card); border:1px solid var(--fc-line); border-radius:14px; padding:1.1rem 1.15rem; margin-bottom:.95rem; }
+.fc-panel-card:last-child { margin-bottom:0; }
+.fc-kcal { font-size:48px; font-weight:700; color:var(--fc-ink); line-height:1.05; }
+.fc-kcal small { font-size:18px; color:var(--fc-muted); font-weight:500; margin-left:.3rem; }
+.fc-bar { display:flex; height:10px; border-radius:999px; overflow:hidden; margin:.65rem 0 .45rem; background:#E2DFD7; gap:2px; }
+.fc-macro { display:flex; justify-content:space-between; padding:.5rem 0; border-bottom:1px solid var(--fc-line); font-size:16px; }
+.fc-dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:.45rem; flex-shrink:0; }
+.fc-note { background:var(--fc-bg); border:1px solid var(--fc-line); border-radius:10px; padding:.7rem .85rem;
+           font-size:14px; color:var(--fc-muted); line-height:1.55; margin:.75rem 0; }
+.fc-nut-head { margin:0 0 .55rem; color:var(--fc-ink); font-size:19px; font-weight:700; line-height:1.3; }
+.fc-nut { display:flex; justify-content:space-between; align-items:flex-start; gap:.75rem; padding:.5rem 0;
+          border-bottom:1px solid #ECE8E0; font-size:16px; line-height:1.4; }
+.fc-nut:last-of-type { border-bottom:none; padding-bottom:0; }
+.fc-nut b { white-space:nowrap; color:var(--fc-ink); font-size:16px; }
+.fc-table { width:100%; border-collapse:collapse; font-size:16px; }
+.fc-table th { color:var(--fc-muted); font-weight:600; font-size:14px; text-align:right; padding:.45rem .3rem;
+               border-bottom:1px solid var(--fc-line); white-space:nowrap; }
 .fc-table th:first-child, .fc-table td:first-child { text-align:left; }
-.fc-table td { text-align:right; padding:.35rem .2rem; border-bottom:1px solid #e1e8dc; }
-.fc-table tr.total td { font-weight:700; border-bottom:none; }
-.fc-empty { color:var(--fc-muted); font-size:.9rem; padding:1.4rem 0; }
+.fc-table td { text-align:right; padding:.55rem .3rem; border-bottom:1px solid #ECE8E0; color:var(--fc-ink); font-size:16px; }
+.fc-table td.fc-col-rec { color:var(--fc-warm-ink); font-weight:600; }
+.fc-table tr.total td { font-weight:700; border-bottom:none; padding-top:.65rem; font-size:17px; }
+.fc-empty { color:var(--fc-muted); font-size:15px; padding:1rem 0; line-height:1.55; }
+
+/* Low-profile footer for course / project attribution */
+.fc-footer { margin-top:2.2rem; padding-top:1rem; border-top:1px solid var(--fc-line);
+             text-align:center; color:var(--fc-muted); font-size:13px; letter-spacing:.03em; }
+
+/* Details items inside bottom collapsible sections */
+.fc-detail-list { display:flex; flex-direction:column; gap:.45rem; font-size:14px; color:var(--fc-muted); line-height:1.6; }
+.fc-detail-list b { color:var(--fc-ink); }
+
+/* Keep mobile_summary helper styled cleanly for backwards compatibility */
 .st-key-fc_mobile_summary { display:none !important; }
-.fc-mobile-summary { background:var(--fc-green-soft); border:1px solid #d5e0cf; border-radius:14px;
-                     padding:.75rem .9rem; margin:0 0 .8rem; }
-.fc-ms-kcal { font-size:2.2rem; font-weight:650; color:var(--fc-ink); line-height:1.05; margin-top:.15rem; }
-.fc-ms-kcal small { font-size:.8rem; color:var(--fc-muted); font-weight:500; margin-left:.3rem; }
-.fc-ms-row { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:.3rem; margin:.55rem 0 .35rem; }
-.fc-ms-row div { background:#f6f8f3; border-radius:8px; padding:.3rem .35rem; font-size:.7rem; color:var(--fc-muted); }
-.fc-ms-row b { display:block; color:var(--fc-ink); font-size:.92rem; white-space:nowrap; }
-@media (max-width: 760px) { .fc-steps { grid-template-columns:repeat(2, minmax(0,1fr)); } .fc-title { font-size:1.9rem; } }
-/* Phones: the answer first, compact chrome, thumbnails side by side, no iOS zoom on number boxes. */
+.fc-mobile-summary { background:var(--fc-green-soft); border:1px solid var(--fc-green-line); border-radius:14px;
+                     padding:.85rem 1rem; margin:0 0 .85rem; }
+.fc-ms-kcal { font-size:38px; font-weight:700; color:var(--fc-ink); line-height:1.05; margin-top:.15rem; }
+.fc-ms-kcal small { font-size:15px; color:var(--fc-muted); font-weight:500; margin-left:.3rem; }
+.fc-ms-row { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:.4rem; margin:.6rem 0 .4rem; }
+.fc-ms-row div { background:var(--fc-card); border-radius:8px; padding:.4rem .45rem; font-size:13px; color:var(--fc-muted); }
+.fc-ms-row b { display:block; color:var(--fc-ink); font-size:16px; white-space:nowrap; }
+
+@media (max-width: 820px) {
+  .fc-hero-grid { grid-template-columns:1fr; gap:1rem; }
+  .fc-steps { grid-template-columns:1fr; gap:.6rem; }
+  .fc-title { font-size:26px; }
+}
 @media (max-width: 640px) {
-  .block-container { padding: 2.8rem .85rem 2rem !important; }
-  .st-key-fc_lang { top:.5rem; right:3rem; width:12.6rem !important; }
-  .fc-brand { font-size:.6rem; letter-spacing:.08em; }
-  .fc-badge { display:none; }
-  .fc-title { font-size:1.55rem; }
-  .fc-tagline { font-size:.88rem; margin:.2rem 0 .5rem; }
-  .fc-steps { grid-template-columns:repeat(5, minmax(0,1fr)); gap:.25rem; margin:.1rem 0 .5rem; }
-  .fc-step { padding:.3rem .1rem; border-radius:8px; text-align:center; }
-  .fc-step .n { font-size:.8rem; }
-  .fc-step .t { font-size:.54rem; letter-spacing:0; margin-top:0; }
-  .fc-step .d, .fc-step .s { display:none; }
-  .fc-rule { flex-direction:column; align-items:flex-start; gap:.2rem; padding:.5rem .75rem; margin:.1rem 0 .7rem; }
-  .fc-rule b { font-size:.66rem; }
-  .fc-rule span { font-size:.78rem; line-height:1.35; }
-  .st-key-fc_mobile_summary { display:block !important; }
-  [data-testid="stHorizontalBlock"] { gap:.8rem !important; }
-  .st-key-fc_plate, .st-key-fc_recognition, .st-key-fc_start, .st-key-fc_samples { padding:.8rem .85rem !important; }
-  .st-key-fc_upload { padding:1rem .95rem .9rem !important; }
+  .block-container { padding: 2.6rem .85rem 2.2rem !important; }
+  .st-key-fc_lang { top:.5rem; right:3rem; width:12rem !important; }
+  .fc-title { font-size:24px; }
+  .fc-title-compact { font-size:21px; margin-bottom:.65rem; }
+  .fc-tagline { font-size:15px; margin:.25rem 0 .85rem; }
+  .fc-step { padding:.75rem .85rem; border-radius:12px; }
+  .fc-step .t { font-size:15px; }
+  .fc-step .d { font-size:14px; }
+  .fc-hero { padding:1.1rem 1.15rem; border-radius:15px; }
+  .fc-hero-kcal { font-size:44px; }
+  .fc-macro-cards { gap:.45rem; }
+  .fc-macro-card { padding:.55rem .55rem; }
+  .fc-macro-card .val { font-size:22px; }
+  .st-key-fc_plate, .st-key-fc_recognition, .st-key-fc_start, .st-key-fc_samples { padding:1rem 1rem !important; }
+  .st-key-fc_upload { padding:1.15rem 1.05rem 1rem !important; }
   .st-key-fc_plate [data-testid="stImage"] img { max-height:48vh; }
-  .fc-title2 { font-size:1.2rem; }
-  .st-key-fc_upload [data-testid="stFileUploaderDropzone"] { min-height:168px; padding:1.1rem .8rem; }
+  .fc-title2 { font-size:18px; }
+  .st-key-fc_upload [data-testid="stFileUploaderDropzone"] { min-height:164px; padding:1.1rem .8rem; }
   .st-key-fc_upload [data-testid="stFileUploaderDropzoneInstructions"] > div::before { content:var(--fc-t-drop-title-phone); }
   .st-key-fc_upload [data-testid="stFileUploaderDropzone"]::after { content:var(--fc-t-drop-note-phone); }
   .st-key-fc_upload [data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"]::after {
     content:var(--fc-t-choose-phone); }
-  .fc-tips { grid-template-columns:1fr; gap:.55rem; margin:.75rem 0 .5rem; }
+  .fc-tips { grid-template-columns:1fr; gap:.65rem; margin:.85rem 0 .45rem; }
   .st-key-fc_plate_actions [data-testid="stHorizontalBlock"] { flex-wrap:wrap !important; gap:.5rem !important; }
   .st-key-fc_plate_actions [data-testid="stColumn"] { flex:1 1 calc(50% - .5rem) !important;
     width:calc(50% - .5rem) !important; min-width:calc(50% - .5rem) !important; }
   .st-key-fc_side_drop [data-testid="stFileUploaderDropzone"]::before { display:none; }
-  .st-key-fc_samples [data-testid="stHorizontalBlock"] { flex-wrap:nowrap !important; gap:.5rem !important; }
-  .st-key-fc_samples [data-testid="stColumn"] { min-width:0 !important; width:auto !important; flex:1 1 0 !important; }
-  .st-key-fc_samples [data-testid="stImage"] img { height:104px; }
-  .fc-dish { font-size:1.3rem; }
-  .fc-row { margin-bottom:.5rem; }
-  .fc-kcal { font-size:2.6rem; }
-  .fc-panel { padding:.9rem .95rem; }
+  .st-key-fc_samples [data-testid="stHorizontalBlock"] { flex-wrap:wrap !important; gap:.6rem !important; }
+  .st-key-fc_samples [data-testid="stColumn"] { min-width:calc(50% - .6rem) !important;
+    width:calc(50% - .6rem) !important; flex:1 1 calc(50% - .6rem) !important; }
+  .st-key-fc_samples [data-testid="stImage"] img { height:112px; }
+  .fc-dish { font-size:18px; }
+  .fc-name { font-size:16px; }
+  .fc-table td, .fc-nut { font-size:15px; }
+  .fc-panel { padding:.95rem .95rem; }
   input, textarea { font-size:16px !important; }
 }
 </style>
 """
 
-STEPS = (('01', 'INPUT'), ('02', 'DISH'), ('03', 'VISION'), ('04', 'ESTIMATION'), ('05', 'OUTPUT'))  # step.N.d/.s
+# 3-step onboarding flow (shown on homepage only).
+STEPS = (('01', 'step3.1'), ('02', 'step3.2'), ('03', 'step3.3'))
 
-MACRO_COLORS = {'protein': '#3d6b4f', 'carb': '#d9a35b', 'fat': '#8fa7c4'}
-PILL_COLORS = (('#e6f4df', '#6cb84e'), ('#fdf0e0', '#e5903c'), ('#e2effa', '#5697d1'),
-               ('#f0e5f9', '#9c66c8'), ('#fae5e5', '#d96666'), ('#dff2f0', '#3aa69b'))
+MACRO_COLORS = {'protein': '#B86852', 'carb': '#C2954B', 'fat': '#668499'}
+PILL_COLORS = (('#ECF3EE', '#5B8A68'), ('#F9F2E4', '#C2954B'), ('#F7ECE8', '#B86852'),
+               ('#EBF0F4', '#668499'), ('#F1ECF4', '#8A7296'), ('#EAF3F1', '#568A84'))
 CSS_TEXTS = {'--fc-t-drop-title': 'css.drop_title', '--fc-t-drop-note': 'css.drop_note', '--fc-t-choose': 'css.choose',
              '--fc-t-side-title': 'css.side_title', '--fc-t-side-note': 'css.side_note',
              '--fc-t-drop-title-phone': 'css.drop_title_phone', '--fc-t-drop-note-phone': 'css.drop_note_phone',
@@ -230,19 +331,25 @@ def lang_css():
     return f'<style>:root {{ {rules} }}</style>'
 
 
-def header():
-    return ('<div class="fc-brand"><span>National Tsing Hua University · I2P(I) · Team 1</span>'
-            '<span class="fc-badge">FoodCal AI</span></div>'
-            f'<div class="fc-title">{escape(t("header.title"))}</div>'
+def header(compact=False):
+    """Clean, productized title without academic team banner or duplicate badge."""
+    if compact:
+        return f'<div class="fc-title-compact">{escape(t("header.title"))}</div>'
+    return (f'<div class="fc-title">{escape(t("header.title"))}</div>'
             f'<div class="fc-tagline">{escape(t("header.tagline"))}</div>')
 
 
+def footer():
+    """Low-profile footer carrying course / project attribution at the bottom of the page."""
+    return f'<div class="fc-footer">{escape(t("header.brand"))}</div>'
+
+
 def steps(done):
-    """The five workflow cards; the first `done` are marked finished."""
+    """The three onboarding cards shown on the homepage."""
     cards = ''.join(f'<div class="fc-step{" done" if i < done else ""}"><div class="n">{number}</div>'
-                    f'<div class="t">{title}</div><div class="d">{escape(t(f"step.{i + 1}.d"))}</div>'
-                    f'<div class="s">{escape(t(f"step.{i + 1}.s"))}</div></div>'
-                    for i, (number, title) in enumerate(STEPS))
+                    f'<div><div class="t">{escape(t(prefix + ".t"))}</div>'
+                    f'<div class="d">{escape(t(prefix + ".d"))}</div></div></div>'
+                    for i, (number, prefix) in enumerate(STEPS))
     return f'<div class="fc-steps">{cards}</div>'
 
 
@@ -250,10 +357,22 @@ def key_rule():
     return f'<div class="fc-rule"><b>KEY RULE</b><span>{escape(t("rule.text"))}</span></div>'
 
 
-ICON_ATTRS = ('width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#3d6b4f" stroke-width="1.6" '
+def faq_list(items):
+    """Clean list of (question, answer) cards for the homepage FAQ expander."""
+    body = ''.join(f'<div class="fc-faq-item"><div class="fc-faq-q">{escape(q)}</div>'
+                   f'<div class="fc-faq-a">{escape(a)}</div></div>' for q, a in items)
+    return f'<div class="fc-faq">{body}</div>'
+
+
+def side_tip(title, body):
+    """Compact inline collapsible hint for side-photo shooting angle."""
+    return f'<details class="fc-side-tip"><summary>{escape(title)}</summary><p>{escape(body)}</p></details>'
+
+
+ICON_ATTRS = ('width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#3F6A4E" stroke-width="1.6" '
               'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"')
 PHOTO_TIPS = (  # (icon, message key of its title and detail): how to take a photo the page can measure
-    (f'<svg {ICON_ATTRS}><circle cx="13" cy="17" r="10"/><circle cx="13" cy="17" r="6" stroke-opacity=".4"/>'
+    (f'<svg {ICON_ATTRS}><circle cx="13" cy="17" r="10"/><circle cx="13" cy="17" r="6" stroke-opacity=".35"/>'
      f'<rect x="25.5" y="11" width="6.5" height="12" rx="1.4"/></svg>',
      'tip.card'),
     (f'<svg {ICON_ATTRS}><rect x="10" y="2.5" width="14" height="9" rx="2"/><circle cx="17" cy="7" r="2"/>'
@@ -299,13 +418,13 @@ def start_intro():
 
 
 def pick_intro(title, lead):
-    """Heading over the photo while it is a box picker (boxing the card or a missed dish)."""
+    """Heading over the photo while it is a box picker (marking the card or adding a missed dish)."""
     return f'<div class="fc-title3">{escape(title)}</div><div class="fc-lead">{escape(lead)}</div>'
 
 
 def side_offer():
-    """One line on why a side photo helps, above its upload box under the recognised photo."""
-    return f'<div class="fc-lead">{escape(t("side.offer"))}</div>'
+    """Single concise line for the compact side-photo card."""
+    return f'<div class="fc-lead" style="margin-bottom:.4rem">{escape(t("side.offer"))}</div>'
 
 
 def side_staged(name, note):
@@ -320,11 +439,7 @@ def card_head(label, chip=None):
 
 
 def recipe_list(recipes):
-    """Each dish's usual recipe, under the dish names: where the cooking methods (the hidden oil and sugar) come from.
-
-    recipes: [(dish name, recipe sentence)]. Set apart in the colour of the hidden kcal, because a recipe explains
-    hidden calories but is not visual proof.
-    """
+    """Each dish's usual recipe (retained for helper compatibility)."""
     lines = ''.join(f'<div class="fc-recipe"><b>{escape(name)}</b>{escape(recipe)}</div>' for name, recipe in recipes)
     return f'<div class="fc-recipes"><div class="fc-recipes-head">{escape(t("recog.recipes_head"))}</div>{lines}</div>'
 
@@ -348,8 +463,8 @@ def nutrient_name(key):
     return t('nutrient.' + key, {k: name for k, name, _, _ in NUTRIENTS}.get(key))
 
 
-def nutrient_list(nutrients):
-    """Other nutrients (saturated fat, sugar, fibre, sodium, ...) with the recipe part on its own orange line."""
+def nutrient_list(nutrients, *, include_footnote=True):
+    """Other nutrients (saturated fat, sugar, fibre, sodium, ...); footnotes can live in the bottom source expander."""
     if not nutrients:
         return ''
     info = {key: (name, unit) for key, name, unit, _ in NUTRIENTS}
@@ -364,10 +479,12 @@ def nutrient_list(nutrients):
             recipe = f'<div class="fc-hidden">{escape(recipe)}</div>'
         rows.append(f'<div class="fc-nut"><div>{escape(nutrient_name(key))}{recipe}</div>'
                     f'<b>{"≥ " if value["partial"] else ""}{amount} {unit}</b></div>')
-    partial = any(nutrients[k]['partial'] for k in NUTRIENT_ORDER)
-    note = (t('nut.partial_note') + t('sep.sentence') if partial else '') + t('nut.source_note')
-    return (f'<div class="fc-nut-head">{escape(t("nut.other_head"))}</div>' + ''.join(rows) +
-            f'<div class="fc-meta" style="margin-top:.4rem">{escape(note)}</div>')
+    footnote = ''
+    if include_footnote:
+        partial = any(nutrients[k]['partial'] for k in NUTRIENT_ORDER)
+        note = (t('nut.partial_note') + t('sep.sentence') if partial else '') + t('nut.source_note')
+        footnote = f'<div class="fc-meta" style="margin-top:.55rem">{escape(note)}</div>'
+    return f'<div class="fc-nut-head">{escape(t("nut.other_head"))}</div>' + ''.join(rows) + footnote
 
 
 def side_table(rows):
@@ -400,10 +517,7 @@ def side_table(rows):
 
 
 def mobile_summary(total, macros, nutrients=None):
-    """Phone-only card at the top of the page: kcal, macros and sodium, so the answer is not three screens down.
-
-    Hidden on wide screens by CSS (the full nutrition panel is already in view there).
-    """
+    """Compact summary helper (retained for tests and narrow-card reuse)."""
     if total is None:
         return ''
     cells = [(t('macro.protein'), f"{macros['protein']} g"), (t('macro.carb'), f"{macros['carb']} g"),
@@ -420,27 +534,82 @@ def mobile_summary(total, macros, nutrients=None):
             f'<div class="fc-meta">{escape(t("mobile.more"))}</div></div>')
 
 
+def _macro_bar_html(macros):
+    energy = {'protein': macros['protein'] * 4, 'carb': macros['carb'] * 4, 'fat': macros['fat'] * 9}
+    whole = sum(energy.values()) or 1
+    return ''.join(f'<div style="width:{float(energy[k] / whole * 100):.1f}%;background:{MACRO_COLORS[k]}"></div>'
+                   for k in ('protein', 'carb', 'fat'))
+
+
+def result_summary(total, macros, weight_text, empty_reason=None):
+    """Top full-width summary card: clean prominent kcal, concise weight, visible vs oil/sugar badges, and 3 macros."""
+    if total is None:
+        return (f'<div class="fc-hero-empty"><div class="fc-label" style="margin-bottom:.35rem">'
+                f'{escape(t("head.estimate"))}</div>{escape(empty_reason or t("nut.reason_wait"))}</div>')
+    v, h = total['visible']['mid'], total['hidden']['mid']
+    macro_cards = ''.join(
+        f'<div class="fc-macro-card"><div class="lbl"><span class="fc-dot" style="background:{MACRO_COLORS[k]}"></span>'
+        f'{escape(t("macro." + k))}</div><div class="val">{macros[k]}<small>g</small></div></div>'
+        for k in ('protein', 'carb', 'fat')
+    )
+    return (
+        f'<div class="fc-hero"><div class="fc-hero-grid">'
+        f'<div><div class="fc-hero-top"><span class="fc-label">{escape(t("head.estimate"))}</span>'
+        f'<span class="fc-chip">{escape(weight_text)}</span></div>'
+        f'<div class="fc-hero-kcal fc-kcal">{total["mid"]}<small>kcal</small></div>'
+        f'<div class="fc-split-badges">'
+        f'<span class="fc-split-pill fc-split-vis">{escape(t("summary.visible_pill", kcal=v))}</span>'
+        f'<span class="fc-split-pill fc-split-rec">{escape(t("summary.recipe_pill", kcal=h))}</span>'
+        f'</div></div>'
+        f'<div class="fc-hero-macros"><div class="fc-sublabel">{escape(t("summary.macros_head"))}</div>'
+        f'<div class="fc-bar">{_macro_bar_html(macros)}</div>'
+        f'<div class="fc-macro-cards">{macro_cards}</div></div>'
+        f'</div></div>'
+    )
+
+
+def nutrition_details_panel(total, rows, nutrients=None):
+    """Clean right-column breakdown: per-dish table + other nutrients (disclaimers live in bottom expander)."""
+    if total is None:
+        return ''
+    table_rows = ''.join(
+        f'<tr><td>{escape(name)}</td><td>{visible}</td><td class="fc-col-rec">{hidden}</td><td>{visible + hidden}</td></tr>'
+        for name, visible, hidden in rows
+    )
+    v, h = total['visible']['mid'], total['hidden']['mid']
+    table_rows += (f'<tr class="total"><td>{escape(t("nut.total"))}</td><td>{v}</td>'
+                   f'<td class="fc-col-rec">{h}</td><td>{v + h}</td></tr>')
+    head = ''.join(f'<th>{escape(t(key))}</th>' for key in ('nut.col_dish', 'nut.col_photo', 'nut.col_recipe', 'nut.total'))
+    other_card = (f'<div class="fc-panel-card">{nutrient_list(nutrients, include_footnote=False)}</div>'
+                  if nutrients else '')
+    return (
+        f'<div class="fc-panel">'
+        f'<div class="fc-panel-card">'
+        f'<div class="fc-nut-head">{escape(t("head.nutrition"))}</div>'
+        f'<table class="fc-table"><tr>{head}</tr>{table_rows}</table>'
+        f'</div>'
+        f'{other_card}'
+        f'</div>'
+    )
+
+
 def nutrition_panel(total, macros, weight_text, rows, empty_reason=None, nutrients=None):
-    """Big kcal number, macro bar and list, other nutrients, visible-vs-recipe note and per-dish table."""
+    """Full standalone nutrition panel (retained for helper compatibility & tests)."""
     if total is None:
         return (f'<div class="fc-panel"><div class="fc-label">{escape(t("head.nutrition"))}</div>'
                 f'<div class="fc-empty">{escape(empty_reason or t("nut.reason_wait"))}</div></div>')
-    energy = {'protein': macros['protein'] * 4, 'carb': macros['carb'] * 4, 'fat': macros['fat'] * 9}
-    whole = sum(energy.values()) or 1
-    bar = ''.join(f'<div style="width:{float(energy[k] / whole * 100):.1f}%;background:{MACRO_COLORS[k]}"></div>'
-                  for k in ('protein', 'carb', 'fat'))
     macro_rows = ''.join(f'<div class="fc-macro"><span><span class="fc-dot" style="background:{MACRO_COLORS[k]}"></span>'
                          f'{escape(t("macro." + k))}</span><b>{macros[k]} g</b></div>' for k in ('protein', 'carb', 'fat'))
-    table_rows = ''.join(f'<tr><td>{escape(name)}</td><td>{visible}</td><td>{hidden}</td><td>{visible + hidden}</td></tr>'
+    table_rows = ''.join(f'<tr><td>{escape(name)}</td><td>{visible}</td><td class="fc-col-rec">{hidden}</td><td>{visible + hidden}</td></tr>'
                          for name, visible, hidden in rows)
     v, h = total['visible']['mid'], total['hidden']['mid']
-    table_rows += (f'<tr class="total"><td>{escape(t("nut.total"))}</td><td>{v}</td><td>{h}</td>'
-                   f'<td>{v + h}</td></tr>')
+    table_rows += (f'<tr class="total"><td>{escape(t("nut.total"))}</td><td>{v}</td>'
+                   f'<td class="fc-col-rec">{h}</td><td>{v + h}</td></tr>')
     head = ''.join(f'<th>{escape(t(key))}</th>' for key in ('nut.col_dish', 'nut.col_photo', 'nut.col_recipe', 'nut.total'))
     rough = t('kcal.rough', low=total['low'], high=total['high'])
     return (f'<div class="fc-panel"><div class="fc-label">{escape(t("head.nutrition"))}</div>'
             f'<div class="fc-kcal">{total["mid"]}<small>{escape(rough)}</small></div>'
-            f'<div class="fc-bar">{bar}</div>{macro_rows}'
+            f'<div class="fc-bar">{_macro_bar_html(macros)}</div>{macro_rows}'
             f'<div class="fc-macro"><span>{escape(t("nut.weight_label"))}</span><b>{escape(weight_text)}</b></div>'
             f'{nutrient_list(nutrients)}'
             f'<div class="fc-note">{escape(t("nut.split_note", visible=v, hidden=h))}</div>'

@@ -297,9 +297,10 @@ LABEL_FONTS = ('/System/Library/Fonts/STHeiti Medium.ttc', '/System/Library/Font
                '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', '/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc',
                '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')
 _GLYPHS = {}  # (font path, character) -> whether that font has a glyph for it
-# Accent palette inspired by clean infographic food callouts: (soft tint fill, vibrant stroke).
-PILLS = (('#e6f4df', '#6cb84e'), ('#fdf0e0', '#e5903c'), ('#e2effa', '#5697d1'),
-         ('#f0e5f9', '#9c66c8'), ('#fae5e5', '#d96666'), ('#dff2f0', '#3aa69b'))
+# Low-saturation natural palette harmonized with the UI theme:
+# sage green (vegetables), warm wheat (carbs), terracotta (protein), slate blue (fat), muted plum, moss teal.
+PILLS = (('#ECF3EE', '#5B8A68'), ('#F9F2E4', '#C2954B'), ('#F7ECE8', '#B86852'),
+         ('#EBF0F4', '#668499'), ('#F1ECF4', '#8A7296'), ('#EAF3F1', '#568A84'))
 
 
 def _glyph(font, char):
@@ -550,22 +551,16 @@ def _draw_thick_polyline(draw, points, color, width):
 
 
 def draw_items(image, items, card=None, show_boxes=True):
-    """Render recognised foods with color-coded highlights, elbow leader lines, and dish-name-only side callouts.
+    """Render recognised foods with muted natural highlights, elbow leader lines, and dish-name-only side callouts.
 
-    When show_boxes is False or items is empty, returns the photo itself (with the green student card outline if any).
+    Only foods are highlighted and labeled (reference cards are intentionally not boxed or labeled on the display
+    image). Outer margin canvas is pure white (#FFFFFF) with a subtle border to separate cleanly from #FAF9F6.
+    When show_boxes is False or items is empty, returns the clean photo.
     """
+    _ = card  # kept in signature for caller compatibility; card outline is intentionally not drawn on display images
     photo = image.convert('RGB').copy()
     photo_w, photo_h = photo.size
     line = max(3, min(photo_w, photo_h) // 170)
-
-    if card is not None:
-        card_draw = ImageDraw.Draw(photo)
-        if isinstance(card[0], (list, tuple)):
-            points = [tuple(p) for p in card]
-        else:
-            x0, y0, x1, y1 = card
-            points = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-        card_draw.line(points + points[:1], fill='#3d6b4f', width=line, joint='curve')
 
     if not show_boxes or not items:
         return photo
@@ -599,28 +594,29 @@ def draw_items(image, items, card=None, show_boxes=True):
     photo_x, photo_y = layout['photo_pos']
     cards = layout['cards']
 
-    # Light neutral stage with white framed, rounded, drop-shadowed photo.
-    canvas = Image.new('RGBA', (canvas_w, canvas_h), _hex_rgba('#f4f5f2', 255))
+    # Pure white (#FFFFFF) outer canvas with a subtle hairline border to separate cleanly from #FAF9F6.
+    canvas = Image.new('RGBA', (canvas_w, canvas_h), (255, 255, 255, 255))
     photo_radius = max(12, round(min(photo_w, photo_h) * 0.026))
-    frame_pad = max(6, round(min(photo_w, photo_h) * 0.012))
-    blur_r = max(8, round(min(photo_w, photo_h) * 0.018))
-    shadow_dy = max(4, blur_r // 3)
+    frame_pad = max(4, round(min(photo_w, photo_h) * 0.008))
+    blur_r = max(8, round(min(photo_w, photo_h) * 0.016))
+    shadow_dy = max(3, blur_r // 3)
 
-    # Photo drop shadow.
+    # Subtle photo drop shadow.
     shadow = Image.new('RGBA', (canvas_w, canvas_h), (0, 0, 0, 0))
     ImageDraw.Draw(shadow).rounded_rectangle(
         (photo_x - frame_pad, photo_y - frame_pad + shadow_dy,
          photo_x + photo_w + frame_pad, photo_y + photo_h + frame_pad + shadow_dy),
-        radius=photo_radius + frame_pad // 2, fill=(31, 42, 36, 36),
+        radius=photo_radius + frame_pad // 2, fill=(43, 45, 42, 26),
     )
     shadow = shadow.filter(ImageFilter.GaussianBlur(blur_r))
     canvas = Image.alpha_composite(canvas, shadow)
 
-    # White frame behind the rounded photo.
+    # Clean white frame + subtle warm border behind the rounded photo.
     frame = Image.new('RGBA', (canvas_w, canvas_h), (0, 0, 0, 0))
     ImageDraw.Draw(frame).rounded_rectangle(
         (photo_x - frame_pad, photo_y - frame_pad, photo_x + photo_w + frame_pad, photo_y + photo_h + frame_pad),
         radius=photo_radius + frame_pad // 2, fill=(255, 255, 255, 255),
+        outline=_hex_rgba('#E6E2DA', 255), width=max(1, line // 2),
     )
     canvas = Image.alpha_composite(canvas, frame)
 
@@ -675,7 +671,7 @@ def draw_items(image, items, card=None, show_boxes=True):
     for entry in cards:
         l, t, r, b = entry['rect']
         draw.rounded_rectangle((l, t, r, b), radius=card_radius,
-                               fill=(255, 255, 255, 255), outline=_hex_rgba('#e2e6e1', 255), width=border_w)
+                               fill=(255, 255, 255, 255), outline=_hex_rgba('#E6E2DA', 255), width=border_w)
         # Center the [accent dot + dish name] horizontally inside the card for balanced padding.
         start_x = l + ((r - l) - entry['content_w']) / 2.0
         dot_cx = start_x + accent_r
@@ -686,7 +682,13 @@ def draw_items(image, items, card=None, show_boxes=True):
         cur_y = t + (b - t - entry['text_h']) / 2.0
         for ln, metrics in zip(entry['lines'], entry['line_metrics']):
             draw.text((text_x - metrics[0], cur_y - metrics[1]), ln, font=font, anchor='lt',
-                      fill=_hex_rgba('#1f2a24', 255))
+                      fill=_hex_rgba('#2B2D2A', 255))
             cur_y += entry['line_h'] + entry['line_gap']
 
+    # Subtle outer frame separating the pure-white composite from #FAF9F6 page background.
+    outer_border = max(2, leader_w // 2)
+    draw.rounded_rectangle(
+        (outer_border // 2, outer_border // 2, canvas_w - 1 - outer_border // 2, canvas_h - 1 - outer_border // 2),
+        radius=photo_radius, outline=_hex_rgba('#E6E2DA', 255), width=outer_border,
+    )
     return canvas.convert('RGB')

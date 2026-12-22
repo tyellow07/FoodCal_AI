@@ -333,8 +333,36 @@ def start_recognition(raw, key):
         analyse_side_photo(staged['image'], found['items'], key)
 
 
+def mode_radio():
+    """Quiet mode switcher (Photo estimate / Try demo); updates session state and reruns on change."""
+    modes = {code: t('mode.' + code) for code in (MODE_UPLOAD, MODE_DEMO)}
+    current = st.session_state.get('mode', MODE_UPLOAD)
+    chosen = st.radio(t('mode.label'), list(modes), index=list(modes).index(current) if current in modes else 0,
+                      format_func=modes.get, key='mode_choice_' + language(), horizontal=True,
+                      label_visibility='collapsed')
+    if st.session_state.get('mode', MODE_UPLOAD) != chosen:
+        clear_session()
+        st.session_state['mode'] = chosen
+        st.rerun()
+    return chosen
+
+
+def home_info_section():
+    """Collapsible FAQ (4 key questions), privacy & estimation principles, and low-profile demo mode."""
+    faqs = [(t(f'faq.q{i}'), t(f'faq.a{i}')) for i in range(1, 5)]
+    with st.container(key='fc_home_info'):
+        with st.expander(t('home.faq_title'), icon=':material/help_outline:'):
+            st.markdown(theme.faq_list(faqs), unsafe_allow_html=True)
+        with st.expander(t('home.privacy_title'), icon=':material/shield:'):
+            st.markdown(theme.key_rule(), unsafe_allow_html=True)
+            st.caption(t('home.privacy_body'))
+        with st.expander(t('home.advanced_title'), icon=':material/tune:'):
+            st.caption(t('home.advanced_hint'))
+            mode_radio()
+
+
 def upload_stage(key):
-    """No photo yet: one large upload box with the photo tips; the sample photos sit apart below it."""
+    """No photo yet: one large upload box with photo tips, sample quick-pick cards, and collapsible FAQ/info."""
     with st.container(key='fc_upload'):
         st.markdown(theme.upload_intro(), unsafe_allow_html=True)
         st.file_uploader(t('upload.label'), type=None,
@@ -343,21 +371,21 @@ def upload_stage(key):
         if not key and gemini_key() is None:
             st.info(t('key.missing'))  # the visitor's own key goes in the next step
     samples = sample_photos()
-    if not samples:
-        return
-    st.markdown(theme.or_divider(), unsafe_allow_html=True)
-    with st.container(key='fc_samples'):
-        st.markdown(theme.samples_intro(), unsafe_allow_html=True)
-        columns = st.columns(len(samples), gap='medium')
-        for index, (column, path) in enumerate(zip(columns, samples), 1):
-            with column:
-                st.image(str(path), width='stretch')
-                st.markdown(f'<div class="fc-sample-name">{theme.escape(sample_label(path))}</div>',
-                            unsafe_allow_html=True)
-                if st.button(t('sample.use'), key=f'sample_{index}', width='stretch'):
-                    # The file name, not its label, so the label follows a later language switch.
-                    st.session_state['photo'] = {'raw': path.read_bytes(), 'name': path.name, 'source': 'sample'}
-                    st.rerun()
+    if samples:
+        st.markdown(theme.or_divider(), unsafe_allow_html=True)
+        with st.container(key='fc_samples'):
+            st.markdown(theme.samples_intro(), unsafe_allow_html=True)
+            columns = st.columns(len(samples), gap='medium')
+            for index, (column, path) in enumerate(zip(columns, samples), 1):
+                with column:
+                    st.image(str(path), width='stretch')
+                    st.markdown(f'<div class="fc-sample-name">{theme.escape(sample_label(path))}</div>',
+                                unsafe_allow_html=True)
+                    if st.button(t('sample.use'), key=f'sample_{index}', width='stretch'):
+                        # The file name, not its label, so the label follows a later language switch.
+                        st.session_state['photo'] = {'raw': path.read_bytes(), 'name': path.name, 'source': 'sample'}
+                        st.rerun()
+    home_info_section()
 
 
 def recognition_caption(result):
@@ -399,7 +427,7 @@ def plate_card(result, raw, items, rows, key):
     image = st.session_state.get('image')
     photo = st.session_state.get('photo') or {}
     mode = st.session_state.get('plate_mode') if result and image is not None else None
-    chip = ((t('plate_mode.' + mode) if mode in ('card', 'add') else t('chip.recognised')) if result else
+    chip = ((t('plate_mode.' + mode) if mode in ('card', 'add') else None) if result else
             t('chip.sample') if photo.get('source') == 'sample' else t('chip.chosen'))
     st.markdown(theme.card_head(t('head.plate'), chip), unsafe_allow_html=True)
     if result and image is not None:
@@ -420,25 +448,24 @@ def plate_card(result, raw, items, rows, key):
 
 
 def result_photo(result, image, items):
-    """The recognised photo with numbered tags; the tools are buttons right under it, not a section further down."""
+    """The recognised photo with dish-name callouts and single-line action buttons (debug details live at bottom)."""
     tagged = [{**item, 'display_name': dish_name(item)} for item in items]  # tags in the page language
     st.image(draw_items(image, tagged, st.session_state.get('card_box'), st.session_state.get('show_boxes', True)),
              width='stretch')
-    st.caption(recognition_caption(result))
     no_card = st.session_state.get('card_box') is None
     if no_card:
         st.warning(t('warn.no_card'))
     elif st.session_state.get('card_source') == 'auto' and (st.session_state.get('card_auto') or {}).get('method') == 'shape':
         st.warning(t('warn.card_shape'))
     with st.container(key='fc_plate_actions'):
-        boxes, card, add, change = st.columns([1.2, 1, 1, 1], vertical_alignment='center')
-        boxes.toggle(t('toggle.boxes'), key='show_boxes')
+        st.toggle(t('toggle.boxes'), key='show_boxes')
+        card, add, change = st.columns(3, gap='small')
         if card.button(t('btn.card_box') if no_card else t('btn.card_rebox'), type='primary' if no_card else 'secondary',
-                       key='card_mode', width='stretch', help=t('btn.card_help')):
+                       icon=':material/crop_free:', key='card_mode', width='stretch', help=t('btn.card_help')):
             set_plate_mode('card')
-        if add.button(t('btn.add_dish'), key='add_mode', width='stretch', help=t('btn.add_help')):
+        if add.button(t('btn.add_dish'), icon=':material/add:', key='add_mode', width='stretch', help=t('btn.add_help')):
             set_plate_mode('add')
-        if change.button(t('btn.change_photo'), key='change_photo_done', width='stretch'):
+        if change.button(t('btn.change_photo'), icon=':material/photo_camera:', key='change_photo_done', width='stretch'):
             change_photo()
 
 
@@ -519,11 +546,11 @@ def add_dish_picker(image, result):
 
 
 def side_drop():
-    """Compact upload box for the optional side photo, with how to take it."""
+    """Compact upload box for the optional side photo, with shooting-angle instructions tucked in a compact tip."""
     with st.container(key='fc_side_drop'):
         st.file_uploader(t('side.upload_label'), type=None, key=side_upload_key(),
                          label_visibility='collapsed')
-    st.caption(t('side.help'))
+    st.markdown(theme.side_tip(t('side.guide_title'), t('side.help')), unsafe_allow_html=True)
 
 
 def side_staged(staged, note, remove_key, retake=False):
@@ -620,16 +647,12 @@ def localized_notes(text):
 
 def recognition_card(result, rows, items):
     tag = input_tag()
-    model = (result or {}).get('model')
-    st.markdown(theme.card_head(t('head.recognition'), model.replace('gemini-', '') if model else None),
-                unsafe_allow_html=True)
+    st.markdown(theme.card_head(t('head.recognition'), t('recog.grams_label')), unsafe_allow_html=True)
     dishes = dishes_shown(items)
     # The title names the dishes; ingredients without a dish (hand-added foods) are named themselves.
     names = join([dish_name(d) for d in dishes] + [dish_name(i) for i in items if not isinstance(i.get('dish'), dict)])
-    st.markdown(f'<div class="fc-dish">{theme.escape(names or t("recog.none"))}</div>'
-                f'<div class="fc-sub">{theme.escape(localized_notes(result.get("notes")) or t("recog.sub_default"))}</div>',
-                unsafe_allow_html=True)
-    st.markdown(theme.card_head(t('head.grams'), t('recog.grams_label')), unsafe_allow_html=True)
+    if not items:
+        st.markdown(f'<div class="fc-dish">{theme.escape(names or t("recog.none"))}</div>', unsafe_allow_html=True)
     manual_ids = {i['detection_id'] for i in st.session_state.get('manual_items', [])}
     for index, (row, item) in enumerate(zip(rows, items), 1):
         left, right = st.columns([3.2, 1.3], vertical_alignment='center')
@@ -649,21 +672,33 @@ def recognition_card(result, rows, items):
     _, skipped, _ = current_items(result)
     for item in skipped:
         st.checkbox(t('recog.excluded', label=dish_name(item)), key=f"skip_{tag}_{item['detection_id']}")
-    st.caption(t('recog.grams_caption'))
+
+
+def empty_nutrition_reason(rows, missing):
+    return (t('nut.reason_no_food', button=t('btn.add_dish')) if not rows else
+            t('nut.reason_no_card') if st.session_state.get('card_box') is None else
+            t('nut.reason_missing', names=join(missing)) if missing else t('nut.reason_wait'))
+
+
+def summary_card(result, rows, total, missing, macros):
+    """First layer on the result page: full-width total calories, visible-vs-cooking split, and 3 macros."""
+    if total is None:
+        st.markdown(theme.result_summary(None, None, '', empty_nutrition_reason(rows, missing)),
+                    unsafe_allow_html=True)
+        return
+    weight = sum(r['grams']['mid'] for r in rows if r['grams'] is not None)
+    rounded = {k: round(macros[k], 1) for k in ('protein', 'carb', 'fat')}
+    st.markdown(theme.result_summary(total, rounded, t('nut.weight', grams=weight)), unsafe_allow_html=True)
 
 
 def nutrition_card(result, rows, total, missing, macros):
+    """Right-column detailed breakdown: per-dish visible-vs-cooking calories and other nutrients."""
     if total is None:
-        reason = (t('nut.reason_no_food', button=t('btn.add_dish')) if not rows else
-                  t('nut.reason_no_card') if st.session_state.get('card_box') is None else
-                  t('nut.reason_missing', names=join(missing)) if missing else t('nut.reason_wait'))
-        st.markdown(theme.nutrition_panel(None, None, '', [], reason), unsafe_allow_html=True)
+        st.markdown(theme.nutrition_panel(None, None, '', [], empty_nutrition_reason(rows, missing)),
+                    unsafe_allow_html=True)
         return
-    weight = sum(r['grams']['mid'] for r in rows if r['grams'] is not None)
     per_dish = [(r['name'], r['kcal']['mid'], r['hidden_kcal']['mid'] if r['hidden_kcal'] else 0) for r in rows]
-    nutrients = macros.get('nutrients')
-    macros = {k: round(macros[k], 1) for k in ('protein', 'carb', 'fat')}
-    st.markdown(theme.nutrition_panel(total, macros, t('nut.weight', grams=weight), per_dish, nutrients=nutrients),
+    st.markdown(theme.nutrition_details_panel(total, per_dish, nutrients=macros.get('nutrients')),
                 unsafe_allow_html=True)
 
 
@@ -777,16 +812,9 @@ def side_result(items, rows, side):
             unseen.append(name)
     left, right = st.columns([1, 1.15], gap='medium')
     left.image(draw_items(side['image'], numbered, _quad(side['card'])), width='stretch')
-    g = side['geometry']
-    card = t('side.card_auto') if side.get('card_source') == 'auto' else t('side.card_manual')
-    left.caption(t('side.caption', deg=f"{g['elevation_deg']:.0f}", card=card, model=side.get('model'),
-                   seconds=side.get('latency_s')))
     right.markdown(theme.side_table(rows), unsafe_allow_html=True)
     if unseen:
         right.caption(t('side.unseen', names=join(unseen)))
-    side_notes = localized_notes(side.get('notes'))
-    if side_notes:
-        right.caption(t('side.gemini_notes', notes=side_notes))
 
 
 def dev_mode():
@@ -895,30 +923,51 @@ def photo_bytes():
     return raw
 
 
+def result_footer_expanders(result, total, items):
+    """Collapsible bottom sections on the result page: engineering telemetry and consolidated data/source notes."""
+    side = st.session_state.get('side') or {}
+    notes = localized_notes(result.get('notes'))
+    unknown = [dish_name(i) for i in items if nutrition_of(i) is None]
+    with st.container(key='fc_result_foot'):
+        with st.expander(t('result.details_title'), icon=':material/info:'):
+            lines = [recognition_caption(result)]
+            if total is not None:
+                lines.append(t('result.details_range', low=total['low'], high=total['high']))
+            if notes:
+                lines.append(notes)
+            if side.get('geometry') and side.get('boxes'):
+                g = side['geometry']
+                card = t('side.card_auto') if side.get('card_source') == 'auto' else t('side.card_manual')
+                lines.append(t('side.caption', deg=f"{g['elevation_deg']:.0f}", card=card, model=side.get('model'),
+                               seconds=side.get('latency_s')))
+            if unknown:
+                lines.append(t('unknown.caption', names=join(unknown)))
+            body = ''.join(f'<div>{theme.escape(line)}</div>' for line in lines)
+            st.markdown(f'<div class="fc-detail-list">{body}</div>', unsafe_allow_html=True)
+        with st.expander(t('result.source_title'), icon=':material/description:'):
+            st.markdown(theme.key_rule(), unsafe_allow_html=True)
+            st.caption(t('result.source_body'))
+
+
 def main():
     set_language(page_language())
-    st.set_page_config(page_title=t('page.title'), page_icon='🍽️', layout='wide')
+    st.set_page_config(page_title=t('page.title'), page_icon=':material/restaurant:', layout='wide')
     st.markdown(theme.CSS + theme.lang_css(), unsafe_allow_html=True)
     language_picker()
-    st.markdown(theme.header(), unsafe_allow_html=True)
-    # The browser keeps a radio's choice by its wording, so each language has its own radio, opened on the mode in use.
-    modes = {code: t('mode.' + code) for code in (MODE_UPLOAD, MODE_DEMO)}
-    current = st.session_state.get('mode', MODE_UPLOAD)
-    mode = st.radio(t('mode.label'), list(modes), index=list(modes).index(current) if current in modes else 0,
-                    format_func=modes.get, key='mode_choice_' + language(), horizontal=True,
-                    label_visibility='collapsed')
-    if st.session_state.get('mode') != mode:
-        clear_session()
+    mode = st.session_state.get('mode', MODE_UPLOAD)
+    if mode not in (MODE_UPLOAD, MODE_DEMO):
+        mode = MODE_UPLOAD
         st.session_state['mode'] = mode
     for kept in ('gemini_consent', OWN_KEY):  # keep consent and the typed key while their boxes are not drawn
         if kept in st.session_state:
             st.session_state[kept] = st.session_state[kept]
     # On by default, and kept while the switch is hidden (the photo is a box picker then).
     st.session_state['show_boxes'] = st.session_state.get('show_boxes', True)
-    steps_slot = st.empty()
-    st.markdown(theme.key_rule(), unsafe_allow_html=True)
     if mode == MODE_DEMO:
-        steps_slot.markdown(theme.steps(5 if st.session_state.get('result') else 0), unsafe_allow_html=True)
+        st.markdown(theme.header(), unsafe_allow_html=True)
+        mode = mode_radio()
+        st.markdown(theme.steps(3 if st.session_state.get('result') else 0), unsafe_allow_html=True)
+        st.markdown(theme.key_rule(), unsafe_allow_html=True)
         st.info(t('demo.info'))
         if st.button(t('btn.demo_show'), type='primary'):
             st.session_state['result'], st.session_state['image'] = fixture_demo()
@@ -930,6 +979,7 @@ def main():
             show_result(result)
         else:
             st.caption(t('demo.hint'))
+        st.markdown(theme.footer(), unsafe_allow_html=True)
         return
     key, _ = api_key()
     raw = photo_bytes()
@@ -939,16 +989,17 @@ def main():
     items, rows, total, missing, macros = [], [], None, [], {}
     if result:
         items, rows, total, missing, macros, _ = compute(result)
-    steps_slot.markdown(theme.steps(5 if total is not None else 4 if result else 1 if raw else 0),
-                        unsafe_allow_html=True)
     if not raw:
+        st.markdown(theme.header(), unsafe_allow_html=True)
+        st.markdown(theme.steps(0), unsafe_allow_html=True)
         upload_stage(key)
+        st.markdown(theme.footer(), unsafe_allow_html=True)
         return
-    if total is not None:
-        with st.container(key='fc_mobile_summary'):  # shown on phones only (CSS)
-            st.markdown(theme.mobile_summary(total, {k: round(macros[k], 1) for k in ('protein', 'carb', 'fat')},
-                                             macros.get('nutrients')), unsafe_allow_html=True)
-    left, right = st.columns([1.45, 1], gap='large')
+    # Photo chosen or result ready: compact header, no 3-step cards, result summary immediately at top.
+    st.markdown(theme.header(compact=bool(result)), unsafe_allow_html=True)
+    if result:
+        summary_card(result, rows, total, missing, macros)
+    left, right = st.columns([1.38, 1], gap='large')
     with left:
         with st.container(key='fc_plate'):
             plate_card(result, raw, items, rows, key)
@@ -962,11 +1013,10 @@ def main():
             with st.container(key='fc_start'):
                 start_card(raw, key)
     if result:
-        unknown = [dish_name(i) for i in items if nutrition_of(i) is None]
-        if unknown:
-            st.caption(t('unknown.caption', names=join(unknown)))
+        result_footer_expanders(result, total, items)
         if dev_mode():
             developer_details(result)
+    st.markdown(theme.footer(), unsafe_allow_html=True)
 
 
 if __name__ == '__main__':

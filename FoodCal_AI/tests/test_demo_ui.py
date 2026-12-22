@@ -238,6 +238,16 @@ class StreamlitOfflineTests(unittest.TestCase):
     def app(self):
         return AppTest.from_file(str(Path(__file__).resolve().parents[1]/'src/ui/app.py'), default_timeout=10).run()
 
+    def test_homepage_has_three_steps_and_collapsible_faq_and_privacy(self):
+        app = self.app()
+        self.assertFalse(app.exception)
+        self.assertTrue(any('平放比例尺卡片拍俯視照' in m.value and '選配 15–35° 側面照' in m.value
+                            and '查看熱量與微調重量' in m.value for m in app.markdown))
+        labels = [e.label for e in app.expander]
+        self.assertEqual(labels, ['常見問題（FAQ）', '估算原則與隱私保護說明', '進階設定與體驗模式'])
+        for q in ('一定要用學生證嗎？', '為什麼使用卡片而不是硬幣？', '卡片位置會影響熱量嗎？', '需要傳到電腦才能用嗎？'):
+            self.assertTrue(any(q in m.value for m in app.markdown), q)
+
     def test_default_idle_no_model(self):
         with patch('src.detection.model._load_yolo') as load:
             app = self.app()
@@ -305,7 +315,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertTrue(next(b for b in app.button if b.label == '開始辨識 →').disabled)  # no consent yet
         self.assertTrue(any('lunch.png' in c.value and '還沒開始辨識' in c.value for c in app.caption))
         self.assertFalse(any('class="fc-tips"' in m.value for m in app.markdown))  # the upload step is gone
-        next(b for b in app.button if b.label == '換一張照片').click().run()
+        next(b for b in app.button if b.label == '換照片').click().run()
         self.assertFalse(app.exception)
         self.assertNotIn('photo', app.session_state)
         self.assertTrue(any('class="fc-tips"' in m.value for m in app.markdown))
@@ -317,9 +327,14 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.recognised(app).run()
         self.assertFalse(app.exception)
         self.assertFalse(any(b.label == '開始辨識 →' for b in app.button))
-        self.assertTrue(any(b.label == '換一張照片' for b in app.button))
-        self.assertTrue(any('class="fc-kcal"' in m.value for m in app.markdown))  # the nutrition panel has a total
+        self.assertTrue(any(b.label == '換照片' for b in app.button))
+        self.assertFalse(any('class="fc-steps"' in m.value for m in app.markdown))  # 3-step cards hidden on result page
+        self.assertTrue(any('class="fc-hero-kcal fc-kcal"' in m.value for m in app.markdown))  # top hero summary
+        self.assertTrue(any('食材 ' in m.value and '烹調油糖 +' in m.value for m in app.markdown))
         self.assertTrue(any('class="fc-name"' in m.value and '白飯' in m.value for m in app.markdown))
+        self.assertFalse(any('Gemini 看照片辨識' in m.value for m in app.markdown))
+        self.assertFalse(any('克數框不填就用粗估' in c.value for c in app.caption))
+        self.assertEqual([e.label for e in app.expander], ['辨識詳情', '資料來源與估算說明'])
         app.run()  # the consent checkbox is not drawn any more, but the answer stays for the side photo
         self.assertTrue(app.session_state['gemini_consent'])
         self.assertFalse(any(c.key == 'gemini_consent' for c in app.checkbox))
@@ -332,7 +347,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         app = self.photo_app()
         self.assertFalse(app.expander)  # nothing a user needs is folded away
         self.assertEqual(len(self.side_box(app)), 1)
-        self.assertTrue(any('15–35 度' in c.value for c in app.caption))  # how to take it, in view
+        self.assertTrue(any('15–35 度' in m.value for m in app.markdown))  # tucked cleanly in compact side tip
         self.side_box(app)[0].set_value(('side.png', image_bytes(), 'image/png')).run()
         self.assertFalse(app.exception)
         self.assertEqual(app.session_state['side_photo']['name'], 'side.png')
@@ -361,7 +376,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertEqual(app.session_state['result']['items'][0]['display_name'], '白飯')
         self.assertTrue(app.session_state['side']['need_card'])  # no card found in it: waits for a drawn box
-        self.assertTrue(any('側面照裡的學生證' in i.value for i in app.info))
+        self.assertTrue(any('側面照裡的比例尺卡片' in i.value for i in app.info))
         self.assertTrue(next(b for b in app.button if b.label == '用這四個角繼續 →').disabled)
         tag = str(app.session_state['input_key'][0])[:12]
         app.session_state['side_card_' + tag] = {'corners': [[60, 300], [420, 290], [470, 360], [20, 370]]}
@@ -372,33 +387,33 @@ class StreamlitOfflineTests(unittest.TestCase):
         app = self.photo_app()
         app.checkbox(key='gemini_consent').check().run()
         self.recognised(app).run()
-        self.assertFalse(app.expander)
+        self.assertEqual([e.label for e in app.expander], ['辨識詳情', '資料來源與估算說明'])
         self.assertEqual(len(self.side_box(app)), 1)  # the side photo can still be added after recognition
         app.toggle(key='show_boxes').set_value(False).run()
-        next(b for b in app.button if b.label == '＋ 加一道菜').click().run()
+        next(b for b in app.button if b.label == '加菜').click().run()
         self.assertEqual(app.session_state['plate_mode'], 'add')
         self.assertTrue(any(s.label == '哪一樣食材（可以打字找）' for s in app.selectbox))  # ingredients first
         self.assertTrue(next(b for b in app.button if b.label == '加入').disabled)  # nothing boxed yet
         next(b for b in app.button if b.label == '取消').click().run()
         self.assertIsNone(app.session_state['plate_mode'])
         self.assertFalse(app.toggle(key='show_boxes').value)  # kept while the switch was hidden
-        next(b for b in app.button if b.label == '重新標學生證').click().run()
-        self.assertTrue(any('標出學生證' in m.value for m in app.markdown))
+        next(b for b in app.button if b.label == '重標卡片').click().run()
+        self.assertTrue(any('標記卡片' in m.value for m in app.markdown))
         next(b for b in app.button if b.label == '取消').click().run()
         self.assertFalse(app.exception)
-        self.assertTrue(any(b.label == '重新標學生證' for b in app.button))
+        self.assertTrue(any(b.label == '重標卡片' for b in app.button))
 
     def test_card_marked_by_its_four_corners(self):
         """The card picker takes four clicked corners (any order, any angle); a shape unlike a card is refused."""
         app = self.photo_app()
         app.checkbox(key='gemini_consent').check().run()
         self.recognised(app).run()
-        next(b for b in app.button if b.label == '重新標學生證').click().run()
+        next(b for b in app.button if b.label == '重標卡片').click().run()
         key = 'card_corners_' + str(app.session_state['input_key'][0])[:12]
         app.session_state[key] = {'corners': [[100, 100], [100, 140], [140, 140], [140, 100]]}  # a square
         app.run()
         self.assertEqual(app.session_state['plate_mode'], 'card')  # still picking
-        self.assertTrue(any('不像學生證' in w.value for w in app.warning))
+        self.assertTrue(any('不像標準卡片' in w.value for w in app.warning))
         app.session_state[key] = {'corners': [[300, 60], [40, 20], [30, 180], [290, 220]]}  # a tilted card, clicked out of order
         app.run()
         self.assertFalse(app.exception)
@@ -413,8 +428,8 @@ class StreamlitOfflineTests(unittest.TestCase):
         app.session_state['card_box'], app.session_state['card_source'] = None, None
         app.run()
         self.assertFalse(app.exception)
-        self.assertEqual(next(b for b in app.button if b.key == 'card_mode').label, '標出學生證')
-        self.assertTrue(any('標出學生證' in w.value for w in app.warning))
+        self.assertEqual(next(b for b in app.button if b.key == 'card_mode').label, '標記卡片')
+        self.assertTrue(any('標記卡片' in w.value for w in app.warning))
         self.assertFalse(any('修正工具' in m.value for m in app.markdown))
 
     def test_a_dish_can_be_skipped_for_now_and_added_back(self):
@@ -427,13 +442,13 @@ class StreamlitOfflineTests(unittest.TestCase):
         box.check().run()
         self.assertFalse(app.exception)
         self.assertEqual(app.checkbox(key=f'skip_{tag}_G1').label, '已暫時取消「白飯」（把勾拿掉就加回來）')
-        self.assertFalse(any('class="fc-kcal"' in m.value for m in app.markdown))  # no dish left to count
+        self.assertFalse(any('class="fc-hero-kcal fc-kcal"' in m.value for m in app.markdown))  # no dish left to count
         # The panel says why and how to add a dish, not "after recognition" or "mark the card".
-        self.assertTrue(any('class="fc-empty"' in m.value and '沒有要算的食物' in m.value and '＋ 加一道菜' in m.value
+        self.assertTrue(any('class="fc-empty"' in m.value and '沒有要算的食物' in m.value and '加菜' in m.value
                             for m in app.markdown))
         app.checkbox(key=f'skip_{tag}_G1').uncheck().run()
         self.assertEqual(app.checkbox(key=f'skip_{tag}_G1').label, '暫時取消')
-        self.assertTrue(any('class="fc-kcal"' in m.value for m in app.markdown))
+        self.assertTrue(any('class="fc-hero-kcal fc-kcal"' in m.value for m in app.markdown))
 
     def test_no_food_found_says_so_even_without_a_card(self):
         app = self.photo_app()
@@ -462,7 +477,6 @@ class StreamlitOfflineTests(unittest.TestCase):
         app.session_state['result'] = {**result, 'items': [rice, chicken], 'dishes': [dish]}
         app.run()
         self.assertFalse(app.exception)
-        self.assertTrue(any('class="fc-dish"' in m.value and '照燒雞腿飯' in m.value for m in app.markdown))
         self.assertFalse(any('class="fc-recipes"' in m.value for m in app.markdown))
         self.assertFalse(any('屬於照燒雞腿飯' in m.value or '看不到的油、糖約' in m.value for m in app.markdown))
         self.assertTrue(any('class="fc-name">照燒雞<' in m.value and 'g</div>' in m.value for m in app.markdown))
@@ -483,7 +497,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         app.run()
         self.assertFalse(app.exception)
         self.assertFalse(any('The photo shows only' in m.value for m in app.markdown))
-        self.assertTrue(any('Gemini 看照片辨識' in m.value for m in app.markdown))
+        self.assertTrue(any('class="fc-detail-list"' in m.value for m in app.markdown))
 
     def test_a_wrongly_named_food_is_corrected_in_its_own_box(self):
         """Skip the wrong food, add the right ingredient with its cooking method, reusing the skipped food's box."""
@@ -492,7 +506,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.recognised(app).run()
         tag = str(app.session_state['input_key'][0])[:12]
         app.checkbox(key=f'skip_{tag}_G1').check().run()  # Gemini called it rice
-        next(b for b in app.button if b.label == '＋ 加一道菜').click().run()
+        next(b for b in app.button if b.label == '加菜').click().run()
         lang = 'zh-TW'
         self.assertEqual(app.radio(key=f'manual_kind_{tag}_{lang}').value, 'ingredient')
         app.selectbox(key=f'manual_ingredient_{tag}_{lang}').set_value('tofu').run()
@@ -516,7 +530,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         tofu = INGREDIENTS['tofu'][0]
         self.assertTrue(any(f'class="fc-name">{tofu}（手動加入）<' in m.value and 'g</div>' in m.value
                             for m in app.markdown))
-        self.assertTrue(any('class="fc-kcal"' in m.value for m in app.markdown))  # counted with the card's scale
+        self.assertTrue(any('class="fc-hero-kcal fc-kcal"' in m.value for m in app.markdown))  # counted with the card's scale
         app.selectbox(key='lang').set_value('en').run()  # the hand-added name follows the language
         self.assertTrue(any('class="fc-name">Tofu' in m.value and 'g</div>' in m.value for m in app.markdown))
 
@@ -525,7 +539,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         app.checkbox(key='gemini_consent').check().run()
         self.recognised(app).run()
         tag = str(app.session_state['input_key'][0])[:12]
-        next(b for b in app.button if b.label == '＋ 加一道菜').click().run()
+        next(b for b in app.button if b.label == '加菜').click().run()
         app.radio(key=f'manual_kind_{tag}_zh-TW').set_value('dish').run()
         self.assertFalse(app.exception)
         self.assertTrue(any(s.label == '哪一道菜' for s in app.selectbox))
@@ -598,7 +612,7 @@ class StreamlitOfflineTests(unittest.TestCase):
             self.assertFalse(app.exception)
             clients.assert_called_once_with('AIzaOwnKey_123-x')
             self.assertEqual(app.session_state['result']['key_source'], 'own')
-            self.assertTrue(any('（你的金鑰）' in c.value for c in app.caption))
+            self.assertTrue(any('（你的金鑰）' in m.value for m in app.markdown))  # inside bottom details expander
             app.run()  # the key box is gone after recognition; the key stays for the side photo
             self.assertEqual(app.session_state['own_api_key'].strip(), 'AIzaOwnKey_123-x')
             app.query_params['dev'] = '1'
@@ -614,7 +628,7 @@ class StreamlitOfflineTests(unittest.TestCase):
             clients = self.recognise_with(app, return_value=self.FOUND)
         clients.assert_called_once_with('shared-key')
         self.assertEqual(app.session_state['result']['key_source'], 'shared')
-        self.assertTrue(any('（共用金鑰的免費額度）' in c.value for c in app.caption))
+        self.assertTrue(any('（共用金鑰的免費額度）' in m.value for m in app.markdown))  # inside bottom details expander
 
     def test_without_a_shared_key_the_own_key_is_required(self):
         with patch.dict(os.environ, {'GEMINI_API_KEY': ''}):

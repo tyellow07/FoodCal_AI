@@ -28,30 +28,162 @@ MESSAGES = {
                     'FoodCal AI · 식사 칼로리 추정', 'FoodCal AI · Perkiraan kalori makanan',
                     'FoodCal AI · Ước tính calo bữa ăn'),
     'lang.label': _('語言', 'Language', '言語', '언어', 'Bahasa', 'Ngôn ngữ'),
-    'header.title': _('FoodCal AI · 餐點熱量估算', 'FoodCal AI · Meal calories', 'FoodCal AI · 食事のカロリー推定',
+    'header.brand': _('台灣學餐影像熱量估算 · NTHU I2P(I) Team 1', 'Campus meal calorie estimator · NTHU I2P(I) Team 1',
+                      'キャンパス食事カロリー推定 · NTHU I2P(I) Team 1', '캠퍼스 식사 칼로리 추정 · NTHU I2P(I) Team 1',
+                      'Perkiraan kalori makanan kampus · NTHU I2P(I) Team 1',
+                      'Ước tính calo bữa ăn đại học · NTHU I2P(I) Team 1'),
+    'header.title': _('FoodCal AI 餐點熱量估算', 'FoodCal AI · Meal calories', 'FoodCal AI · 食事のカロリー推定',
                       'FoodCal AI · 식사 칼로리 추정', 'FoodCal AI · Kalori makanan', 'FoodCal AI · Calo bữa ăn'),
     'header.tagline': _(
-        'Understand the meal, not just the label — 拍一張照片，看懂這餐的熱量。',
-        'Understand the meal, not just the label — one photo shows what this meal adds up to.',
-        'Understand the meal, not just the label — 写真1枚で、この食事のカロリーがわかる。',
-        'Understand the meal, not just the label — 사진 한 장으로 이 식사의 칼로리를 알아보세요.',
-        'Understand the meal, not just the label — satu foto untuk memahami kalori makanan ini.',
-        'Understand the meal, not just the label — một tấm ảnh để hiểu lượng calo của bữa ăn.'),
+        '拍一張餐點照片，快速看懂總熱量、三大營養素與各道菜估計份量。',
+        'Snap one meal photo to see total calories, macros, and estimated portions at a glance.',
+        '食事の写真を1枚撮るだけで、総カロリー・三大栄養素・料理ごとの目安量がひと目でわかります。',
+        '식사 사진 한 장으로 총 칼로리, 3대 영양소, 요리별 예상 중량을 한눈에 확인하세요.',
+        'Foto satu piring makanan untuk melihat total kalori, makronutrien, dan perkiraan porsi sekilas.',
+        'Chụp một ảnh bữa ăn để xem nhanh tổng calo, 3 nhóm chất chính và ước tính khẩu phần.'),
     'rule.text': _(
-        'Recipe candidates may explain hidden calories, but are not visual proof. 食譜只能解釋看不到的熱量，不能當作照片證據。',
+        'Recipe candidates may explain hidden calories, but are not visual proof. 食譜只能解釋看不到的油糖與調味熱量，不能當作照片證據。',
         'Recipe candidates may explain hidden calories, but are not visual proof.',
         'Recipe candidates may explain hidden calories, but are not visual proof. '
-        'レシピは見えないカロリーを説明できても、写真の証拠にはなりません。',
+        'レシピは見えない油や砂糖のカロリーを説明できても、写真の証拠にはなりません。',
         'Recipe candidates may explain hidden calories, but are not visual proof. '
-        '레시피는 보이지 않는 칼로리를 설명할 수 있지만 사진 증거는 아닙니다.',
+        '레시피는 보이지 않는 기름·설탕 칼로리를 설명할 수 있지만 사진 증거는 아닙니다.',
         'Recipe candidates may explain hidden calories, but are not visual proof. '
-        'Resep bisa menjelaskan kalori yang tak terlihat, tetapi bukan bukti dari foto.',
+        'Resep bisa menjelaskan kalori minyak dan gula yang tak terlihat, tetapi bukan bukti dari foto.',
         'Recipe candidates may explain hidden calories, but are not visual proof. '
-        'Công thức có thể giải thích calo không nhìn thấy, nhưng không phải bằng chứng từ ảnh.'),
-    'mode.label': _('模式', 'Mode', 'モード', '모드', 'Mode', 'Chế độ'),
-    'mode.upload': _('上傳照片辨識', 'Recognise a photo', '写真を認識', '사진 인식', 'Kenali foto', 'Nhận diện ảnh'),
-    'mode.demo': _('合成展示（不需模型）', 'Synthetic demo (no model)', '合成デモ（モデル不要）', '합성 데모(모델 불필요)',
-                   'Demo sintetis (tanpa model)', 'Bản demo tổng hợp (không cần mô hình)'),
+        'Công thức có thể giải thích calo dầu đường không nhìn thấy, nhưng không phải bằng chứng từ ảnh.'),
+    'mode.label': _('使用模式', 'Mode', 'モード', '모드', 'Mode', 'Chế độ'),
+    'mode.upload': _('上傳照片估算', 'Photo estimate', '写真で推定', '사진으로 추정', 'Perkiraan foto', 'Ước tính từ ảnh'),
+    'mode.demo': _('體驗模式（離線範例）', 'Try demo (offline)', '体験モード（オフライン）', '체험 모드(오프라인)',
+                   'Mode coba (offline)', 'Chế độ trải nghiệm (ngoại tuyến)'),
+
+    # 3-step onboarding bar on homepage & progress tracker.
+    'step3.1.t': _('平放比例尺卡片拍俯視照', 'Shoot top-down with a card', 'カードを置いて真上から撮影',
+                   '카드를 두고 위에서 촬영', 'Potret dari atas dengan kartu', 'Chụp từ trên xuống cùng thẻ chuẩn'),
+    'step3.1.d': _('在餐盤旁平放 85.6 × 54 mm 標準卡片（學生證／悠遊卡皆可），從正上方完整入鏡。',
+                   'Place any 85.6 × 54 mm standard card (student ID, EasyCard, etc.) flat beside the plate and shoot from above.',
+                   'お皿の横に 85.6 × 54 mm の標準カード（学生証・悠遊カード等）を平らに置き、真上から全体が写るように撮ります。',
+                   '식판 옆에 85.6 × 54 mm 표준 카드(학생증·교통카드 등)를 평평하게 두고 바로 위에서 찍으세요.',
+                   'Letakkan kartu standar 85,6 × 54 mm (kartu mahasiswa/EasyCard) datar di samping piring, lalu potret dari atas.',
+                   'Đặt thẻ chuẩn 85,6 × 54 mm (thẻ sinh viên/thẻ xe buýt…) phẳng cạnh khay rồi chụp thẳng từ trên xuống.'),
+    'step3.2.t': _('選配 15–35° 側面照', 'Optional 15–35° side photo', '任意：15〜35° の側面写真',
+                   '선택: 15–35° 측면 사진', 'Opsional: foto samping 15–35°', 'Tùy chọn: ảnh nghiêng 15–35°'),
+    'step3.2.d': _('蹲低斜拍可量測菜餚高度與碗深，讓立體份量與湯碗估算更準確。',
+                   'Crouch and shoot at 15–35° to measure dish heights and bowl depth for better portions.',
+                   'しゃがんで斜めから撮ると、料理の高さやお椀の深さを測って分量の精度を上げられます。',
+                   '몸을 낮춰 15–35°로 찍으면 음식 높이와 그릇 깊이를 재어 양을 더 정확히 추정합니다.',
+                   'Rendahkan badan dan potret miring 15–35° untuk mengukur tinggi lauk serta kedalaman mangkuk.',
+                   'Hạ thấp máy chụp góc 15–35° để đo độ cao món ăn và độ sâu bát cho kết quả chính xác hơn.'),
+    'step3.3.t': _('查看熱量與微調重量', 'Review calories & adjust grams', 'カロリー確認と重さの微調整',
+                   '칼로리 확인 및 무게 미세 조정', 'Lihat kalori & sesuaikan berat', 'Xem calo & điều chỉnh khối lượng'),
+    'step3.3.d': _('先看總熱量與三大營養素，再檢視菜色標示圖，可直接修改克數或增刪品項。',
+                   'See total calories and macros first, then check the labelled photo and edit grams or dishes anytime.',
+                   '総カロリーと三大栄養素をまず確認し、ラベル付き写真を見ながら重さや料理を自由に微調整できます。',
+                   '총 칼로리와 3대 영양소를 먼저 보고, 표시된 사진을 확인하며 중량이나 항목을 바로 수정할 수 있습니다.',
+                   'Lihat total kalori dan makronutrien dulu, lalu cek foto berlabel dan ubah gram atau lauk kapan saja.',
+                   'Xem tổng calo và 3 nhóm chất trước, rồi đối chiếu ảnh gắn nhãn và sửa số gam hoặc thêm/bớt món.'),
+
+    # Homepage collapsible sections (FAQ, privacy & principles, advanced / demo mode).
+    'home.faq_title': _('常見問題（FAQ）', 'Frequently asked questions (FAQ)', 'よくある質問（FAQ）', '자주 묻는 질문(FAQ)',
+                        'Pertanyaan umum (FAQ)', 'Câu hỏi thường gặp (FAQ)'),
+    'home.privacy_title': _('估算原則與隱私保護說明', 'Estimation principles & privacy', '推定の原則とプライバシー保護',
+                            '추정 원칙 및 개인정보 보호', 'Prinsip perkiraan & privasi', 'Nguyên tắc ước tính & quyền riêng tư'),
+    'home.advanced_title': _('進階設定與體驗模式', 'Advanced & demo mode', '詳細設定・体験モード', '고급 설정 및 체험 모드',
+                             'Pengaturan lanjutan & mode coba', 'Cài đặt nâng cao & chế độ trải nghiệm'),
+    'home.privacy_body': _(
+        '照片僅留在這次瀏覽的記憶體中，不會存檔到伺服器；送出辨識前會自動移除相機資訊（含 GPS）並將比例尺卡片區域塗蓋遮蔽。'
+        '依 Google Gemini 免費版條款，送出的影像內容可能用於改進產品，拍照時請避免拍到人臉或敏感個資。',
+        'Photos stay only in session memory and are never saved on a server. Camera metadata (including GPS) is stripped '
+        'and the reference card area is painted over before sending. Under Google Gemini free-tier terms, submitted '
+        'images may be used to improve products, so keep faces and personal details out of the frame.',
+        '写真はこの閲覧中のメモリにのみ保持され、サーバーには保存されません。送信前に撮影情報（GPS を含む）を削除し、基準カードの領域を自動で塗りつぶします。'
+        'Google Gemini 無料版の規約により、送信画像は製品改善に利用される場合があります。顔や個人情報が写らないようにしてください。',
+        '사진은 이번 세션 메모리에만 유지되며 서버에 저장되지 않습니다. 전송 전 카메라 정보(GPS 포함)를 삭제하고 기준 카드 영역을 자동으로 가립니다. '
+        'Google Gemini 무료 약관에 따라 전송된 이미지는 제품 개선에 활용될 수 있으니 얼굴이나 민감한 정보가 나오지 않게 찍어 주세요.',
+        'Foto hanya berada di memori sesi ini dan tidak pernah disimpan di server. Data kamera (termasuk GPS) dihapus '
+        'dan area kartu acuan ditutup otomatis sebelum dikirim. Menurut ketentuan gratis Google Gemini, gambar yang '
+        'dikirim dapat digunakan untuk meningkatkan produk, jadi hindari wajah atau data pribadi.',
+        'Ảnh chỉ nằm trong bộ nhớ phiên này và không lưu trên máy chủ. Dữ liệu máy ảnh (gồm GPS) được xóa sạch và vùng '
+        'thẻ chuẩn được che trước khi gửi. Theo điều khoản miễn phí của Google Gemini, ảnh gửi lên có thể dùng để cải '
+        'thiện sản phẩm, vì vậy tránh để lọt khuôn mặt hay thông tin cá nhân.'),
+    'home.advanced_hint': _(
+        '沒有 API 金鑰或只想先看畫面流程？可切換至「體驗模式（離線範例）」，不連線即可預覽系統輸出。',
+        'No API key yet or just want to explore the workflow? Switch to "Try demo (offline)" to preview a sample without '
+        'network calls.',
+        'API キーがない場合や画面の流れだけ試したい場合は、「体験モード（オフライン）」に切り替えると通信なしで出力を確認できます。',
+        'API 키가 없거나 화면 흐름만 먼저 보고 싶다면 "체험 모드(오프라인)"로 전환해 네트워크 없이 미리 볼 수 있습니다.',
+        'Belum punya kunci API atau hanya ingin mencoba alurnya? Alihkan ke "Mode coba (offline)" untuk melihat contoh tanpa koneksi.',
+        'Chưa có khóa API hoặc muốn xem trước luồng hoạt động? Chuyển sang "Chế độ trải nghiệm (ngoại tuyến)" để xem mẫu không cần mạng.'),
+    'faq.q1': _('一定要用學生證嗎？', 'Do I have to use a student ID card?', '学生証でないといけませんか？',
+                '반드시 학생증을 써야 하나요?', 'Apakah harus memakai kartu mahasiswa?', 'Có bắt buộc dùng thẻ sinh viên không?'),
+    'faq.a1': _('不用，任何標準尺寸（85.6 × 54 mm）的卡片背面平放皆可，例如學生證、悠遊卡、一卡通或一般金融卡。',
+                'No. Any standard ISO ID-1 card (85.6 × 54 mm) laid flat back-side up works—such as a student ID, EasyCard, transit card, or bank card.',
+                'いいえ。学生証・悠遊カード・交通系ICカード・銀行カードなど、標準サイズ（85.6 × 54 mm）のカードなら裏面を上にして平らに置くだけで使えます。',
+                '아니요. 학생증, 교통카드, 체크카드 등 표준 규격(85.6 × 54 mm) 카드라면 뒷면이 위로 오게 평평히 놓아 모두 사용할 수 있습니다.',
+                'Tidak. Kartu berukuran standar (85,6 × 54 mm) apa pun yang diletakkan datar menghadap belakang bisa dipakai, seperti kartu mahasiswa, EasyCard, atau kartu bank.',
+                'Không bắt buộc. Bất kỳ thẻ kích thước chuẩn nào (85,6 × 54 mm) đặt phẳng úp mặt sau đều dùng được, như thẻ sinh viên, thẻ giao thông hay thẻ ngân hàng.'),
+    'faq.q2': _('為什麼使用卡片而不是硬幣？', 'Why use a card instead of a coin?', '硬貨ではなくカードを使うのはなぜですか？',
+                '동전 대신 카드를 쓰는 이유는 무엇인가요?', 'Mengapa memakai kartu, bukan koin?', 'Tại sao dùng thẻ thay vì đồng xu?'),
+    'faq.a2': _('卡片的四個角明確、尺寸固定且面積較大，能同時計算比例尺與透視傾斜，誤差比硬幣小得多，也不會混淆不同幣值大小。',
+                'A card has four sharp corners and a larger fixed size, so perspective correction is much more accurate than with a small coin—and it never gets confused across currencies.',
+                'カードは四隅がはっきりしていて面積も大きく寸法が一定なため、硬貨よりも透視補正の誤差が小さく、通貨ごとのサイズ違いによる誤認も起きません。',
+                '카드는 네 모서리가 뚜렷하고 크기가 일정해 동전보다 원근 보정 오차가 훨씬 적으며, 동전 종류나 통화별 크기 혼동도 없습니다.',
+                'Kartu memiliki empat sudut yang jelas dan ukuran tetap yang lebih besar sehingga koreksi perspektif jauh lebih akurat dibanding koin serta tidak tertukar antar pecahan.',
+                'Thẻ có bốn góc rõ ràng và kích thước cố định lớn hơn nên hiệu chỉnh phối cảnh ít sai số hơn nhiều so với đồng xu và không bị nhầm mệnh giá.'),
+    'faq.q3': _('卡片位置會影響熱量嗎？', 'Does card placement affect the calorie estimate?', 'カードの置き方でカロリー推定は変わりますか？',
+                '카드 위치가 칼로리 추정에 영향을 주나요?', 'Apakah posisi kartu memengaruhi perkiraan kalori?', 'Vị trí đặt thẻ có ảnh hưởng đến lượng calo không?'),
+    'faq.a3': _('會。請將卡片平放在桌面、緊鄰餐盤或碗旁，不要手持懸空或墊在碗上；若菜餚有明顯堆疊或裝在深碗裡，搭配 15–35° 側面照可大幅校正高度誤差。',
+                'Yes. Lay the card flat on the table right next to the plate or bowl—never hold it in the air or rest it on top of a bowl. For heaped dishes or deep bowls, adding a 15–35° side photo improves height accuracy.',
+                'はい。カードはテーブル面に平らに、お皿やお椀のすぐ横に置いてください（手で浮かせたり器の上に乗せたりしないでください）。山盛りや深いお椀は 15〜35° の側面写真を添えると高さ補正の精度が上がります。',
+                '네. 카드는 식탁 위에 평평하게, 식판이나 그릇 바로 옆에 두세요(손에 들고 띄우거나 그릇 위에 올리지 마세요). 음식이 수북하거나 깊은 그릇은 15–35° 측면 사진을 추가하면 높이 오차가 줄어듭니다.',
+                'Ya. Letakkan kartu datar di meja tepat di samping piring/mangkuk—jangan dipegang melayang atau ditaruh di atas mangkuk. Tambahkan foto samping 15–35° untuk mengoreksi tinggi makanan.',
+                'Có. Hãy đặt thẻ phẳng trên mặt bàn sát đĩa hoặc bát, không cầm lơ lửng hay đặt lên miệng bát; chụp thêm ảnh nghiêng 15–35° sẽ giúp hiệu chỉnh chiều cao chính xác hơn.'),
+    'faq.q4': _('需要傳到電腦才能用嗎？', 'Do I need to transfer photos to a computer first?', 'パソコンに転送しないと使えませんか？',
+                '컴퓨터로 사진을 옮겨야 사용할 수 있나요?', 'Apakah foto harus dipindahkan ke komputer dulu?', 'Có cần chuyển ảnh sang máy tính mới dùng được không?'),
+    'faq.a4': _('不用。直接用手機瀏覽器開啟網頁即可現場拍照或從相簿上傳（iPhone HEIC 與各種常見格式都會自動轉成 JPEG 判斷）。',
+                'No. Open the page directly in your phone browser to take a photo or upload from your gallery (iPhone HEIC and other formats are automatically converted to JPEG).',
+                'いいえ。スマホのブラウザからそのまま開いて撮影・アップロードできます（iPhone の HEIC を含む各種画像形式は自動で JPEG に変換されます）。',
+                '아니요. 휴대폰 브라우저에서 바로 열어 촬영하거나 앨범에서 올리면 됩니다(iPhone HEIC 등 다양한 형식이 자동으로 JPEG로 변환됩니다).',
+                'Tidak. Buka langsung lewat browser ponsel untuk memotret atau mengunggah dari galeri (HEIC iPhone dan format lain otomatis diubah ke JPEG).',
+                'Không cần. Chỉ cần mở trực tiếp trên trình duyệt điện thoại để chụp hoặc chọn từ thư viện (HEIC của iPhone và các định dạng khác tự động đổi sang JPEG).'),
+
+    # Result summary layer labels (concise pills & bottom expanders).
+    'summary.visible_pill': _('食材 {kcal} kcal', 'Food {kcal} kcal', '食材 {kcal} kcal',
+                              '재료 {kcal} kcal', 'Bahan {kcal} kcal', 'Nguyên liệu {kcal} kcal'),
+    'summary.recipe_pill': _('烹調油糖 +{kcal} kcal', 'Oil & sugar +{kcal} kcal',
+                             '調理油・糖 +{kcal} kcal', '조리 유당 +{kcal} kcal',
+                             'Minyak & gula +{kcal} kcal', 'Dầu & đường +{kcal} kcal'),
+    'summary.macros_head': _('三大營養素', 'Macronutrients', '三大栄養素', '3대 영양소',
+                             'Makronutrien', 'Ba nhóm chất chính'),
+    'summary.breakdown_head': _('營養拆解', 'Calorie breakdown', 'カロリー内訳', '칼로리 내역',
+                                'Rincian kalori', 'Chi tiết calo'),
+    'result.details_title': _('辨識詳情', 'Recognition details', '認識の詳細', '인식 상세 정보',
+                              'Detail pengenalan', 'Chi tiết nhận diện'),
+    'result.details_range': _('熱量粗估區間：{low}–{high} kcal', 'Estimated calorie range: {low}–{high} kcal',
+                              'カロリー推定幅：{low}〜{high} kcal', '칼로리 추정 범위: {low}–{high} kcal',
+                              'Kisaran kalori: {low}–{high} kcal', 'Khoảng ước tính calo: {low}–{high} kcal'),
+    'result.source_title': _('資料來源與估算說明', 'Data sources & estimation notes', 'データ出典と推定の説明',
+                             '데이터 출처 및 추정 안내', 'Sumber data & catatan perkiraan',
+                             'Nguồn dữ liệu & ghi chú ước tính'),
+    'result.source_body': _(
+        '食材營養數值取自台灣衛福部食品營養成分資料庫（TFDA）。「食材」為照片中可見食材所換算之熱量，「烹調油糖／調味」則依各菜色常見烹調方式推估，並非照片直接證據；'
+        '「≥」代表部分食材缺乏該營養素資料，實際攝取量可能更高。所有數值皆為粗估參考，非醫療或營養診斷建議。',
+        'Ingredient nutrition values come from the Taiwan FDA (TFDA) food composition database. "Food" reflects '
+        'photo-visible ingredients, while "Oil & sugar / seasoning" is estimated from typical cooking methods and is '
+        'not visual proof. "≥" indicates some ingredients lack data for that nutrient, so actual intake may be higher. '
+        'All figures are rough estimates for reference only, not medical or dietary advice.',
+        '食材の栄養価は台湾衛生福利部食品栄養成分データベース（TFDA）に基づいています。「食材」は写真に写る食材からの換算、「調理油・糖／調味」は一般的な調理法からの推定であり写真の証拠ではありません。'
+        '「≥」は一部食材のデータ欠損を示し、実際はより多い可能性があります。すべて参考用の概算値であり医療・栄養助言ではありません。',
+        '식재료 영양 수치는 대만 위생복리부 식품영양성분 데이터베이스(TFDA)를 사용합니다. "재료"는 사진 속 식재료 기준이며 "조리 유당/양념"은 조리법 기반 추정치로 사진 증거가 아닙니다. '
+        '"≥"는 일부 재료의 자료 부족을 뜻하며 실제 섭취량은 더 높을 수 있습니다. 모든 수치는 참고용 대략값입니다.',
+        'Nilai gizi bahan berasal dari basis data Taiwan FDA (TFDA). "Bahan" berasal dari makanan yang terlihat di foto, '
+        'sedangkan "Minyak & gula / bumbu" diperkirakan dari cara memasak dan bukan bukti foto. Tanda "≥" berarti '
+        'sebagian bahan tidak memiliki data zat gizi tersebut. Semua angka hanya perkiraan referensi.',
+        'Giá trị dinh dưỡng lấy từ cơ sở dữ liệu Taiwan FDA (TFDA). "Nguyên liệu" tính từ phần nhìn thấy trên ảnh, còn '
+        '"Dầu & đường / gia vị" được ước tính theo cách nấu và không phải bằng chứng từ ảnh. Dấu "≥" cho biết một số '
+        'nguyên liệu thiếu số liệu. Mọi con số chỉ mang tính tham khảo.'),
+    'side.guide_title': _('拍攝角度提示', 'Shooting angle tips', '撮影角度のコツ', '촬영 각도 팁',
+                          'Tips sudut foto', 'Mẹo góc chụp'),
 
     # The five workflow cards (their English titles INPUT, DISH ... stay as they are).
     'step.1.d': _('餐點照片', 'Meal photo', '食事の写真', '식사 사진', 'Foto makanan', 'Ảnh bữa ăn'),
@@ -78,22 +210,18 @@ MESSAGES = {
                   'Kalori, makronutrien, natrium, serat, dll.', 'Calo, ba chất đa lượng, natri, chất xơ…'),
 
     # Card labels: the small English heading, then the page language (English pages show it once).
-    'head.plate': _('Your plate · 你的餐盤', 'Your plate', 'Your plate · あなたの食事', 'Your plate · 내 식판',
-                    'Your plate · Piring Anda', 'Your plate · Khay của bạn'),
-    'head.samples': _('Samples · 範例照片', 'Samples', 'Samples · サンプル写真', 'Samples · 예시 사진',
-                      'Samples · Foto contoh', 'Samples · Ảnh mẫu'),
-    'head.next': _('Next · 下一步', 'Next', 'Next · 次へ', 'Next · 다음 단계', 'Next · Berikutnya', 'Next · Bước tiếp theo'),
-    'head.recognition': _('Food recognition · 食物辨識', 'Food recognition', 'Food recognition · 料理の認識',
-                          'Food recognition · 음식 인식', 'Food recognition · Pengenalan makanan',
-                          'Food recognition · Nhận diện món ăn'),
-    'head.grams': _('食材與份量', 'Ingredients & portions', '食材と分量', '재료와 양', 'Bahan & porsi',
-                    'Nguyên liệu & khẩu phần'),
-    'head.side': _('Side view · 側面照', 'Side view', 'Side view · 側面写真', 'Side view · 측면 사진',
-                   'Side view · Foto samping', 'Side view · Ảnh chụp nghiêng'),
-    'head.nutrition': _('Nutrition · 營養估計', 'Nutrition', 'Nutrition · 栄養の推定', 'Nutrition · 영양 추정',
-                        'Nutrition · Perkiraan gizi', 'Nutrition · Ước tính dinh dưỡng'),
-    'head.estimate': _('這餐估計 · Estimate', 'Estimate', 'この食事の推定 · Estimate', '이 식사 추정 · Estimate',
-                       'Perkiraan · Estimate', 'Ước tính · Estimate'),
+    'head.plate': _('你的餐盤', 'Your plate', 'あなたの食事', '내 식판', 'Piring Anda', 'Khay của bạn'),
+    'head.samples': _('範例照片', 'Samples', 'サンプル写真', '예시 사진', 'Foto contoh', 'Ảnh mẫu'),
+    'head.next': _('開始辨識', 'Next step', '次のステップ', '다음 단계', 'Langkah berikutnya', 'Bước tiếp theo'),
+    'head.recognition': _('菜色份量', 'Portions', '料理と分量', '요리 분량',
+                          'Porsi', 'Khẩu phần'),
+    'head.grams': _('估計重量', 'Estimated weight', '推定重量', '추정 중량', 'Perkiraan berat', 'Khối lượng ước tính'),
+    'head.side': _('側面照（選填）', 'Side view (optional)', '側面写真（任意）', '측면 사진(선택)',
+                   'Foto samping (opsional)', 'Ảnh chụp nghiêng (tùy chọn)'),
+    'head.nutrition': _('營養拆解', 'Nutrition breakdown', 'カロリー内訳', '칼로리 내역',
+                        'Rincian kalori', 'Chi tiết dinh dưỡng'),
+    'head.estimate': _('這餐總熱量', 'Meal calories', 'この食事のカロリー', '이번 식사 칼로리',
+                       'Total kalori', 'Tổng calo bữa ăn'),
 
     # Upload-box wording drawn by CSS (theme.lang_css); the phone versions are shorter.
     'css.drop_title': _('把餐點照片拖曳到這裡', 'Drag a meal photo here', '食事の写真をここにドラッグ', '식사 사진을 여기로 끌어오세요',
@@ -123,30 +251,27 @@ MESSAGES = {
                       '이 식사를 찍고 칼로리를 확인하세요', 'Potret makanan ini dan lihat kalorinya',
                       'Chụp bữa ăn này và xem bao nhiêu calo'),
     'upload.lead': _(
-        '上傳一張從正上方拍的餐點照片：Gemini 會辨識每道菜，再用旁邊的學生證換算份量。',
-        'Upload a meal photo taken from straight above: Gemini recognises each dish, and the student card beside it '
-        'sets the scale for portions.',
-        '真上から撮った食事の写真をアップロードしてください。Gemini が料理を一つずつ認識し、横の学生証を基準に分量を換算します。',
-        '바로 위에서 찍은 식사 사진을 올려 주세요. Gemini가 요리를 하나씩 인식하고, 옆의 학생증으로 양을 환산합니다.',
-        'Unggah foto makanan yang diambil tepat dari atas: Gemini mengenali tiap hidangan, lalu kartu mahasiswa di '
-        'sampingnya dipakai untuk menghitung porsi.',
-        'Tải lên ảnh bữa ăn chụp thẳng từ trên xuống: Gemini nhận diện từng món, rồi dùng thẻ sinh viên bên cạnh để '
-        'quy đổi khẩu phần.'),
+        '上傳一張從正上方拍的餐點照片：AI 會辨識各道菜，再用旁邊的比例尺卡片換算份量。',
+        'Upload a top-down meal photo: AI identifies each dish, and the reference card beside it sets the portion scale.',
+        '真上から撮った食事の写真をアップロードしてください。AI が料理を認識し、横の基準カードで分量を換算します。',
+        '바로 위에서 찍은 식사 사진을 올려 주세요. AI가 각 요리를 인식하고 옆의 기준 카드로 양을 환산합니다.',
+        'Unggah foto makanan dari atas: AI mengenali tiap hidangan dan kartu acuan di sampingnya menghitung porsi.',
+        'Tải ảnh bữa ăn chụp từ trên xuống: AI nhận diện từng món và thẻ chuẩn bên cạnh dùng để quy đổi khẩu phần.'),
     'upload.label': _('上傳餐點照片（手機可以直接拍照）', 'Upload a meal photo (phones can take one directly)',
                       '食事の写真をアップロード（スマホならその場で撮影できます）', '식사 사진 올리기(휴대폰은 바로 촬영 가능)',
                       'Unggah foto makanan (ponsel bisa langsung memotret)',
                       'Tải ảnh bữa ăn lên (điện thoại có thể chụp ngay)'),
-    'tip.card.title': _('學生證放旁邊', 'Student card beside it', '学生証を横に置く', '학생증을 옆에',
-                        'Kartu mahasiswa di samping', 'Đặt thẻ sinh viên bên cạnh'),
-    'tip.card.detail': _('背面朝上、平放在餐盤旁，用來換算大小', 'Back up, flat next to the plate; it sets the scale',
-                         '裏面を上にして皿の横に平らに置くと、大きさの基準になります', '뒷면이 위로 오게 식판 옆에 평평하게 두면 크기 기준이 됩니다',
-                         'Sisi belakang di atas, datar di samping piring; jadi patokan ukuran',
-                         'Mặt sau lên trên, đặt phẳng cạnh khay; dùng để quy đổi kích thước'),
+    'tip.card.title': _('比例尺卡片放旁邊', 'Reference card beside it', '基準カードを横に置く', '기준 카드를 옆에',
+                        'Kartu acuan di samping', 'Đặt thẻ chuẩn bên cạnh'),
+    'tip.card.detail': _('標準卡片（學生證／悠遊卡皆可）背面朝上平放餐盤旁', 'Any standard card (student ID / EasyCard) flat, back up, next to the plate',
+                         '標準カード（学生証・悠遊カード等）を裏面を上にしてお皿の横に平らに置く', '표준 카드(학생증·교통카드 등)를 뒷면 위로 식판 옆에 평평히 두기',
+                         'Kartu standar (kartu mahasiswa/EasyCard) diletakkan datar menghadap belakang di samping piring',
+                         'Đặt phẳng thẻ chuẩn (thẻ sinh viên/thẻ xe buýt…) úp mặt sau cạnh khay'),
     'tip.top.title': _('從正上方拍', 'Shoot from straight above', '真上から撮る', '바로 위에서 찍기', 'Potret tepat dari atas',
                        'Chụp thẳng từ trên xuống'),
-    'tip.top.detail': _('整盤菜和學生證都要拍進去', 'Get the whole meal and the card in the frame', '料理全体と学生証を入れて撮ります',
-                        '음식 전체와 학생증이 모두 나오게', 'Seluruh makanan dan kartu harus masuk bingkai',
-                        'Cả khay đồ ăn và thẻ đều phải lọt khung'),
+    'tip.top.detail': _('整盤菜和比例尺卡片都要拍進去', 'Get the whole meal and the reference card in the frame', '料理全体と基準カードを入れて撮ります',
+                        '음식 전체와 기준 카드가 모두 나오게', 'Seluruh makanan dan kartu acuan harus masuk bingkai',
+                        'Cả khay đồ ăn và thẻ chuẩn đều phải lọt khung'),
     'tip.private.title': _('照片不會保存', 'Photos are not kept', '写真は保存されません', '사진은 저장되지 않아요',
                            'Foto tidak disimpan', 'Ảnh không được lưu'),
     'tip.private.detail': _('只留在這次的記憶體；請不要拍到人臉', 'Only in memory for this visit; keep faces out of the shot',
@@ -215,19 +340,19 @@ MESSAGES = {
                        'Saya mengerti dan setuju foto dikirim ke Google Gemini untuk dikenali',
                        'Tôi hiểu và đồng ý gửi ảnh cho Google Gemini để nhận diện'),
     'consent.privacy': _(
-        '只送縮小過、沒有拍攝資訊（含 GPS）的照片，學生證會先自動塗掉。依 Google 免費版條款，照片可能被用來改進產品並由人員審閱，'
+        '只送縮小過、沒有拍攝資訊（含 GPS）的照片，比例尺卡片會先自動塗掉。依 Google 免費版條款，照片可能被用來改進產品並由人員審閱，'
         '請不要拍到人臉。',
-        'Only a downscaled photo without camera data (including GPS) is sent, and the student card is painted over '
+        'Only a downscaled photo without camera data (including GPS) is sent, and the reference card is painted over '
         'first. Under the Google free-tier terms, photos may be used to improve products and reviewed by people, so '
         'keep faces out of the shot.',
-        '送るのは縮小済みで撮影情報（GPS を含む）のない写真だけで、学生証は先に自動で塗りつぶします。Google 無料版の規約により、'
+        '送るのは縮小済みで撮影情報（GPS を含む）のない写真だけで、基準カードは先に自動で塗りつぶします。Google 無料版の規約により、'
         '写真は製品改善に使われ、人が確認する場合があります。顔が写らないようにしてください。',
-        '크기를 줄이고 촬영 정보(GPS 포함)를 지운 사진만 보내며, 학생증은 먼저 자동으로 가립니다. Google 무료 버전 약관에 따라 '
+        '크기를 줄이고 촬영 정보(GPS 포함)를 지운 사진만 보내며, 기준 카드는 먼저 자동으로 가립니다. Google 무료 버전 약관에 따라 '
         '사진이 제품 개선에 쓰이고 사람이 검토할 수 있으니 얼굴이 찍히지 않게 해 주세요.',
-        'Yang dikirim hanya foto yang sudah diperkecil tanpa data kamera (termasuk GPS), dan kartu mahasiswa ditutup '
+        'Yang dikirim hanya foto yang sudah diperkecil tanpa data kamera (termasuk GPS), dan kartu acuan ditutup '
         'otomatis lebih dulu. Menurut ketentuan versi gratis Google, foto bisa dipakai untuk meningkatkan produk dan '
         'ditinjau oleh manusia, jadi jangan sampai ada wajah di foto.',
-        'Chỉ gửi ảnh đã thu nhỏ, không có thông tin chụp (kể cả GPS), và thẻ sinh viên được tự động che trước. Theo '
+        'Chỉ gửi ảnh đã thu nhỏ, không có thông tin chụp (kể cả GPS), và thẻ chuẩn được tự động che trước. Theo '
         'điều khoản bản miễn phí của Google, ảnh có thể được dùng để cải thiện sản phẩm và do con người xem xét, vì '
         'vậy đừng để lọt khuôn mặt vào ảnh.'),
     'key.label_optional': _('自己的 Gemini API 金鑰（選填）', 'Your own Gemini API key (optional)',
@@ -286,11 +411,11 @@ MESSAGES = {
         'sekitar 5–30 detik lebih lama).',
         'Ảnh chụp từ trên xuống được nhận diện trước, sau đó ảnh chụp nghiêng dùng để đo chiều cao (gọi Gemini thêm '
         'một lần, lâu hơn khoảng 5–30 giây).'),
-    'btn.change_photo': _('換一張照片', 'Change photo', '別の写真にする', '다른 사진 선택', 'Ganti foto', 'Đổi ảnh khác'),
+    'btn.change_photo': _('換照片', 'Change', '写真変更', '사진 변경', 'Ganti', 'Đổi ảnh'),
     'btn.cancel': _('取消', 'Cancel', 'キャンセル', '취소', 'Batal', 'Hủy'),
     'btn.remove': _('移除', 'Remove', '削除', '삭제', 'Hapus', 'Gỡ'),
-    'spin.card': _('找學生證中…', 'Looking for the student card…', '学生証を探しています…', '학생증을 찾는 중…',
-                   'Mencari kartu mahasiswa…', 'Đang tìm thẻ sinh viên…'),
+    'spin.card': _('尋找比例尺卡片中…', 'Looking for the reference card…', '基準カードを探しています…', '기준 카드를 찾는 중…',
+                   'Mencari kartu acuan…', 'Đang tìm thẻ chuẩn…'),
     'spin.gemini': _('Gemini 辨識中…（通常 5–30 秒，免費版忙的時候會更久）',
                      'Gemini is recognising… (usually 5–30 s, longer when the free tier is busy)',
                      'Gemini が認識中…（通常 5〜30 秒、無料版が混んでいるともっとかかります）',
@@ -299,14 +424,14 @@ MESSAGES = {
                      'Gemini đang nhận diện… (thường 5–30 giây, lâu hơn khi bản miễn phí đông)'),
 
     # ---- Recognised photo and its tools ----------------------------------------------------------------------
-    'caption.card_auto': _('自動找到學生證（綠框）', 'Student card found automatically (green outline)', '学生証を自動で検出（緑の枠）',
-                           '학생증 자동 감지(초록 테두리)', 'Kartu mahasiswa ditemukan otomatis (garis hijau)',
-                           'Đã tự tìm thấy thẻ sinh viên (khung xanh lá)'),
-    'caption.card_manual': _('學生證：你手動框的（綠框）', 'Student card: boxed by you (green outline)',
-                             '学生証：手動で囲んだもの（緑の枠）', '학생증: 직접 표시함(초록 테두리)',
-                             'Kartu mahasiswa: ditandai manual (garis hijau)', 'Thẻ sinh viên: do bạn tự khoanh (khung xanh lá)'),
-    'caption.card_none': _('沒有找到學生證', 'No student card found', '学生証が見つかりません', '학생증을 찾지 못함',
-                           'Kartu mahasiswa tidak ditemukan', 'Không tìm thấy thẻ sinh viên'),
+    'caption.card_auto': _('已自動偵測比例尺卡片', 'Reference card detected automatically', '基準カードを自動で検出済み',
+                           '기준 카드 자동 감지 완료', 'Kartu acuan terdeteksi otomatis',
+                           'Đã tự động phát hiện thẻ chuẩn'),
+    'caption.card_manual': _('比例尺卡片：已手動標記', 'Reference card: marked manually',
+                             '基準カード：手動で指定済み', '기준 카드: 수동 표시 완료',
+                             'Kartu acuan: ditandai manual', 'Thẻ chuẩn: đã đánh dấu thủ công'),
+    'caption.card_none': _('未偵測到比例尺卡片', 'No reference card found', '基準カードが見つかりません', '기준 카드를 찾지 못함',
+                           'Kartu acuan tidak ditemukan', 'Không tìm thấy thẻ chuẩn'),
     'caption.how': _('（{how}）', ' ({how})', '（{how}）', ' ({how})', ' ({how})', ' ({how})'),
     'caption.score': _('，配對 {score}', ', match {score}', '、一致度 {score}', ', 일치도 {score}', ', kecocokan {score}',
                        ', độ khớp {score}'),
@@ -338,52 +463,48 @@ MESSAGES = {
                             ' (kunci bersama, kuota gratis)', ' (khóa chung, hạn mức miễn phí)'),
     'caption.key_own': _('（你的金鑰）', ' (your key)', '（あなたのキー）', '(내 키)', ' (kunci Anda)', ' (khóa của bạn)'),
     'warn.card_shape': _(
-        '學生證是依外形推測的：請確認綠框框在學生證上，不對的話按「重新標學生證」。',
-        'The student card was guessed from its shape: check that the green outline is on the card, and re-mark it '
-        'if not.',
-        '学生証は形から推定しました。緑の枠が学生証に合っているか確認し、違えば「学生証を再指定」を押してください。',
-        '학생증을 모양으로 추정했습니다. 초록 테두리가 학생증에 맞는지 확인하고, 아니면 「학생증 다시 표시」를 누르세요.',
-        'Kartu mahasiswa ditebak dari bentuknya: pastikan garis hijau ada di kartu, dan tandai ulang bila tidak.',
-        'Thẻ sinh viên được đoán từ hình dạng: hãy kiểm tra khung xanh lá nằm đúng trên thẻ, nếu sai thì đánh dấu lại.'),
+        '比例尺卡片是依外形推測的：若份量看起來不準，可按「重標卡片」手動點四個角。',
+        'The reference card was guessed from its shape: if portions look off, press "Re-mark" to click its four corners.',
+        '基準カードは形から推定しました。分量がずれている場合は「再指定」で四隅を指定してください。',
+        '기준 카드를 모양으로 추정했습니다. 양이 어긋나 보이면 "카드 재표시"로 네 모서리를 지정하세요.',
+        'Kartu acuan ditebak dari bentuknya: bila porsi tampak meleset, tekan "Tandai ulang".',
+        'Thẻ chuẩn được đoán từ hình dạng: nếu khẩu phần lệch, hãy bấm "Đánh dấu lại".'),
     'warn.no_card': _(
-        '沒有學生證就換算不了份量：按「標出學生證」在照片上點它的四個角，或在下面直接填每道菜的克數。',
-        'Without the student card the portions cannot be scaled: press "Mark the student card" and click its four '
-        'corners on the photo, or type the grams of each dish below.',
-        '学生証がないと分量を換算できません。「学生証を指定」を押して写真の上で四隅をクリックするか、下で各料理のグラム数を直接入力してください。',
-        '학생증이 없으면 양을 환산할 수 없습니다. "학생증 표시하기"를 눌러 사진에서 네 모서리를 클릭하거나, 아래에 요리별 그램 수를 직접 입력하세요.',
-        'Tanpa kartu mahasiswa porsi tidak bisa dihitung: tekan "Tandai kartu mahasiswa" lalu klik keempat sudutnya di '
-        'foto, atau isi gram tiap hidangan di bawah.',
-        'Không có thẻ sinh viên thì không quy đổi được khẩu phần: bấm "Đánh dấu thẻ sinh viên" rồi bấm bốn góc thẻ trên '
-        'ảnh, hoặc nhập số gam của từng món bên dưới.'),
-    'toggle.boxes': _('顯示辨識框', 'Show boxes', '認識枠を表示', '인식 박스 표시', 'Tampilkan kotak', 'Hiện khung'),
-    'btn.card_box': _('標出學生證', 'Mark the student card', '学生証を指定', '학생증 표시하기', 'Tandai kartu mahasiswa',
-                      'Đánh dấu thẻ sinh viên'),
-    'btn.card_rebox': _('重新標學生證', 'Re-mark the card', '学生証を再指定', '학생증 다시 표시', 'Tandai ulang kartu',
-                        'Đánh dấu lại thẻ'),
-    'btn.card_help': _('在照片上點學生證的四個角（卡片斜放也可以），用來換算份量',
-                       'Click the four corners of the student card on the photo (a tilted card is fine); it sets the '
+        '尚未標記比例尺卡片，暫時無法換算份量：請按「標記卡片」點選卡片四個角，或在下方直接填每道菜的克數。',
+        'Without a reference card portions cannot be scaled: press "Mark card" to click its four corners, or type the '
+        'grams of each dish below.',
+        '基準カードがないと分量を換算できません。「カードを指定」を押して四隅をクリックするか、下で各料理のグラム数を直接入力してください。',
+        '기준 카드가 없으면 양을 환산할 수 없습니다. "카드 표시"를 눌러 네 모서리를 클릭하거나 아래에 요리별 그램 수를 직접 입력하세요.',
+        'Tanpa kartu acuan porsi tidak bisa dihitung: tekan "Tandai kartu" lalu klik keempat sudutnya, atau isi gram tiap '
+        'hidangan di bawah.',
+        'Chưa có thẻ chuẩn nên chưa quy đổi được khẩu phần: bấm "Đánh dấu thẻ" để chọn bốn góc thẻ, hoặc nhập số gam bên dưới.'),
+    'toggle.boxes': _('顯示標示', 'Labels', 'ラベル表示', '라벨 표시', 'Label', 'Hiện nhãn'),
+    'btn.card_box': _('標記卡片', 'Mark card', 'カード指定', '카드 표시', 'Tandai kartu', 'Đánh dấu thẻ'),
+    'btn.card_rebox': _('重標卡片', 'Re-mark', '再指定', '카드 재표시', 'Tandai ulang', 'Đánh dấu lại'),
+    'btn.card_help': _('在照片上點比例尺卡片的四個角（卡片斜放也可以），用來換算份量',
+                       'Click the four corners of the reference card on the photo (a tilted card is fine); it sets the '
                        'scale for portions',
-                       '写真の上で学生証の四隅をクリックします（斜めでも大丈夫）。分量の換算に使います',
-                       '사진에서 학생증의 네 모서리를 클릭하세요(비스듬해도 됩니다). 양을 환산하는 기준이 됩니다',
-                       'Klik keempat sudut kartu mahasiswa di foto (boleh miring); dipakai untuk menghitung porsi',
-                       'Bấm vào bốn góc thẻ sinh viên trên ảnh (thẻ nằm nghiêng cũng được); dùng để quy đổi khẩu phần'),
-    'btn.add_dish': _('＋ 加一道菜', '+ Add a dish', '＋ 料理を追加', '+ 요리 추가', '+ Tambah hidangan', '+ Thêm món'),
-    'btn.add_help': _('Gemini 漏掉或認錯的食物，自己在照片上框出來', 'Box a food Gemini missed or named wrong on the photo yourself',
-                      'Gemini が見落とした・間違えた食べ物を、写真の上で自分で囲みます',
-                      'Gemini가 놓치거나 잘못 알아본 음식을 사진 위에 직접 표시합니다',
-                      'Tandai sendiri di foto makanan yang terlewat atau salah dikenali Gemini',
-                      'Tự khoanh trên ảnh món mà Gemini bỏ sót hoặc nhận sai'),
-    'plate_mode.card': _('標學生證', 'Mark the card', '学生証を指定', '학생증 표시', 'Tandai kartu', 'Đánh dấu thẻ'),
+                       '写真の上で基準カードの四隅をクリックします（斜めでも大丈夫）。分量の換算に使います',
+                       '사진에서 기준 카드의 네 모서리를 클릭하세요(비스듬해도 됩니다). 양을 환산하는 기준이 됩니다',
+                       'Klik keempat sudut kartu acuan di foto (boleh miring); dipakai untuk menghitung porsi',
+                       'Bấm vào bốn góc thẻ chuẩn trên ảnh (thẻ nằm nghiêng cũng được); dùng để quy đổi khẩu phần'),
+    'btn.add_dish': _('加菜', 'Add dish', '料理追加', '요리 추가', 'Tambah', 'Thêm món'),
+    'btn.add_help': _('AI 漏掉或認錯的食物，自己在照片上框出來', 'Box a food AI missed or named wrong on the photo yourself',
+                      'AI が見落とした・間違えた食べ物を、写真の上で自分で囲みます',
+                      'AI가 놓치거나 잘못 알아본 음식을 사진 위에 직접 표시합니다',
+                      'Tandai sendiri di foto makanan yang terlewat atau salah dikenali AI',
+                      'Tự khoanh trên ảnh món bị bỏ sót hoặc nhận sai'),
+    'plate_mode.card': _('標記卡片', 'Mark card', 'カードを指定', '카드 표시', 'Tandai kartu', 'Đánh dấu thẻ'),
     'plate_mode.add': _('加一道菜', 'Add a dish', '料理を追加', '요리 추가', 'Tambah hidangan', 'Thêm món'),
     'pick.card_lead': _(
-        '在照片上點學生證的四個角（順序不拘，卡片斜放也可以），點完第四個就會套用。點偏了可以拖動角落，或按「重點」。',
-        'Click the four corners of the student card on the photo, in any order (a tilted card is fine); it applies '
+        '在照片上點比例尺卡片的四個角（順序不拘，卡片斜放也可以），點完第四個就會套用。點偏了可以拖動角落，或按「重點」。',
+        'Click the four corners of the reference card on the photo, in any order (a tilted card is fine); it applies '
         'after the fourth. Drag a corner to adjust it, or press "Start over".',
-        '写真の上で学生証の四隅をクリックしてください（順序は自由、斜めでも可）。4 つ目で反映されます。ずれたら角をドラッグするか、「やり直す」を押してください。',
-        '사진에서 학생증의 네 모서리를 클릭하세요(순서 상관없음, 비스듬해도 됨). 네 번째를 찍으면 적용됩니다. 어긋나면 모서리를 끌거나 "다시 찍기"를 누르세요.',
-        'Klik keempat sudut kartu mahasiswa di foto, urutan bebas (kartu miring tidak apa-apa); diterapkan setelah '
+        '写真の上で基準カードの四隅をクリックしてください（順序は自由、斜めでも可）。4 つ目で反映されます。ずれたら角をドラッグするか、「やり直す」を押してください。',
+        '사진에서 기준 카드의 네 모서리를 클릭하세요(순서 상관없음, 비스듬해도 됨). 네 번째를 찍으면 적용됩니다. 어긋나면 모서리를 끌거나 "다시 찍기"를 누르세요.',
+        'Klik keempat sudut kartu acuan di foto, urutan bebas (kartu miring tidak apa-apa); diterapkan setelah '
         'sudut keempat. Seret sudut untuk menggeser, atau tekan "Ulangi".',
-        'Bấm lần lượt bốn góc thẻ sinh viên trên ảnh, thứ tự tùy ý (thẻ nằm nghiêng cũng được); áp dụng sau góc thứ '
+        'Bấm lần lượt bốn góc thẻ chuẩn trên ảnh, thứ tự tùy ý (thẻ nằm nghiêng cũng được); áp dụng sau góc thứ '
         'tư. Kéo một góc để chỉnh, hoặc bấm "Làm lại".'),
     'pick.corners_status': _('已點 {n}/4 個角', '{n} of 4 corners', '{n}/4 隅', '{n}/4 모서리', '{n} dari 4 sudut', '{n}/4 góc'),
     'pick.corners_reset': _('重點', 'Start over', 'やり直す', '다시 찍기', 'Ulangi', 'Làm lại'),
@@ -488,14 +609,12 @@ MESSAGES = {
 
     # ---- Nutrition panel -------------------------------------------------------------------------------------
     'nut.reason_no_card': _(
-        '還沒有學生證可以換算大小：按照片下面的「標出學生證」，或直接填每道菜的克數。',
-        'No student card to scale sizes yet: press "Mark the student card" under the photo, or type the grams of each '
-        'dish.',
-        'サイズを換算する学生証がまだありません。写真の下の「学生証を指定」を押すか、各料理のグラム数を直接入力してください。',
-        '크기를 환산할 학생증이 아직 없습니다. 사진 아래의 "학생증 표시하기"를 누르거나 요리별 그램 수를 직접 입력하세요.',
-        'Belum ada kartu mahasiswa untuk menghitung ukuran: tekan "Tandai kartu mahasiswa" di bawah foto, atau isi '
-        'gram tiap hidangan.',
-        'Chưa có thẻ sinh viên để quy đổi kích thước: bấm "Đánh dấu thẻ sinh viên" dưới ảnh, hoặc nhập số gam của từng món.'),
+        '尚未標記比例尺卡片：請按照片下方的「標記卡片」，或直接填寫每道菜的克數。',
+        'No reference card to scale sizes yet: press "Mark card" under the photo, or type the grams of each dish.',
+        'サイズを換算する基準カードがまだありません。写真の下の「カードを指定」を押すか、各料理のグラム数を直接入力してください。',
+        '크기를 환산할 기준 카드가 아직 없습니다. 사진 아래의 "카드 표시"를 누르거나 요리별 그램 수를 직접 입력하세요.',
+        'Belum ada kartu acuan untuk menghitung ukuran: tekan "Tandai kartu" di bawah foto, atau isi gram tiap hidangan.',
+        'Chưa có thẻ chuẩn để quy đổi kích thước: bấm "Đánh dấu thẻ" dưới ảnh, hoặc nhập số gam của từng món.'),
     'nut.reason_missing': _(
         '還不能算合計：{names} 沒有熱量數字，請填克數或排除。',
         'No total yet: there is no calorie figure for {names}; type the grams or exclude it.',
@@ -530,9 +649,9 @@ MESSAGES = {
     'macro.protein': _('蛋白質', 'Protein', 'たんぱく質', '단백질', 'Protein', 'Chất đạm'),
     'macro.carb': _('醣類', 'Carbs', '炭水化物', '탄수화물', 'Karbohidrat', 'Chất bột đường'),
     'macro.fat': _('脂肪', 'Fat', '脂質', '지방', 'Lemak', 'Chất béo'),
-    'nut.other_head': _('其他營養素 · OTHER NUTRIENTS', 'OTHER NUTRIENTS', 'その他の栄養素 · OTHER NUTRIENTS',
-                        '기타 영양소 · OTHER NUTRIENTS', 'Zat gizi lain · OTHER NUTRIENTS',
-                        'Chất dinh dưỡng khác · OTHER NUTRIENTS'),
+    'nut.other_head': _('其他營養素', 'Other nutrients', 'その他の栄養素',
+                        '기타 영양소', 'Zat gizi lain',
+                        'Chất dinh dưỡng khác'),
     'nut.partial_note': _('「≥」：有食材沒有這項資料，實際可能更多。',
                           '"≥": some ingredients lack this value, so the real amount may be higher.',
                           '「≥」：この項目のデータがない食材があり、実際はもっと多い可能性があります。',
@@ -576,21 +695,21 @@ MESSAGES = {
         'Nguyên liệu nhìn thấy {visible} kcal + dầu, đường ước tính theo công thức {hidden} kcal. Phần sau không nhìn '
         'thấy, chỉ là ước tính, không phải bằng chứng từ ảnh.'),
     'nut.col_dish': _('菜色（kcal）', 'Dish (kcal)', '料理（kcal）', '요리(kcal)', 'Hidangan (kcal)', 'Món (kcal)'),
-    'nut.col_photo': _('照片*', 'Photo*', '写真*', '사진*', 'Foto*', 'Ảnh*'),
-    'nut.col_recipe': _('食譜*', 'Recipe*', 'レシピ*', '레시피*', 'Resep*', 'Công thức*'),
+    'nut.col_photo': _('食材', 'Food', '食材', '재료', 'Bahan', 'Nguyên liệu'),
+    'nut.col_recipe': _('烹調', 'Cooking', '調理', '조리', 'Masak', 'Nấu'),
     'nut.total': _('合計', 'Total', '合計', '합계', 'Total', 'Tổng'),
     'nut.footer': _(
-        '*照片：看得到的食材 × 衛福部食品營養成分資料庫；食譜：依烹調方式估計的油、糖。粗估值，僅供參考，不是醫療或營養建議。',
-        '*Photo: visible ingredients × Taiwan FDA food composition database; Recipe: oil and sugar estimated from the '
-        'cooking method. Rough values for reference only, not medical or dietary advice.',
-        '*写真：見える食材 × 台湾衛生福利部の食品栄養成分データベース、レシピ：調理法から推定した油・砂糖。概算値で参考用です。'
+        '*影像可見：照片可見食材 × 衛福部食品營養成分資料庫；烹調推估：依烹調方式估計的油、糖與調味。粗估值僅供參考，非醫療或營養建議。',
+        '*Visible: photo-visible ingredients × Taiwan FDA food composition database; Cooking: oil, sugar and seasoning '
+        'estimated from the cooking method. Rough values for reference only, not medical or dietary advice.',
+        '*見える分：写真で見える食材 × 台湾衛生福利部の食品栄養成分データベース、調理推定：調理法から推定した油・砂糖・調味。概算値で参考用です。'
         '医療・栄養のアドバイスではありません。',
-        '*사진: 보이는 재료 × 대만 위생복리부 식품영양성분 데이터베이스, 레시피: 조리법으로 추정한 기름·설탕. 참고용 대략값이며 '
+        '*사진 속: 보이는 재료 × 대만 위생복리부 식품영양성분 데이터베이스, 조리 추정: 조리법으로 추정한 기름·설탕·양념. 참고용 대략값이며 '
         '의료·영양 조언이 아닙니다.',
-        '*Foto: bahan yang terlihat × basis data komposisi gizi Taiwan FDA; Resep: minyak & gula yang diperkirakan '
+        '*Terlihat: bahan yang terlihat × basis data gizi Taiwan FDA; Masak: minyak, gula & bumbu yang diperkirakan '
         'dari cara memasak. Nilai kasar untuk referensi saja, bukan saran medis atau gizi.',
-        '*Ảnh: nguyên liệu nhìn thấy × cơ sở dữ liệu thành phần dinh dưỡng của Taiwan FDA; Công thức: dầu, đường ước '
-        'tính theo cách nấu. Giá trị sơ bộ chỉ để tham khảo, không phải lời khuyên y tế hay dinh dưỡng.'),
+        '*Nhìn thấy: nguyên liệu nhìn thấy × dữ liệu dinh dưỡng Taiwan FDA; Nấu: dầu, đường & gia vị ước tính theo cách '
+        'nấu. Giá trị sơ bộ chỉ để tham khảo, không phải lời khuyên y tế hay dinh dưỡng.'),
     'mobile.more': _('每道菜、完整營養素和依食譜估計的部分在下面 ↓', 'Each dish, all nutrients and the recipe-based part are below ↓',
                      '料理ごとの内訳、すべての栄養素、レシピからの推定分は下にあります ↓',
                      '요리별 내역, 전체 영양소, 레시피 추정분은 아래에 있습니다 ↓',
@@ -602,40 +721,38 @@ MESSAGES = {
     'side.upload_label': _('側面照（選填）', 'Side photo (optional)', '側面写真（任意）', '측면 사진(선택)',
                            'Foto samping (opsional)', 'Ảnh chụp nghiêng (không bắt buộc)'),
     'side.help': _(
-        '怎麼拍：學生證不要動（背面朝上、長邊朝向你，放在菜的旁邊），蹲低從桌面上方 15–35 度拍，整盤菜和學生證都要入鏡；'
+        '怎麼拍：比例尺卡片不要動（背面朝上、長邊朝向你，放在菜的旁邊），蹲低從桌面上方 15–35 度拍，整盤菜和卡片都要入鏡；'
         '碗裝的菜低一點（15–25 度）更準。',
-        'How to take it: leave the student card where it is (back up, long side facing you, next to the food), crouch '
+        'How to take it: leave the reference card where it is (back up, long side facing you, next to the food), crouch '
         'and shoot from 15–35° above the table with the whole meal and the card in the frame; for bowls, a little lower '
         '(15–25°) is more accurate.',
-        '撮り方：学生証は動かさず（裏面を上、長い辺を自分に向けて料理の横に置く）、しゃがんでテーブル面から 15〜35 度の角度で、料理全体と学生証が'
+        '撮り方：基準カードは動かさず（裏面を上、長い辺を自分に向けて料理の横に置く）、しゃがんでテーブル面から 15〜35 度の角度で、料理全体とカードが'
         '入るように撮ります。お椀の料理はもう少し低く（15〜25 度）撮るとより正確です。',
-        '촬영 방법: 학생증은 그대로 두고(뒷면이 위로, 긴 변이 나를 향하게, 음식 옆에), 몸을 낮춰 테이블 위 15–35도 각도에서 음식 전체와 '
-        '학생증이 다 나오게 찍으세요. 그릇에 담긴 음식은 조금 더 낮게(15–25도) 찍으면 더 정확합니다.',
-        'Cara memotret: biarkan kartu mahasiswa di tempatnya (sisi belakang di atas, sisi panjang menghadap Anda, di '
+        '촬영 방법: 기준 카드는 그대로 두고(뒷면이 위로, 긴 변이 나를 향하게, 음식 옆에), 몸을 낮춰 테이블 위 15–35도 각도에서 음식 전체와 '
+        '카드가 다 나오게 찍으세요. 그릇에 담긴 음식은 조금 더 낮게(15–25도) 찍으면 더 정확합니다.',
+        'Cara memotret: biarkan kartu acuan di tempatnya (sisi belakang di atas, sisi panjang menghadap Anda, di '
         'samping makanan), rendahkan badan dan potret dari sudut 15–35° di atas meja dengan seluruh makanan dan kartu '
         'masuk bingkai; untuk makanan dalam mangkuk, sedikit lebih rendah (15–25°) lebih akurat.',
-        'Cách chụp: để nguyên thẻ sinh viên (mặt sau lên trên, cạnh dài hướng về bạn, đặt cạnh món ăn), hạ thấp người '
+        'Cách chụp: để nguyên thẻ chuẩn (mặt sau lên trên, cạnh dài hướng về bạn, đặt cạnh món ăn), hạ thấp người '
         'và chụp ở góc 15–35° so với mặt bàn sao cho cả khay đồ ăn và thẻ đều lọt khung; món đựng trong bát thì chụp '
         'thấp hơn một chút (15–25°) sẽ chính xác hơn.'),
     'side.offer': _(
-        '俯視照只量得到面積；加一張側面照，可以量每道菜的高度和碗裝多滿。',
-        'A top-down photo only measures area; add a side photo to measure the height of each dish and how full the '
-        'bowls are.',
-        '真上からの写真では面積しか測れません。側面写真を足すと、料理ごとの高さやお椀にどれだけ入っているかを測れます。',
-        '위에서 찍은 사진으로는 면적만 잴 수 있습니다. 측면 사진을 더하면 요리별 높이와 그릇이 얼마나 찼는지 잴 수 있습니다.',
-        'Foto dari atas hanya mengukur luas; tambahkan foto samping untuk mengukur tinggi tiap hidangan dan seberapa '
-        'penuh mangkuknya.',
-        'Ảnh chụp từ trên xuống chỉ đo được diện tích; thêm ảnh chụp nghiêng để đo chiều cao từng món và bát đầy đến đâu.'),
+        '補拍側面照，份量更準確。',
+        'Add a side photo for more accurate portions.',
+        '側面写真を追加すると、分量がより正確になります。',
+        '측면 사진을 추가하면 분량이 더 정확해집니다.',
+        'Tambahkan foto samping agar perkiraan porsi lebih akurat.',
+        'Thêm ảnh chụp nghiêng để ước tính khẩu phần chuẩn hơn.'),
     'side.unusable': _('這張不能用', 'This one cannot be used', 'この写真は使えません', '이 사진은 쓸 수 없습니다',
                        'Foto ini tidak bisa dipakai', 'Ảnh này không dùng được'),
     'side.note_with_top': _('會和俯視照一起分析', 'analysed together with the top-down photo', '真上からの写真と一緒に解析します',
                             '위에서 찍은 사진과 함께 분석합니다', 'dianalisis bersama foto dari atas',
                             'sẽ phân tích cùng ảnh chụp từ trên xuống'),
     'side.note_pending': _('還沒分析', 'not analysed yet', 'まだ解析していません', '아직 분석 전', 'belum dianalisis', 'chưa phân tích'),
-    'side.note_need_card': _('要先標出側面照裡的學生證', 'mark the student card in the side photo first',
-                             '先に側面写真の学生証を指定してください', '먼저 측면 사진의 학생증을 표시하세요',
-                             'tandai dulu kartu mahasiswa di foto samping',
-                             'cần đánh dấu thẻ sinh viên trong ảnh chụp nghiêng trước'),
+    'side.note_need_card': _('要先標記側面照裡的比例尺卡片', 'mark the reference card in the side photo first',
+                             '先に側面写真の基準カードを指定してください', '먼저 측면 사진의 기준 카드를 표시하세요',
+                             'tandai dulu kartu acuan di foto samping',
+                             'cần đánh dấu thẻ chuẩn trong ảnh chụp nghiêng trước'),
     'side.note_unmeasured': _('沒有量到高度', 'no height measured', '高さを測れませんでした', '높이를 재지 못함',
                               'tinggi tidak terukur', 'không đo được chiều cao'),
     'btn.side_retake': _('換一張側面照', 'Choose another side photo', '別の側面写真にする', '다른 측면 사진 선택',
@@ -645,14 +762,14 @@ MESSAGES = {
     'chip.measured': _('已量高度', 'Heights measured', '高さ測定済み', '높이 측정됨', 'Tinggi terukur', 'Đã đo chiều cao'),
     'chip.optional': _('選填', 'Optional', '任意', '선택', 'Opsional', 'Không bắt buộc'),
     'side.info_need_card': _(
-        '沒有自動找到側面照裡的學生證：在側面照上點學生證的四個角，再按「用這四個角繼續」。',
-        'The student card in the side photo was not found automatically: click its four corners on the side photo, '
+        '沒有自動找到側面照裡的比例尺卡片：在側面照上點卡片的四個角，再按「用這四個角繼續」。',
+        'The reference card in the side photo was not found automatically: click its four corners on the side photo, '
         'then press "Continue with these corners".',
-        '側面写真の学生証を自動で見つけられませんでした。側面写真の上で学生証の四隅をクリックし、「この四隅で続ける」を押してください。',
-        '측면 사진에서 학생증을 자동으로 찾지 못했습니다. 측면 사진에서 학생증의 네 모서리를 클릭한 뒤 "이 네 모서리로 계속"을 누르세요.',
-        'Kartu mahasiswa di foto samping tidak ditemukan otomatis: klik keempat sudutnya di foto samping, lalu tekan '
+        '側面写真の基準カードを自動で見つけられませんでした。側面写真の上でカードの四隅をクリックし、「この四隅で続ける」を押してください。',
+        '측면 사진에서 기준 카드를 자동으로 찾지 못했습니다. 측면 사진에서 카드의 네 모서리를 클릭한 뒤 "이 네 모서리로 계속"을 누르세요.',
+        'Kartu acuan di foto samping tidak ditemukan otomatis: klik keempat sudutnya di foto samping, lalu tekan '
         '"Lanjut dengan sudut ini".',
-        'Không tự tìm thấy thẻ sinh viên trong ảnh chụp nghiêng: bấm vào bốn góc thẻ trên ảnh chụp nghiêng, rồi bấm '
+        'Không tự tìm thấy thẻ chuẩn trong ảnh chụp nghiêng: bấm vào bốn góc thẻ trên ảnh chụp nghiêng, rồi bấm '
         '"Tiếp tục với các góc này".'),
     'btn.side_card_go': _('用這四個角繼續 →', 'Continue with these corners →', 'この四隅で続ける →', '이 네 모서리로 계속 →',
                           'Lanjut dengan sudut ini →', 'Tiếp tục với các góc này →'),
@@ -661,35 +778,35 @@ MESSAGES = {
                      'Phân tích ảnh chụp nghiêng →'),
     'spin.side': _('Gemini 看側面照中…', 'Gemini is reading the side photo…', 'Gemini が側面写真を確認中…',
                    'Gemini가 측면 사진을 보는 중…', 'Gemini sedang melihat foto samping…', 'Gemini đang xem ảnh chụp nghiêng…'),
-    'spin.side_card': _('找側面照裡的學生證中…', 'Looking for the student card in the side photo…', '側面写真の学生証を探しています…',
-                        '측면 사진에서 학생증을 찾는 중…', 'Mencari kartu mahasiswa di foto samping…',
-                        'Đang tìm thẻ sinh viên trong ảnh chụp nghiêng…'),
+    'spin.side_card': _('尋找側面照裡的比例尺卡片中…', 'Looking for the reference card in the side photo…', '側面写真の基準カードを探しています…',
+                        '측면 사진에서 기준 카드를 찾는 중…', 'Mencari kartu acuan di foto samping…',
+                        'Đang tìm thẻ chuẩn trong ảnh chụp nghiêng…'),
     'err.side_angle': _(
-        '側面照的角度不對：請蹲低，從桌面上方約 15–35 度拍；學生證要平放、背面朝上、長邊朝向你。',
-        'The side photo has the wrong angle: crouch and shoot from about 15–35° above the table; the student card must '
+        '側面照的角度不對：請蹲低，從桌面上方約 15–35 度拍；比例尺卡片要平放、背面朝上、長邊朝向你。',
+        'The side photo has the wrong angle: crouch and shoot from about 15–35° above the table; the reference card must '
         'lie flat, back up, long side facing you.',
-        '側面写真の角度が合っていません。しゃがんでテーブル面から約 15〜35 度で撮ってください。学生証は平らに置き、裏面を上、長い辺を自分に向けます。',
-        '측면 사진의 각도가 맞지 않습니다. 몸을 낮춰 테이블 위 약 15–35도에서 찍으세요. 학생증은 평평하게, 뒷면이 위로, 긴 변이 나를 향하게 두세요.',
-        'Sudut foto samping tidak tepat: rendahkan badan dan potret dari sekitar 15–35° di atas meja; kartu mahasiswa '
+        '側面写真の角度が合っていません。しゃがんでテーブル面から約 15〜35 度で撮ってください。基準カードは平らに置き、裏面を上、長い辺を自分に向けます。',
+        '측면 사진의 각도가 맞지 않습니다. 몸을 낮춰 테이블 위 약 15–35도에서 찍으세요. 기준 카드는 평평하게, 뒷면이 위로, 긴 변이 나를 향하게 두세요.',
+        'Sudut foto samping tidak tepat: rendahkan badan dan potret dari sekitar 15–35° di atas meja; kartu acuan '
         'harus datar, sisi belakang di atas, sisi panjang menghadap Anda.',
-        'Góc chụp ảnh nghiêng chưa đúng: hạ thấp người và chụp ở khoảng 15–35° so với mặt bàn; thẻ sinh viên phải '
+        'Góc chụp ảnh nghiêng chưa đúng: hạ thấp người và chụp ở khoảng 15–35° so với mặt bàn; thẻ chuẩn phải '
         'nằm phẳng, mặt sau lên trên, cạnh dài hướng về bạn.'),
-    'err.side_bad_box': _('學生證的位置不正確，請重新標。', 'The student card marking is not right; please mark it again.',
-                      '学生証の指定が正しくありません。指定し直してください。', '학생증 표시가 올바르지 않습니다. 다시 표시하세요.',
-                      'Tanda kartu mahasiswa tidak tepat; tandai ulang.', 'Đánh dấu thẻ sinh viên chưa đúng; hãy đánh dấu lại.'),
+    'err.side_bad_box': _('比例尺卡片的位置不正確，請重新標記。', 'The reference card marking is not right; please mark it again.',
+                      '基準カードの指定が正しくありません。指定し直してください。', '기준 카드 표시가 올바르지 않습니다. 다시 표시하세요.',
+                      'Tanda kartu acuan tidak tepat; tandai ulang.', 'Đánh dấu thẻ chuẩn chưa đúng; hãy đánh dấu lại.'),
     'side.caption': _(
-        '相機仰角約 {deg}°（建議 15–35°）· 學生證{card}，已在送出前塗掉 · 模型 {model} · {seconds} 秒',
-        'Camera angle about {deg}° (15–35° recommended) · student card {card}, painted over before sending · model '
+        '相機仰角約 {deg}°（建議 15–35°）· 比例尺卡片{card}，已在送出前塗掉 · 模型 {model} · {seconds} 秒',
+        'Camera angle about {deg}° (15–35° recommended) · reference card {card}, painted over before sending · model '
         '{model} · {seconds} s',
-        'カメラの仰角 約 {deg}°（推奨 15〜35°）· 学生証：{card}、送信前に塗りつぶし済み · モデル {model} · {seconds} 秒',
-        '카메라 각도 약 {deg}°(권장 15–35°) · 학생증 {card}, 전송 전에 가림 · 모델 {model} · {seconds}초',
-        'Sudut kamera sekitar {deg}° (disarankan 15–35°) · kartu mahasiswa {card}, ditutup sebelum dikirim · model '
+        'カメラの仰角 約 {deg}°（推奨 15〜35°）· 基準カード：{card}、送信前に塗りつぶし済み · モデル {model} · {seconds} 秒',
+        '카메라 각도 약 {deg}°(권장 15–35°) · 기준 카드 {card}, 전송 전에 가림 · 모델 {model} · {seconds}초',
+        'Sudut kamera sekitar {deg}° (disarankan 15–35°) · kartu acuan {card}, ditutup sebelum dikirim · model '
         '{model} · {seconds} dtk',
-        'Góc máy khoảng {deg}° (nên 15–35°) · thẻ sinh viên {card}, đã che trước khi gửi · mô hình {model} · {seconds} giây'),
-    'side.card_auto': _('自動找到（綠框）', 'found automatically (green outline)', '自動で検出（緑の枠）', '자동 감지(초록 테두리)',
-                        'ditemukan otomatis (garis hijau)', 'tự tìm thấy (khung xanh lá)'),
-    'side.card_manual': _('你框的（綠框）', 'boxed by you (green outline)', '手動で囲んだもの（緑の枠）', '직접 표시(초록 테두리)',
-                          'ditandai manual (garis hijau)', 'do bạn khoanh (khung xanh lá)'),
+        'Góc máy khoảng {deg}° (nên 15–35°) · thẻ chuẩn {card}, đã che trước khi gửi · mô hình {model} · {seconds} giây'),
+    'side.card_auto': _('已自動偵測', 'detected automatically', '自動で検出', '자동 감지',
+                        'terdeteksi otomatis', 'tự động phát hiện'),
+    'side.card_manual': _('已手動標記', 'marked manually', '手動で指定', '수동 표시',
+                          'ditandai manual', 'đánh dấu thủ công'),
     'side.unseen': _('側面照沒看到：{names}（仍用單張照片估）', 'Not seen in the side photo: {names} (still estimated from one photo)',
                      '側面写真に写っていない：{names}（1枚の写真で推定）', '측면 사진에 안 보임: {names}(사진 한 장으로 추정)',
                      'Tidak terlihat di foto samping: {names} (tetap diperkirakan dari satu foto)',
@@ -831,10 +948,10 @@ MESSAGES = {
                            'Gambar tidak bisa dibaca; pilih foto JPG, PNG, atau WebP.',
                            'Không đọc được ảnh; hãy chọn ảnh JPG, PNG hoặc WebP.'),
     'card.reference_unreadable': _(
-        '學生證辨識設定檔（logo 或卡背）讀不到，請重新執行 `python -m tools.setup_card_reference`。',
-        'The student card settings (logo or card back) cannot be read; run `python -m tools.setup_card_reference` again.',
-        '学生証の設定ファイル（ロゴまたは裏面）を読み込めません。`python -m tools.setup_card_reference` をもう一度実行してください。',
-        '학생증 설정 파일(로고 또는 뒷면)을 읽을 수 없습니다. `python -m tools.setup_card_reference`를 다시 실행하세요.',
+        '比例尺卡片辨識設定檔（logo 或卡背）讀不到，請重新執行 `python -m tools.setup_card_reference`。',
+        'The reference card settings (logo or card back) cannot be read; run `python -m tools.setup_card_reference` again.',
+        '基準カードの設定ファイル（ロゴまたは裏面）を読み込めません。`python -m tools.setup_card_reference` をもう一度実行してください。',
+        '기준 카드 설정 파일(로고 또는 뒷면)을 읽을 수 없습니다. `python -m tools.setup_card_reference`를 다시 실행하세요.',
         'Pengaturan kartu mahasiswa (logo atau sisi belakang) tidak bisa dibaca; jalankan lagi `python -m tools.setup_card_reference`.',
         'Không đọc được tệp thiết lập thẻ sinh viên (logo hoặc mặt sau); hãy chạy lại `python -m tools.setup_card_reference`.'),
     'reference.bad_format': _('密度與熱量表格式不對：{error}', 'The density and calorie table has the wrong format: {error}',
@@ -1481,19 +1598,24 @@ MESSAGES = {
     'nutrient.iron_mg': _o('Iron', '鉄', '철', 'Zat besi', 'Sắt'),
 
     # portions.NOTES
-    'note.card_missing': _o('Mark the student card on the photo first to estimate the volume',
-                            '体積を推定するには、まず写真の上で学生証を指定してください', '부피를 추정하려면 먼저 사진에서 학생증을 표시하세요',
-                            'Tandai dulu kartu mahasiswa di foto untuk memperkirakan volume',
-                            'Hãy đánh dấu thẻ sinh viên trên ảnh trước để ước tính thể tích'),
-    'note.card_box_shape_not_a_card': _o(
-        'The marked shape is not a student card (about 1.6 : 1); drag a corner to adjust it or start over',
-        '指定した形が学生証（約 1.6 : 1）と違います。角をドラッグして調整するか、やり直してください',
-        '표시한 모양이 학생증(약 1.6 : 1)과 다릅니다. 모서리를 끌어 조정하거나 다시 찍으세요',
-        'Bentuk yang ditandai tidak seperti kartu mahasiswa (sekitar 1,6 : 1); seret sudut untuk menyesuaikan atau ulangi',
-        'Hình đã đánh dấu không giống thẻ sinh viên (khoảng 1,6 : 1); kéo một góc để chỉnh hoặc làm lại'),
-    'note.invalid_card_box': _o('The student card marking is not right; please mark it again', '学生証の指定が正しくありません。指定し直してください',
-                                '학생증 표시가 올바르지 않습니다. 다시 표시하세요', 'Tanda kartu mahasiswa tidak tepat; tandai ulang',
-                                'Đánh dấu thẻ sinh viên chưa đúng; hãy đánh dấu lại'),
+    'note.card_missing': _('請先在照片上標記比例尺卡片，才能換算份量',
+                           'Mark the reference card on the photo first to estimate the volume',
+                           '体積を推定するには、まず写真の上で基準カードを指定してください', '부피를 추정하려면 먼저 사진에서 기준 카드를 표시하세요',
+                           'Tandai dulu kartu acuan di foto untuk memperkirakan volume',
+                           'Hãy đánh dấu thẻ chuẩn trên ảnh trước để ước tính thể tích'),
+    'note.card_box_shape_not_a_card': _(
+        '標出的形狀不像標準卡片（長寬約 1.6 : 1），請拖動角落調整或重點',
+        'The marked shape is not a standard card (about 1.6 : 1); drag a corner to adjust it or start over',
+        '指定した形が標準カード（約 1.6 : 1）と違います。角をドラッグして調整するか、やり直してください',
+        '표시한 모양이 표준 카드(약 1.6 : 1)와 다릅니다. 모서리를 끌어 조정하거나 다시 찍으세요',
+        'Bentuk yang ditandai tidak seperti kartu standar (sekitar 1,6 : 1); seret sudut untuk menyesuaikan atau ulangi',
+        'Hình đã đánh dấu không giống thẻ chuẩn (khoảng 1,6 : 1); kéo một góc để chỉnh hoặc làm lại'),
+    'note.invalid_card_box': _('比例尺卡片的位置不正確，請重新標記',
+                               'The reference card marking is not right; please mark it again',
+                               '基準カードの指定が正しくありません。指定し直してください',
+                               '기준 카드 표시가 올바르지 않습니다. 다시 표시하세요',
+                               'Tanda kartu acuan tidak tepat; tandai ulang',
+                               'Đánh dấu thẻ chuẩn chưa đúng; hãy đánh dấu lại'),
     'note.invalid_food_box': _o('The food box is not right; please draw it again', '料理の枠が正しくありません。囲み直してください',
                                 '음식 박스가 올바르지 않습니다. 다시 표시하세요', 'Kotak makanan tidak tepat; tandai ulang',
                                 'Khung món ăn chưa đúng; hãy khoanh lại'),

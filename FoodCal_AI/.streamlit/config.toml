@@ -11,10 +11,10 @@ gatherUsageStats = false
 toolbarMode = "viewer"
 
 [theme]
-# Colours from the proposal deck: off-white page, dark green actions, pale green panels.
+# Warm off-white + linen gray + deep sage green palette for FoodCal AI.
 base = "light"
-primaryColor = "#3d6b4f"
-backgroundColor = "#f7f6f2"
-secondaryBackgroundColor = "#eef1ea"
-textColor = "#1f2a24"
+primaryColor = "#3F6A4E"
+backgroundColor = "#FAF9F6"
+secondaryBackgroundColor = "#F1EFEA"
+textColor = "#2B2D2A"
 font = "sans serif"
