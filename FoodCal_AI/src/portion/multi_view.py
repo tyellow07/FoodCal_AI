@@ -64,7 +64,7 @@ def _mid(pair):
 
 
 def _interval3(low, mid, high, step):
-    low, high = max(0.0, low), max(0.0, high)
+    low, high = sorted((max(0.0, low), max(0.0, high)))  # a fruit almost touching the camera is smaller when taller
     mid = min(max(mid, low), high)
     return {'low': D(str(low)).quantize(step, rounding=ROUND_FLOOR), 'mid': D(str(mid)).quantize(step),
             'high': D(str(high)).quantize(step, rounding=ROUND_CEILING)}

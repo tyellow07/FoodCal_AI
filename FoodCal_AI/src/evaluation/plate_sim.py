@@ -60,9 +60,11 @@ def visible_boxes(plate, dishes, camera, focal, region):
     return boxes
 
 
-def scene(rng, dishes=None, elevation=None, zoom=1.0, noted=False, box_error=0.01, card_error=(0.02, 1.0)):
+def scene(rng, dishes=None, elevation=None, zoom=1.0, noted=False, box_error=0.01, card_error=(0.02, 1.0),
+          rim_error=None):
     """One meal: true volumes and everything both photos show of it, with errors (share of a box's size). zoom: of the
-    side photo, taken from as much farther away; noted: whether the camera wrote its lens into that photo."""
+    side photo, taken from as much farther away; noted: whether the camera wrote its lens into that photo. rim_error: of
+    the plate's box where it differs from the others: about 0.005 for a rim that plate_rim.py traced."""
     radius, floor = rng.uniform(10.5, 13), rng.uniform(0.5, 0.8)
     plate = {'radius': radius, 'well': 0.72 * radius, 'floor': floor, 'rim': floor + rng.uniform(1.0, 2.0)}
     count, start, foods = dishes or rng.choice((3, 4, 5)), rng.uniform(0, 2 * math.pi), []
@@ -76,8 +78,8 @@ def scene(rng, dishes=None, elevation=None, zoom=1.0, noted=False, box_error=0.0
     height, owner = surface(plate, foods, *grid)
     volumes = [float(((height - floor) * (owner == i)).sum() * 0.04) for i in range(count)]
 
-    def off(box):
-        return [v + rng.gauss(0, box_error) * (box[2 + i % 2] - box[i % 2]) for i, v in enumerate(box)]
+    def off(box, error=box_error):
+        return [v + rng.gauss(0, error) * (box[2 + i % 2] - box[i % 2]) for i, v in enumerate(box)]
 
     elevation = elevation or rng.uniform(18, 40)
     distance, focal, turn = rng.uniform(26, 45) * zoom, FOCAL_PX * rng.uniform(0.88, 1.15) * zoom, rng.gauss(0, 0.14)
@@ -93,7 +95,8 @@ def scene(rng, dishes=None, elevation=None, zoom=1.0, noted=False, box_error=0.0
             rim = sim.bbox(sim.project(sim._circle(radius, plate['rim'], (0.0, 0.0)), camera))
             above = 7 * focal / distance if name == 'side' else 0
             boxes = visible_boxes(plate, there, camera, sim.FOCAL_PX, [rim[0], rim[1] - above, rim[2], rim[3]])
-            out[name] = {'plate': off(rim), 'size': SIZE, 'dishes': {i: off(b) for i, b in enumerate(boxes) if b},
+            out[name] = {'plate': off(rim, box_error if rim_error is None else rim_error), 'size': SIZE,
+                         'dishes': {i: off(b) for i, b in enumerate(boxes) if b},
                          'card': sim.measured_card((-(radius + 5.5), rng.uniform(-3, 3)), rng.uniform(-20, 20), camera,
                                                    rng, *card_error)}
     finally:

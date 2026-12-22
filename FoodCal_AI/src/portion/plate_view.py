@@ -2,8 +2,8 @@
 
 The card gives the camera's angle only when it lies flat on the table, and a height is read up from a dish's front edge,
 which on a plate with several dishes is mostly hidden by the dish before it (multi_view.front_hidden). The plate solves
-both. The top photo shows how large it is, with the card as the ruler, and where each dish lies on it. When the side
-photo shows the same plate:
+both. The top photo shows how large it is, with the card as the ruler, and where each dish lies on it. plate_rim.py
+traces the rim in both photos; where it cannot, Gemini's rough box has to do. When the side photo shows the same plate:
 
 1. Camera. The rim is round (or oval), so its box in the side photo tells where the camera was: its width gives the
    distance, its height against its width the elevation, its place in the photo the direction. The places of the dishes
@@ -32,6 +32,7 @@ from .rough_volume import cm_per_px
 
 WELL_CM = 1.5              # from the rim down to where the food lies: dinner and canteen plates are 1-2 cm deep
 CUT_MARGIN = 0.004         # a box this close to the photo's edge (share of its size) is cut off by it
+CUT_MARGIN_ABOVE = 0.04    # so is Gemini's box of a plate from above, whose edge it puts up to this far inside
 ROUND_TOLERANCE = 0.08     # width and height of the rim this close from above: a round plate
 # Expected errors, as a share of the plate's width in the side photo; far larger ones lose their weight in the fit.
 RIM_SD, PLACE_SD, FRONT_SD = 0.012, 0.035, 0.03  # an edge of the rim, a dish's middle sideways, its front edge
@@ -39,7 +40,8 @@ TURN_SD_DEG, TURN_CAP = 20.0, 6.0    # both photos are mostly taken from one sea
                                      # may save the top photo a quarter turn off, so other turns cost only so much
 LENS_SD, KNOWN_LENS_SD = 0.3, 0.1    # log of the focal length: assumed (people zoom in), or noted by the camera
 CUT_ELEVATION_DEG = (28.0, 10.0)     # a rim cut off by the photo leaves the elevation open: a usual one, and how loosely
-MISFIT_LIMIT = (4.0, 1.5)            # more than this much, plus this much per dish: not the same plate
+MISFIT_LIMIT = (6.0, 2.5)            # more than this much, plus this much per dish: the camera cannot be right
+COVERED = 0.6                        # a box that takes in another dish spans at least this much of its width
 UNSURE_LIMIT_DEG = 5.0               # an elevation the fit cannot tell better than this: too much of the plate is cut off
 _ANGLES = np.linspace(0, 2 * math.pi, 64, endpoint=False)
 _STEPS = np.array([0.01, 0.01, 0.01, 0.0005, 0.002, 0.002])  # of the parameters, for the slopes
@@ -86,10 +88,10 @@ def fit_camera(rim_px, whole, half_axes, dishes, size, focal, lens_sd=LENS_SD):
     width, middles, fronts = rim_px[2] - rim_px[0], dishes[:, 4], dishes[:, 5]
     placed, shown = np.isfinite(middles), np.isfinite(fronts)
 
-    def soft(error):  # an error of many standard deviations is a mistake, not a measurement
-        return error / np.sqrt(1 + (error / 2) ** 2)
+    def measured(camera, limit=2.0):
+        def soft(error):  # an error of many standard deviations is a mistake, not a measurement
+            return error / np.sqrt(1 + (error / limit) ** 2)
 
-    def measured(camera):
         x, y = _turned(half_axes[0] * np.cos(_ANGLES), half_axes[1] * np.sin(_ANGLES), camera[4])
         u, v, _ = _see(x, y, 0.0, camera, focal, size)
         rim = (np.array([u.min(), v.min(), u.max(), v.max()]) - rim_px)[whole] / (RIM_SD * width)
@@ -99,18 +101,19 @@ def fit_camera(rim_px, whole, half_axes, dishes, size, focal, lens_sd=LENS_SD):
         return np.concatenate([soft(rim), soft((across - middles)[placed] / (PLACE_SD * width)),
                                soft((front - fronts)[shown] / (FRONT_SD * width))])
 
-    def residuals(camera):
+    def residuals(camera, limit=2.0):
         assumed = [camera[5] / lens_sd]
         if not whole.all():
             assumed.append((_elevation(camera) - CUT_ELEVATION_DEG[0]) / CUT_ELEVATION_DEG[1])
-        return np.concatenate([measured(camera), assumed])
+        return np.concatenate([measured(camera, limit), assumed])
 
     def turn_cost(turn):
         return np.minimum((np.degrees(np.arctan2(np.sin(turn), np.cos(turn))) / TURN_SD_DEG) ** 2, TURN_CAP)
 
     best = None
     for camera in _starts(rim_px, whole, half_axes, dishes, focal, size, turn_cost):
-        camera = _refine(residuals, camera)
+        # first with every measurement pulling: far from the solution nearly all of them look like mistakes
+        camera = _refine(residuals, _refine(lambda c: residuals(c, 20.0), camera, 6))
         r = residuals(camera)
         cost = r @ r + turn_cost(camera[4])
         if best is None or cost < best[0]:
@@ -183,19 +186,20 @@ def _elevation(camera):
     return math.degrees(math.atan2(camera[2], math.hypot(camera[0], camera[1])))
 
 
-def _whole(box, size):
+def _whole(box, size, margin=CUT_MARGIN):
     """For each edge of a box (left, top, right, bottom): True when the photo does not cut it off."""
-    return np.array([box[0] > CUT_MARGIN * size[0], box[1] > CUT_MARGIN * size[1],
-                     box[2] < (1 - CUT_MARGIN) * size[0], box[3] < (1 - CUT_MARGIN) * size[1]])
+    return np.array([box[0] > margin * size[0], box[1] > margin * size[1],
+                     box[2] < (1 - margin) * size[0], box[3] < (1 - margin) * size[1]])
 
 
-def _rim_from_above(box, size):
+def _rim_from_above(box, size, traced):
     """(middle x, middle y, half width, half height) of the rim in the top photo, px.
 
     A plate about as wide as high is round; so is, for want of anything better, one the photo cuts off, whose larger
-    side is then the diameter.
+    side is then the diameter. A traced rim goes on beyond the photo's edge and is never cut off.
     """
-    width, height, whole = box[2] - box[0], box[3] - box[1], _whole(box, size)
+    width, height = box[2] - box[0], box[3] - box[1]
+    whole = np.ones(4, bool) if traced else _whole(box, size, CUT_MARGIN_ABOVE)
     x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
     if whole.all():
         if abs(width - height) < ROUND_TOLERANCE * max(width, height):
@@ -212,15 +216,15 @@ def _rim_from_above(box, size):
 def plate_views(top, side):
     """Camera and dishes of a side photo that shows the same plate as the top photo.
 
-    top: {'plate': the rim's box, 'size': (width, height) of the photo, 'card': the card's outline or box, 'dishes': {id:
-    box}}, side: {'plate', 'size', 'lens': focal length / long side or None, 'dishes': {id: box}, 'hidden': ids whose
-    front edge cannot be seen}. The dishes are those that lie on the plate. Boxes are [x0, y0, x1, y1] in px of their
-    photo.
+    top: {'plate': the rim's box, 'traced': whether plate_rim.py found it, 'size': (width, height) of the photo, 'card':
+    the card's outline or box, 'dishes': {id: box}}, side: {'plate', 'traced', 'size', 'lens': focal length / long side
+    or None, 'dishes': {id: box}, 'hidden': ids whose front edge cannot be seen}. The dishes are those that lie on the
+    plate. Boxes are [x0, y0, x1, y1] in px of their photo.
 
     {'elevation_deg', 'plate_cm', 'turn_deg', 'dishes': {id: view}}, for the dishes in both photos. A view is what
     multi_view.side_view_geometry gives, for the place of that dish ('cm_per_px', 'elevation_deg'), and more:
-    'front_px' the height in the photo of its front edge on the plate, 'depth_cm' its extent along the view (low, high)
-    and 'camera_cm' its distance from the camera.
+    'front_px' the height in the photo of its front edge on the plate, 'depth_cm' its extent along the view (low, high),
+    'camera_cm' its distance from the camera and 'mixed' whether its box takes in a dish behind it (_mixed).
     Raises ValueError: side_plate_missing, side_plate_cut, side_photo_angle_out_of_range, or side_photos_differ when the
     dishes do not lie on the plate the way the top photo shows it.
     """
@@ -228,25 +232,27 @@ def plate_views(top, side):
     if not top.get('plate') or not side.get('plate') or not ids:
         raise ValueError('side_plate_missing')
     rows = tuple((*top['dishes'][key], *side['dishes'][key], key in side.get('hidden', ())) for key in ids)
-    return _plate_views(tuple(top['plate']), tuple(top['size']), float(cm_per_px(top['card'])), tuple(side['plate']),
-                        tuple(side['size']), side.get('lens'), ids, rows)
+    rows += tuple((*box, *[math.nan] * 4, True) for key, box in top['dishes'].items() if key not in side['dishes'])
+    return _plate_views(tuple(top['plate']), bool(top.get('traced')), tuple(top['size']), float(cm_per_px(top['card'])),
+                        tuple(side['plate']), bool(side.get('traced')), tuple(side['size']), side.get('lens'),
+                        ids, rows)
 
 
 @lru_cache(maxsize=64)  # the page asks again on every click
-def _plate_views(plate_top, size_top, scale, plate_side, size_side, lens, ids, rows):
-    whole = _whole(plate_side, size_side)
+def _plate_views(plate_top, traced_top, size_top, scale, plate_side, traced_side, size_side, lens, ids, rows):
+    whole = np.ones(4, bool) if traced_side else _whole(plate_side, size_side)
     if not (whole[0] and whole[2]) or not (whole[1] or whole[3]):  # without its width, nothing gives the distance
         raise ValueError('side_plate_cut')
-    x, y, half_width, half_height = _rim_from_above(plate_top, size_top)
-    rows = np.array(rows, float)
+    x, y, half_width, half_height = _rim_from_above(plate_top, size_top, traced_top)
+    rows = np.array(rows, float)  # the dishes in both photos, then those that Gemini did not find in the side photo
     above, beside = rows[:, :4], rows[:, 4:8]
     hidden = (rows[:, 8] > 0) | (beside[:, 3] >= size_side[1] * (1 - CUT_MARGIN))
     dishes = np.stack([((above[:, 0] + above[:, 2]) / 2 - x) * scale, (y - (above[:, 1] + above[:, 3]) / 2) * scale,
                        (above[:, 2] - above[:, 0]) / 2 * scale, (above[:, 3] - above[:, 1]) / 2 * scale,
                        (beside[:, 0] + beside[:, 2]) / 2, np.where(hidden, np.nan, beside[:, 3])], 1)
     focal = (lens or PHONE_FOCAL) * max(size_side)
-    camera, misfit, unsure = fit_camera(plate_side, whole, (half_width * scale, half_height * scale), dishes, size_side,
-                                        focal, KNOWN_LENS_SD if lens else LENS_SD)
+    camera, misfit, unsure = fit_camera(plate_side, whole, (half_width * scale, half_height * scale),
+                                        dishes[:len(ids)], size_side, focal, KNOWN_LENS_SD if lens else LENS_SD)
     if misfit > MISFIT_LIMIT[0] + MISFIT_LIMIT[1] * len(ids):  # then the camera means nothing either
         raise ValueError('side_photos_differ')
     elevation = _elevation(camera)
@@ -254,6 +260,7 @@ def _plate_views(plate_top, size_top, scale, plate_side, size_side, lens, ids, r
         raise ValueError('side_photo_angle_out_of_range')
     if unsure > UNSURE_LIMIT_DEG:
         raise ValueError('side_plate_cut')
+    mixed = _mixed(dishes, beside, camera, focal, size_side)
     across, away, half = _places(dishes, camera[4])
     _, _, depth = _see(across, away, -WELL_CM, camera, focal, size_side)
     _, front, _ = _see(across, away - half, -WELL_CM, camera, focal, size_side)
@@ -261,9 +268,31 @@ def _plate_views(plate_top, size_top, scale, plate_side, size_side, lens, ids, r
     distance = np.sqrt((across - camera[0]) ** 2 + (away - camera[1]) ** 2 + (camera[2] + WELL_CM) ** 2)
     views = {key: {'cm_per_px': float(cm_per_px[i]), 'front_px': float(front[i]), 'camera_cm': float(distance[i]),
                    'elevation_deg': math.degrees(math.asin(min(1.0, (camera[2] + WELL_CM) / distance[i]))),
-                   'depth_cm': (float(1.8 * half[i]), float(2.2 * half[i]))} for i, key in enumerate(ids)}
+                   'depth_cm': (float(1.8 * half[i]), float(2.2 * half[i])), 'mixed': bool(mixed[i])}
+             for i, key in enumerate(ids)}
     return {'elevation_deg': elevation, 'plate_cm': 2 * max(half_width, half_height) * scale, 'dishes': views,
             'turn_deg': math.degrees(math.remainder(camera[4], 2 * math.pi))}
+
+
+def _mixed(dishes, beside, camera, focal, size):
+    """For each dish: whether its box in the side photo takes in a dish behind it that was not found there.
+
+    Gemini sometimes boxes two foods that look alike as one, which makes the one in front look much too thick. Such a
+    box spans most of the missing dish and reaches up over its whole place on the plate; when several do, it is the one
+    that reaches farthest above its own place.
+    """
+    across, away, half = _places(dishes, camera[4])
+    half_width = _half_depth(dishes[:, 3], dishes[:, 2], camera[4])
+    left, right = (_see(across + side * half_width, away, -WELL_CM, camera, focal, size)[0] for side in (-1, 1))
+    _, far_edge, _ = _see(across, away + half, -WELL_CM, camera, focal, size)
+    mixed = np.zeros(len(dishes), bool)
+    for other in np.flatnonzero(np.isnan(beside[:, 0])):
+        shared = np.minimum(beside[:, 2], right[other]) - np.maximum(beside[:, 0], left[other])
+        takes_in = (away[other] > away) & (beside[:, 1] < far_edge[other]) & (
+            shared > COVERED * (right[other] - left[other]))
+        if takes_in.any():
+            mixed[np.where(takes_in, far_edge - beside[:, 1], -np.inf).argmax()] = True
+    return mixed
 
 
 def bowl_view(rim_cm, rim_px, bowl_px, size, lens=None, cup=False):

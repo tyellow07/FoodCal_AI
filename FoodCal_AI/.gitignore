@@ -193,8 +193,10 @@
 !/src/portion/multi_view.py
 !/src/evaluation/multi_view_sim.py
 !/src/portion/plate_view.py
+!/src/portion/plate_rim.py
 !/src/evaluation/plate_sim.py
 !/tests/test_plate_view.py
+!/tests/test_plate_rim.py
 !/tools/benchmark_multi_view.py
 !/tests/test_multi_view.py
 !/src/detection/claude_vision.py

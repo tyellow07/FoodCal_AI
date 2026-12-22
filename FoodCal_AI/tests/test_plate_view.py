@@ -1,19 +1,33 @@
-"""The side photo's camera read off the plate or a bowl's rim, on simulated plates and bowls (no real photo)."""
+"""The side photo's camera read off the plate or a bowl's rim: on simulated plates and bowls, and on Gemini's real
+answers (numbers only) for one plate photographed from above and twice from the side."""
 from io import BytesIO
 import math
 import random
 import unittest
+import unittest.mock
 
 from PIL import Image
 
 from src.evaluation import multi_view_sim, plate_sim
-from src.portion.multi_view import front_hidden, plate_extent, view_estimate, view_whole_heights
+from src.portion.multi_view import (front_hidden, multi_view_volume, plate_extent, view_estimate,
+                                    view_whole_heights)
 from src.portion.plate_view import bowl_view, plate_views
 from src.portion.rough_volume import cm_per_px
 from src.ui.adapter import FILM_LONG_MM, lens_of
 from src.ui.portions import portion_rows, side_views
 
 EXACT = {'box_error': 0.0, 'card_error': (0.0, 0.0)}
+
+# Gemini's boxes on 2026-12-23, the rims as plate_rim.py traces them: {food: (from above, from 37, from 20 degrees)}.
+REAL_SIZE, REAL_CARD = (2048, 1152), [[180, 510], [650, 517], [648, 791], [146, 794]]
+REAL_RIMS = {'top': [629, 34, 1858, 1217], 37: [539, 252, 1961, 1162], 20: [468, 254, 1935, 801]}
+REAL_BOXES = {
+    'cabbage': ('mound', [704, 15, 1288, 457], [653, 211, 1245, 509], [608, 168, 1090, 396]),
+    'tofu': ('mound', [1204, 40, 1638, 538], [1161, 243, 1610, 566], [1137, 200, 1536, 386]),
+    'egg': ('flat', [723, 410, 1114, 847], [649, 411, 1083, 793], [565, 284, 1014, 596]),
+    'rice': ('mound', [1002, 371, 1733, 965], [905, 376, 1753, 986], [825, 257, 1376, 715]),
+    'chicken': ('mound', [1180, 600, 1686, 1112], [1159, 545, 1812, 1040], [1139, 355, 1792, 738])}
+CHICKEN_AND_TOFU = [1132, 202, 1792, 738]  # one box for both, as an older model gave it from 20 degrees
 
 
 def view_of(scene, **side):
@@ -196,6 +210,13 @@ class ViewHeightTests(unittest.TestCase):
             self.assertAlmostEqual(found, height, places=2)
             self.assertTrue(low < height < high)
 
+    def test_a_fruit_almost_touching_the_camera_keeps_its_range_in_order(self):
+        """No real photo is like this; it came up with random boxes, the least volume above the greatest."""
+        view = {'cm_per_px': 0.0066, 'front_px': 4240, 'camera_cm': 17.7, 'elevation_deg': 73.4, 'depth_cm': (7.8, 9.5)}
+        volume = multi_view_volume('x', [268, 487, 448, 1118], REAL_CARD, [411, 99, 1116, 283], view, 'plate', None,
+                                   'whole')['volume_ml']
+        self.assertTrue(volume['low'] <= volume['mid'] <= volume['high'], volume)
+
     def test_nothing_above_the_plate_cannot_be_measured(self):
         for measure in (lambda box, view: view_estimate(box, view, 'mound', 60.0, None), view_whole_heights):
             with self.assertRaisesRegex(ValueError, 'side_height_not_measurable'):
@@ -221,8 +242,7 @@ class PlateRowsTests(unittest.TestCase):
         scene = self.scene
         items = [{**item, 'container': 'bowl'} if item['detection_id'] == bowl else item for item in page_items(scene)]
         side = page_side(scene, **dishes)
-        views, plate = side_views(items, scene['top']['card'], scene['top']['plate'], scene['top']['size'], side,
-                                  {'size': scene['side']['size']})
+        views, plate = side_views(items, scene['top']['card'], scene['top'], side, {'size': scene['side']['size']})
         self.assertAlmostEqual(plate['elevation_deg'], scene['elevation_deg'], delta=4)
         rows, _, _ = portion_rows(items, scene['top']['card'], {}, {}, {**side, 'geometry': None, 'views': views})
         return {row['id']: row for row in rows}
@@ -249,6 +269,50 @@ class PlateRowsTests(unittest.TestCase):
     def test_simulated_boxes_hide_as_the_page_sees_it(self):
         boxes = self.scene['side']['dishes']
         self.assertTrue(all(front_hidden(boxes[key], [b for k, b in boxes.items() if k != key]) for key in self.behind))
+
+
+class RealAnswerTests(unittest.TestCase):
+    """Real boxes are rougher than simulated ones: the rice is boxed as far as it shows, which differs by photo."""
+
+    @staticmethod
+    def rows(angle, **changes):
+        items = [{'detection_id': food, 'class_name': 'visible_fried_egg' if food == 'egg' else food, 'shape': shape,
+                  'display_name': food, 'container': 'plate', 'components': [('cooked_rice', 100)],
+                  'cooking_method': 'none', 'bounding_box': dict(zip(('x_min', 'y_min', 'x_max', 'y_max'), above))}
+                 for food, (shape, above, *_) in REAL_BOXES.items()]
+        beside = {food: boxes[2 if angle == 37 else 3] for food, boxes in REAL_BOXES.items()} | changes
+        side = {'boxes': {food: {'food': box, 'container': None, 'rim': None, 'on_food': False}
+                          for food, box in beside.items() if box}, 'plate': REAL_RIMS[angle], 'traced': True}
+        top = {'plate': REAL_RIMS['top'], 'traced': True, 'size': REAL_SIZE}
+        views, plate = side_views(items, REAL_CARD, top, side, {'size': REAL_SIZE})
+        rows, _, _ = portion_rows(items, REAL_CARD, {}, {}, {**side, 'geometry': None, 'views': views})
+        return plate, {row['id']: row for row in rows}
+
+    def test_two_photos_of_one_plate_agree(self):
+        seen = {angle: self.rows(angle) for angle in (37, 20)}
+        for angle, (plate, _) in seen.items():
+            self.assertAlmostEqual(plate['elevation_deg'], angle, delta=2)
+            self.assertAlmostEqual(plate['plate_cm'], 22.3, delta=0.2)
+        for food in REAL_BOXES:
+            with self.subTest(food=food):
+                high, low = (seen[angle][1][food]['height_cm'] for angle in (37, 20))
+                self.assertAlmostEqual(float(high['mid']), float(low['mid']), delta=0.8)
+                self.assertTrue(low['low'] <= high['mid'] <= low['high'])
+
+    def test_a_rim_the_photo_cuts_off_needs_tracing(self):
+        """Gemini's own box of the plate from above was up to 10 % too narrow; the outcome then stays usable."""
+        for box in ([643, 31, 1794, 1127], [651, 15, 1753, 1113], [633, 21, 1858, 1138]):
+            with self.subTest(box=box), unittest.mock.patch.dict(REAL_RIMS, {'top': box}):
+                self.assertAlmostEqual(self.rows(20)[0]['elevation_deg'], 20, delta=3)
+
+    def test_two_dishes_in_one_box_are_not_measured_as_one(self):
+        """The tofu behind the chicken was not found, and the box of the chicken took it in."""
+        _, rows = self.rows(20, tofu=None, chicken=CHICKEN_AND_TOFU)
+        self.assertEqual((rows['chicken']['volume_method'], rows['chicken']['notes']), ('top', ['side_mixed']))
+        for food in ('cabbage', 'rice', 'egg'):
+            self.assertEqual((rows[food]['volume_method'], rows[food]['notes']), ('side', []))
+        _, rows = self.rows(20, tofu=None)  # only not found: the chicken's own box is right
+        self.assertEqual(rows['chicken']['volume_method'], 'side')
 
 
 class LensTests(unittest.TestCase):

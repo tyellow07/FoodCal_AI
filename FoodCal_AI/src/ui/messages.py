@@ -1705,6 +1705,13 @@ MESSAGES = {
         '측면 사진에서 앞쪽 가장자리가 다른 음식에 가려져 있습니다. 사진 한 장으로 추정합니다',
         'Di foto samping, tepi depan hidangan ini tertutup hidangan lain; tetap diperkirakan dari satu foto',
         'Trong ảnh chụp nghiêng, mép trước của món này bị món khác che; vẫn ước tính từ một ảnh'),
+    'note.side_mixed': _o(
+        'In the side photo this dish cannot be told apart from the one behind it; still estimated from one photo',
+        '側面写真では後ろの料理と見分けられません。1枚の写真で推定します',
+        '측면 사진에서 뒤에 있는 음식과 구분되지 않습니다. 사진 한 장으로 추정합니다',
+        'Di foto samping, hidangan ini tidak bisa dibedakan dari yang di belakangnya; '
+        'tetap diperkirakan dari satu foto',
+        'Trong ảnh chụp nghiêng không tách được món này với món phía sau; vẫn ước tính từ một ảnh'),
     'note.side_on_food': _o(
         'This dish lies on or leans against another one, so the side photo cannot tell its own thickness; still estimated '
         'from one photo',

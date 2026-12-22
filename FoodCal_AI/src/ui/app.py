@@ -35,7 +35,7 @@ from src.ui.adapter import HEAVY_WORK, open_photo, prepare_photo
 from src.ui.explain import dish_name, food_name, ingredient_name, method_name
 from src.ui.i18n import DEFAULT, FALLBACK, LANGUAGES, NOTES_LANGUAGE, from_locale, join, known, language, set_language, t
 from src.ui.portions import (LOOKS, left_out, manual_ingredient, note_text, portion_rows, read_food_reference_csv,
-                             served_in, side_views)
+                             served_in, side_views, with_rim)
 from src.portion.card_locator import find_card, load_card_designs, load_card_features, load_card_reference
 from src.ui.corner_picker import box_picker, corner_picker
 from src.ui.grams_field import STEP_GRAMS, grams_field, typed_grams
@@ -788,8 +788,7 @@ def side_args():
         return args
     everything = result.get('items', []) + st.session_state.get('manual_items', [])  # skipped foods lie there too
     try:
-        views, plate = side_views(everything, card, result.get('plate'), result.get('size'), side,
-                                  st.session_state['side_photo'])
+        views, plate = side_views(everything, card, result, side, st.session_state['side_photo'])
     except ValueError as error:
         problem = str(error).split(':')[0]
         if args['geometry'] is None and problem.startswith('side_'):  # else the card in the top photo is the trouble
@@ -838,6 +837,10 @@ def run_side_view(card, source, items, key):
                 outgoing = seal_photo(open_photo(st.session_state['side_photo']['image']), _quad(card) if card else None)
             found = recognize_side_view(outgoing, dishes, clients=clients_for(key),
                                         notes_language=NOTES_LANGUAGE[language()])
+            with HEAVY_WORK:
+                found = with_rim(found, st.session_state['side_photo'])
+                if 'traced' not in st.session_state['result']:  # not before: only a side photo needs it
+                    st.session_state['result'] = with_rim(st.session_state['result'], st.session_state['preview'], True)
     except RecognitionError as error:
         side['error'] = keyed_error(str(error))
         st.session_state['side'] = side
