@@ -51,6 +51,7 @@ _LAST_GOOD = {}  # endpoint cache key -> model that answered last time; tried fi
 
 NAMES = {field: {'type': 'string'} for _, field in NAME_FIELDS}  # name_zh, name_en, ... one per page language
 
+BOX_OR_NONE = {'type': 'array', 'items': {'type': 'integer'}, 'maxItems': 4}  # an empty list: not there
 SCHEMA = {
     'type': 'object',
     'properties': {
@@ -78,8 +79,9 @@ SCHEMA = {
             'required': ['dish_number', *NAMES, 'food_key', 'container', 'box_2d', 'confidence', 'components',
                          'cooking_method', 'shape']}},
         'notes': {'type': 'string'},
+        'plate_box_2d': BOX_OR_NONE,  # last: the foods are written before it, so it cannot change them
     },
-    'required': ['dishes', 'foods', 'notes'],
+    'required': ['dishes', 'foods', 'notes', 'plate_box_2d'],
 }
 
 def instructions(notes_language='Traditional Chinese'):
@@ -143,7 +145,10 @@ dishes that touch each other: list every dish on its own. Boxes may overlap wher
 other, but keep each one tight around its own food. If there is no food, return empty lists. Write all Chinese in
 Traditional Chinese characters as used in Taiwan (繁體中文), never Simplified.
 - notes: MUST be written strictly in {notes_language} (never in English unless {notes_language} is English); keep it short
-  for anything uncertain, or return an empty string "" when nothing is uncertain."""
+  for anything uncertain, or return an empty string "" when nothing is uncertain.
+- plate_box_2d: one box for the whole photo, [ymin, xmin, ymax, xmax] of the tightest box around the outer rim of the
+  round or oval plate the food lies on, also where food, a hand, cutlery or the grey area covers the rim. An empty list
+  when the food is not on such a plate (a lunch box, a tray, only bowls or cups)."""
 
 
 INSTRUCTIONS = instructions()
@@ -308,7 +313,8 @@ def _answer_from(response):
         dish = dishes.get(food.get('dish_number')) if isinstance(food.get('dish_number'), int) else None
         foods.append({**food, 'box': {'x_min': x0, 'y_min': y0, 'x_max': x1, 'y_max': y1}, 'dish': dish})
     notes = answer.get('notes')
-    return {'foods': foods, 'dishes': list(dishes.values()), 'notes': notes.strip() if isinstance(notes, str) else ''}
+    return {'foods': foods, 'dishes': list(dishes.values()), 'notes': notes.strip() if isinstance(notes, str) else '',
+            'plate': answer.get('plate_box_2d')}
 
 
 def _generate(contents, instructions, schema, clients, models=None):
@@ -367,8 +373,8 @@ def _meta(response, model, endpoint, latency):
 
 
 def recognize_foods_gemini(image, *, clients, models=None, notes_language='Traditional Chinese'):
-    """{'items', 'dishes', 'notes', 'model', 'endpoint', 'usage', 'latency_s'} for one photo, already card-masked:
-    a SealedPhoto, or a PIL image.
+    """{'items', 'dishes', 'notes', 'plate', 'model', 'endpoint', 'usage', 'latency_s'} for one photo, already
+    card-masked: a SealedPhoto, or a PIL image. plate is the box of the plate's rim in px, None without a round one.
 
     items are the visible ingredients, each with its dish under 'dish' (or None); dishes lists the dishes those items
     belong to, in Gemini's order.
@@ -385,7 +391,8 @@ def recognize_foods_gemini(image, *, clients, models=None, notes_language='Tradi
     items = items_from_answer(answer, width, height, prefix='G')
     used = {item['dish']['id'] for item in items if item.get('dish')}
     return {'items': items, 'dishes': [dish for dish in answer['dishes'] if dish['id'] in used],
-            'notes': answer['notes'], **_meta(response, model, endpoint, latency)}
+            'notes': answer['notes'], 'plate': _pixel_box(answer['plate'], width, height),
+            **_meta(response, model, endpoint, latency)}
 
 
 SIDE_SCHEMA = {
@@ -396,12 +403,14 @@ SIDE_SCHEMA = {
             'properties': {
                 'number': {'type': 'integer'},
                 'food_box_2d': {'type': 'array', 'items': {'type': 'integer'}, 'minItems': 4, 'maxItems': 4},
-                'container_box_2d': {'type': 'array', 'items': {'type': 'integer'}, 'minItems': 0, 'maxItems': 4},
+                'container_box_2d': BOX_OR_NONE,
+                'rests_on': {'type': 'string', 'enum': ['plate', 'food']},
             },
-            'required': ['number', 'food_box_2d', 'container_box_2d']}},
+            'required': ['number', 'food_box_2d', 'container_box_2d', 'rests_on']}},
+        'plate_box_2d': BOX_OR_NONE,
         'notes': {'type': 'string'},
     },
-    'required': ['dishes', 'notes'],
+    'required': ['dishes', 'plate_box_2d', 'notes'],
 }
 
 def side_instructions(notes_language='Traditional Chinese'):
@@ -417,6 +426,14 @@ For every listed dish you can see in this side photo, report:
   the food you can see inside it (its surface, and any heap rising above the rim).
 - container_box_2d: for a dish in a bowl or cup, the box around the whole bowl or cup, from the top of its rim down to
   where it stands on the table; an empty list for dishes on a plate.
+- rests_on: "food" when half of the dish or more lies on top of another listed dish (a fried egg on rice, meat laid over
+  rice); "plate" when it only touches its neighbours, and for a bowl or a cup.
+
+Then report once for the whole photo:
+- plate_box_2d: the tightest box around the outer rim of the round or oval plate the dishes lie on, from its leftmost to
+  its rightmost point and from its far edge down to its near edge, also where food, a hand or the grey area covers the
+  rim. Leave out the underside of the plate that shows below the near edge, and cutlery and food that stick out over
+  the rim. An empty list when there is no such plate (a lunch box, a tray, only bowls or cups).
 
 Skip listed dishes you cannot see. Report positions only: no sizes, weights or calories. Ignore the grey painted-over
 area, cutlery and hands. Write notes strictly in {notes_language} (never English unless {notes_language} is English),
@@ -426,7 +443,8 @@ or leave notes empty when nothing is uncertain."""
 SIDE_INSTRUCTIONS = side_instructions()
 
 
-def _side_box(box, width, height):
+def _pixel_box(box, width, height):
+    """Gemini's [ymin, xmin, ymax, xmax] on its grid -> [x0, y0, x1, y1] in px; None for an empty or unusable one."""
     if not (isinstance(box, list) and len(box) == 4 and all(isinstance(v, (int, float)) for v in box)):
         return None
     y0, x0, y1, x1 = (min(GRID, max(0, v)) for v in box)
@@ -439,7 +457,8 @@ def _side_box(box, width, height):
 
 
 def recognize_side_view(image, dishes, *, clients, models=None, notes_language='Traditional Chinese'):
-    """{'boxes': {detection_id: {'food': [x0, y0, x1, y1], 'container': [...] or None}}, 'notes', model meta}.
+    """{'boxes': {detection_id: {'food': [x0, y0, x1, y1], 'container': [...] or None, 'on_food': whether it lies on
+    another dish}}, 'plate': the box of the plate's rim or None, 'notes', model meta}.
 
     image: the side photo, already card-masked. dishes: [(detection_id, name, container)] from the top photo, in
     the page's order; Gemini answers with their numbers (1-based).
@@ -459,11 +478,12 @@ def recognize_side_view(image, dishes, *, clients, models=None, notes_language='
             continue
         if not 1 <= entry['number'] <= len(dishes):
             continue
-        food = _side_box(entry.get('food_box_2d'), width, height)
+        food = _pixel_box(entry.get('food_box_2d'), width, height)
         if food is None:
             continue
         boxes[dishes[entry['number'] - 1][0]] = {'food': food,
-                                                 'container': _side_box(entry.get('container_box_2d'), width, height)}
+                                                 'container': _pixel_box(entry.get('container_box_2d'), width, height),
+                                                 'on_food': entry.get('rests_on') == 'food'}
     notes = answer.get('notes')
-    return {'boxes': boxes, 'notes': notes.strip() if isinstance(notes, str) else '',
-            **_meta(response, model, endpoint, latency)}
+    return {'boxes': boxes, 'plate': _pixel_box(answer.get('plate_box_2d'), width, height),
+            'notes': notes.strip() if isinstance(notes, str) else '', **_meta(response, model, endpoint, latency)}

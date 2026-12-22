@@ -9,6 +9,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from src.portion.multi_view import front_hidden, multi_view_volume
+from src.portion.plate_view import plate_views
 from src.portion.nutrition_model import COOKING_METHODS, DEFAULT_COMPONENTS, INGREDIENTS, energy_for_grams, food_nutrition
 from src.portion.rough_volume import REFERENCE_COLUMNS, kcal_for_grams, load_food_reference, rough_portion
 from .explain import dish_name
@@ -22,10 +23,11 @@ NOTES = {
     'no_shape_template': '這道菜還沒有形狀模板，請自己填重量',
     'kcal_missing': '食材表裡還沒有，沒算進合計',
     'composition_partly_unknown': '有些成分不在食材表裡，熱量只算認得的部分',
-    'side_photo_angle_out_of_range': '從側面照算不出拍攝角度（卡片要平放，從桌面上方約 20–35 度拍），這道菜仍用單張照片估',
     'side_container_box_missing': '側面照沒有框到整個碗或杯子，這道菜仍用單張照片估',
     'side_height_not_measurable': '側面照量不出這道菜的高度，仍用單張照片估',
     'side_front_hidden': '側面照裡這道菜的前緣被別的菜擋住，仍用單張照片估',
+    'side_on_food': '這道菜疊在別的菜上，側面照量不出它自己的高度，仍用單張照片估',
+    'side_dish_flat': '這道菜太薄，側面照量不準厚度，仍用單張照片估',
     'side_bowl_not_measurable': '側面照量不出碗或杯子的深度，仍用單張照片估',
     'invalid_side_box': '側面照的框不正確，這道菜仍用單張照片估',
 }
@@ -91,21 +93,59 @@ def _sum(intervals):
     return {k: sum(i[k] for i in intervals) for k in ('low', 'mid', 'high')}
 
 
+def _box(item):
+    return [item['bounding_box'][k] for k in ('x_min', 'y_min', 'x_max', 'y_max')]
+
+
+def _hidden(boxes):
+    """Ids of the dishes whose front edge another one hides in the side photo (a bowl's own edge, not its food's)."""
+    outlines = {key: seen.get('container') or seen['food'] for key, seen in boxes.items()}
+    return {key for key, box in outlines.items() if front_hidden(box, [b for k, b in outlines.items() if k != key])}
+
+
+def side_from_plate(items, card_box, plate, size, side, photo):
+    """plate_view.plate_views for the page: the camera of the side photo, read off the plate both photos show.
+
+    plate, size: the plate's rim in the top photo and that photo's size; side: what recognize_side_view found; photo:
+    the side photo as adapter.prepare_photo keeps it. Raises plate_views' errors.
+    """
+    seen = side['boxes']
+    on_food = {key for key, dish in seen.items() if dish.get('on_food')}
+    return plate_views({'plate': plate, 'size': size, 'card': card_box,
+                        'dishes': {item['detection_id']: _box(item) for item in items}},
+                       {'plate': side.get('plate'), 'size': photo['size'], 'lens': photo.get('lens'),
+                        'dishes': {key: dish.get('container') or dish['food'] for key, dish in seen.items()},
+                        'hidden': _hidden(seen) | on_food,  # where one on other food starts is not on the plate
+                        'apart': [key for key, dish in seen.items() if dish.get('container')]})
+
+
 def _with_side(row, rough, detection, box, card_box, side):
-    """Replace the single-photo volume with the two-photo one when the side photo has this dish; keep both."""
-    boxes = (side or {}).get('boxes', {})
-    seen = boxes.get(detection['detection_id'])
-    if not seen or not side.get('geometry'):
+    """Replace the single-photo volume with the two-photo one when the side photo has this dish; keep both.
+
+    A dish on the plate is measured from where the plate says that it starts. What has to be measured from its own front
+    edge (a bowl, a cup, a flat dish, any dish when only the card gives the angle) must show that edge.
+    """
+    detection_id, boxes = detection['detection_id'], (side or {}).get('boxes', {})
+    seen, view, flat_card = boxes.get(detection_id), (side or {}).get('views', {}).get(detection_id), None
+    if not seen or not (view or side.get('geometry')):
         return rough
-    outline = lambda dish: dish.get('container') or dish['food']  # a bowl's own front edge counts, not its food's
-    if front_hidden(outline(seen), [outline(b) for key, b in boxes.items() if key != detection['detection_id']]):
-        row['notes'].append('side_front_hidden')
+    if seen.get('on_food'):
+        row['notes'].append('side_on_food')
         return rough
-    try:
-        both = multi_view_volume(detection['class_name'], box, card_box, seen['food'], side['geometry'],
-                                 detection.get('container'), seen.get('container'), detection.get('shape'))
-    except ValueError as error:
-        row['notes'].append(str(error).split(':')[0])
+    if detection_id not in _hidden(boxes):
+        flat_card = side.get('geometry')
+    elif seen.get('container'):
+        view = None
+    both, problem = None, 'side_front_hidden'
+    for geometry in filter(None, (view, flat_card)):
+        try:
+            both = multi_view_volume(detection['class_name'], box, card_box, seen['food'], geometry,
+                                     detection.get('container'), seen.get('container'), detection.get('shape'))
+            break
+        except ValueError as error:
+            problem = str(error).split(':')[0]
+    if both is None:
+        row['notes'].append(problem)
         return rough
     single_grams = (_scale(rough['volume_ml'], row['nutrition']['density']) if row.get('nutrition') is not None
                     else rough.get('grams'))
@@ -129,13 +169,14 @@ def portion_rows(items, card_box, reference, user_grams, side=None):
     The total adds up the dishes that have calories, None without any; missing names the ones it leaves out, which
     the page must say beside it (left_out says why).
     user_grams maps detection_id -> grams typed by the user (None means not typed; 0 is a weight like any other).
-    side: {'geometry': side_view_geometry(...), 'boxes': {detection_id: {'food': box, 'container': box or None}}}
-    from a side photo; dishes it covers get their height measured (multi_view.py) instead of assumed.
+    side: a side photo's {'boxes': {detection_id: {'food': box, 'container': box or None, 'on_food': bool}}, 'views':
+    the dishes as plate_view.py places them, 'geometry': side_view_geometry(...) of a flat card}, one of the last two
+    or both; dishes it covers get their height measured (multi_view.py) instead of assumed.
     """
     rows = []
     for detection in items:
         class_name, detection_id = detection['class_name'], detection['detection_id']
-        box = [detection['bounding_box'][k] for k in ('x_min', 'y_min', 'x_max', 'y_max')]
+        box = _box(detection)
         nutrition = nutrition_of(detection)
         row = {'id': detection_id, 'class_name': class_name,
                'name': dish_name(detection),

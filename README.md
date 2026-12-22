@@ -12,7 +12,7 @@ You need your meal and your student card.
 
 1. **Put the student card next to the plate, back side up.** Lay it flat on the table, beside the plate or bowl rather than on top of the food. The card's known size (85.6 × 54 mm) turns pixels into centimetres. It can lie at any angle.
 2. **Shoot from straight above.** Get the whole meal and the whole card in the frame, and keep faces out of the shot.
-3. **Optional: add a side photo.** A top-down photo only measures area. A second photo from the side measures how tall each dish is and how full the bowls and cups are. Crouch so the camera is about **20–35° above the table**, and keep the card lying flat on the table, back up (any direction; not in your hand).
+3. **Optional: add a side photo.** A top-down photo only measures area. A second photo from the side measures how tall each dish is and how full the bowls and cups are. Leave the food as it is, crouch so the camera is about **20–35° above the table**, and get the whole plate in the frame. The card may then be anywhere, even in your hand. Without a plate (bowls, a lunch box), keep the card lying flat on the table next to the food, back up.
 
 ## 2. Use the page
 

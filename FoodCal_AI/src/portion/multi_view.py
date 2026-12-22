@@ -40,6 +40,8 @@ ANGLE_MISFIT = 0.15                  # what an impossible camera angle costs a r
 SCALE_TOLERANCE = 0.04               # the card and the dish are not exactly the same distance from the camera
 BOX_TOLERANCE = (0.03, 4.0)          # side-photo box edges: +-3% of the box height, at least +-4 px
 HIDDEN_SHARE = 0.3                   # of a dish's width: more than this behind nearer dishes hides its front edge
+FRONT_CM = 0.8                       # how well the plate gives a dish's front edge: its depth, and the dish's place on it
+AREA_TOLERANCE = 0.1                 # box and card scale of the top photo, for the area of a dish on the plate
 # Plate dishes are modelled as z = h (1 - r^p) over their footprint: p = 2 is a paraboloid heap (mean height h / 2),
 # larger p a flatter-topped slab with rounded edges (mean height h p / (p + 2)). (low, nominal, high) per profile.
 PROFILE_POWER = {'mound': (1.6, 2.0, 2.6), 'slab': (3.0, 5.0, 10.0), 'generic': (1.6, 3.0, 10.0)}
@@ -169,6 +171,22 @@ def _side_box(box):
     return width, height
 
 
+def _distances(geometry):
+    """(low, nominal, high) distance of the camera from the dish, cm: known when the plate gave it (plate_view.py)."""
+    known = geometry.get('camera_cm')
+    return CAMERA_DISTANCE_CM if known is None else (known * 0.8, known, known * 1.25)
+
+
+def _extent(side_box_px, view):
+    """(px, tolerance) from where a dish starts on the plate up to its top in the side photo, whatever hides its front.
+    A box that ends clearly below that start shows something else."""
+    _, height = _side_box(side_box_px)
+    extent, spread = view['front_px'] - float(side_box_px[1]), math.hypot(_spread_px(height), FRONT_CM / view['cm_per_px'])
+    if extent < -spread:
+        raise ValueError('side_height_not_measurable')
+    return max(0.0, extent), spread
+
+
 def front_hidden(box, others):
     """True when nearer dishes hide the front edge of this one in the side photo.
 
@@ -257,6 +275,50 @@ def peak_height(extent, depth, t, power, dist):
         return 0.0, _solve(f, flat + 1e-6, 0.0, 2 * b)
     h = _solve(f, extent, 0.0, 2 * extent + 2 * b)
     return h, h
+
+
+def _off_one_by_one(value, inputs):
+    """(low, nominal, high) of value(*nominals) from inputs [(low, nominal, high)] that are off independently: what each
+    of them changes on its own, added up as the root of the sum of squares."""
+    nominal = [i[1] for i in inputs]
+    middle, down, up = value(*nominal), 0.0, 0.0
+    for index, (low, _, high) in enumerate(inputs):
+        changes = [value(*nominal[:index], end, *nominal[index + 1:]) - middle for end in (low, high)]
+        down, up = down + min(0.0, *changes) ** 2, up + max(0.0, *changes) ** 2
+    return max(0.0, middle - math.sqrt(down)), middle, middle + math.sqrt(up)
+
+
+def _around(value, spread):
+    return value - spread, value, value + spread
+
+
+def _view_inputs(side_box_px, view):
+    """What a height from the plate's view depends on, each as (low, nominal, high): extent up from the front edge (px),
+    cm per px, elevation (rad), extent along the view (cm), distance of the camera (cm)."""
+    return [_around(*_extent(side_box_px, view)), _around(view['cm_per_px'], view['cm_per_px'] * SCALE_TOLERANCE),
+            tuple(math.radians(a) for a in _around(view['elevation_deg'], ANGLE_TOLERANCE_DEG)),
+            (view['depth_cm'][0], _mid(view['depth_cm']), view['depth_cm'][1]), _distances(view)]
+
+
+def view_estimate(side_box_px, view, profile, area_cm2):
+    """plate_estimate for a dish whose place on the plate is known (plate_view.py), hidden front edge or not.
+
+    Its errors have nothing to do with each other, so they are not all taken at their worst at once.
+    """
+    def height(extent, scale, elevation, depth, distance, power):
+        return _mid(peak_height(max(0.0, extent) * scale, depth, elevation, power, distance))
+
+    def volume(*inputs):
+        *measured, power, area, fill = inputs
+        return height(*measured, power) * area * fill * power / (power + 2)
+
+    inputs = [*_view_inputs(side_box_px, view), PROFILE_POWER[profile]]
+    heights = _off_one_by_one(height, inputs)
+    if heights[2] <= 0.2:
+        raise ValueError('side_height_not_measurable')
+    fill = float(PLATE_FILL[0]), float(_mid(PLATE_FILL)), float(PLATE_FILL[1])
+    area = _around(area_cm2, area_cm2 * AREA_TOLERANCE)
+    return heights, _off_one_by_one(volume, [*inputs, area, fill])
 
 
 def plate_estimate(side_box_px, geometry, depth_cm, profile, area_cm2):
@@ -352,7 +414,7 @@ def bowl_volume(rim_cm, side_container_box_px, side_food_box_px, geometry, cup=F
     volumes, depths = [], []
     for e_px, s, t, base, bottom, dist, top_camera, rise, w_px in product(
             (container_px - spread, container_px + spread), _scales(geometry), _angles(geometry), base_ratios,
-            BOWL_BOTTOM_CM, (CAMERA_DISTANCE_CM[0], CAMERA_DISTANCE_CM[2]), (TOP_CAMERA_CM[0], TOP_CAMERA_CM[2]),
+            BOWL_BOTTOM_CM, _distances(geometry)[::2], (TOP_CAMERA_CM[0], TOP_CAMERA_CM[2]),
             (rise_px - spread, rise_px + spread), widths):
         rim_seen = w_px * s if rim_from_side else rim_cm
         depth, rim_r, qs = solve(e_px * s, rise * s, t, base, bottom, dist, top_camera, rim_seen)
@@ -365,7 +427,7 @@ def bowl_volume(rim_cm, side_container_box_px, side_food_box_px, geometry, cup=F
         raise ValueError('side_bowl_not_measurable')
     s, base = geometry['cm_per_px'], _mid(base_ratios)
     depth, rim_r, (q, _) = solve(container_px * s, rise_px * s, math.radians(geometry['elevation_deg']), base,
-                                 _mid(BOWL_BOTTOM_CM), CAMERA_DISTANCE_CM[1], TOP_CAMERA_CM[1],
+                                 _mid(BOWL_BOTTOM_CM), _distances(geometry)[1], TOP_CAMERA_CM[1],
                                  container_w_px * s if rim_from_side else rim_cm)
     nominal = _bowl_food(q, max(depth, 0.6), rim_r, base, _mid(HEAP_FACTOR), sum(roundings) / len(roundings))
     return (min(volumes), nominal, max(volumes)), (min(depths), depth, max(depths))
@@ -389,6 +451,21 @@ def whole_heights(side_box_px, geometry, depth_cm):
         raise ValueError('side_height_not_measurable')
     nominal = height(extent_px * geometry['cm_per_px'], _mid(depth_cm), math.radians(geometry['elevation_deg']))
     return min(heights), nominal, max(heights)
+
+
+def view_whole_heights(side_box_px, view):
+    """whole_heights for an item whose place on the plate is known (plate_view.py), hidden front edge or not.
+
+    The extent E then runs up from the front edge of its footprint: with v = d sin t, h = 2 E (E - v) / ((2 E - v) cos t).
+    """
+    def height(extent, scale, elevation, depth, _):
+        e, v = max(0.0, extent) * scale, depth * math.sin(elevation)
+        return 2 * e * (e - v) / ((2 * e - v) * math.cos(elevation)) if e > v else 0.0
+
+    heights = _off_one_by_one(height, _view_inputs(side_box_px, view))
+    if heights[2] <= 0.2:
+        raise ValueError('side_height_not_measurable')
+    return heights
 
 
 def whole_ellipsoid(top_w, top_h, heights):
@@ -421,6 +498,7 @@ def multi_view_volume(food, top_box_px, top_card_px, side_box_px, side_geometry,
     Plate dishes use side_box_px (the food) for the height; bowl dishes and drinks in a cup also need
     side_container_box_px (the whole bowl or cup, rim to base) for the depth, and side_box_px then marks the top of the
     visible food or drink. A whole item (gemini_profile 'whole') is an ellipsoid of the measured height.
+    side_geometry: side_view_geometry of a flat card, or this dish's view from plate_view.plate_views.
     """
     template = FOOD_TEMPLATES.get(food)
     if container in GENERIC_TEMPLATES and (template is None or template[0] != container):
@@ -431,19 +509,27 @@ def multi_view_volume(food, top_box_px, top_card_px, side_box_px, side_geometry,
     top_w, top_h = (float(v) * scale for v in _box(top_box_px, 'invalid_food_box'))
     side_w_px, _ = _side_box(side_box_px)
     shape = template[0]
-    elevation = round(side_geometry['elevation_deg'], 1)
+    elevation, on_plate = round(side_geometry['elevation_deg'], 1), 'front_px' in side_geometry
     if shape == 'plate' and gemini_profile == 'whole':
         shape = 'whole'
-        depth = footprint_depth(top_w, top_h, side_w_px * side_geometry['cm_per_px'])
-        h = whole_heights(side_box_px, side_geometry, depth)
+        if on_plate:
+            depth, h = side_geometry['depth_cm'], view_whole_heights(side_box_px, side_geometry)
+        else:
+            depth = footprint_depth(top_w, top_h, side_w_px * side_geometry['cm_per_px'])
+            h = whole_heights(side_box_px, side_geometry, depth)
         volume = _interval3(*whole_ellipsoid(top_w, top_h, h), D('1'))
         height = _interval3(*h, D('0.1'))
         assumptions = {'profile': 'whole', 'camera_height_cm': (TOP_CAMERA_CM[0], TOP_CAMERA_CM[2]),
                        'footprint_depth_cm': tuple(round(v, 1) for v in depth), 'elevation_deg': elevation}
     elif shape == 'plate':
         profile = profile_for(food, container, gemini_profile)
-        depth = footprint_depth(top_w, top_h, side_w_px * side_geometry['cm_per_px'])
-        h, ml = plate_estimate(side_box_px, side_geometry, depth, profile, top_w * top_h)
+        if on_plate and profile == 'slab':  # it is thinner than the plate's own depth is known
+            raise ValueError('side_dish_flat')
+        if on_plate:
+            depth, (h, ml) = side_geometry['depth_cm'], view_estimate(side_box_px, side_geometry, profile, top_w * top_h)
+        else:
+            depth = footprint_depth(top_w, top_h, side_w_px * side_geometry['cm_per_px'])
+            h, ml = plate_estimate(side_box_px, side_geometry, depth, profile, top_w * top_h)
         volume = _interval3(*ml, D('1'))
         height = _interval3(*h, D('0.1'))
         assumptions = {'footprint_fill': PLATE_FILL, 'profile': profile, 'shape_power': PROFILE_POWER[profile],

@@ -236,11 +236,11 @@ MESSAGES = {
     'css.choose': _('選擇照片', 'Choose a photo', '写真を選ぶ', '사진 선택', 'Pilih foto', 'Chọn ảnh'),
     'css.side_title': _('＋ 加一張側面照（選填）', '+ Add a side photo (optional)', '＋ 側面写真を追加（任意）',
                         '+ 측면 사진 추가(선택)', '+ Tambah foto samping (opsional)', '+ Thêm ảnh chụp nghiêng (không bắt buộc)'),
-    'css.side_note': _('卡片平放桌上，蹲低斜拍，份量更準', 'Card flat on the table, shoot from low down',
-                       'カードは机に平らに、しゃがんで斜めから撮影',
-                       '카드는 테이블에 평평하게, 몸을 낮춰 비스듬히 찍으면 더 정확해요',
-                       'Kartu rata di meja, potret miring dari rendah: porsi lebih akurat',
-                       'Thẻ nằm phẳng trên bàn, hạ thấp chụp nghiêng: khẩu phần chính xác hơn'),
+    'css.side_note': _('整個盤子入鏡，蹲低斜拍，份量更準', 'Whole plate in the frame, shoot from low down',
+                       'お皿全体を入れて、しゃがんで斜めから撮影',
+                       '접시 전체가 나오게, 몸을 낮춰 비스듬히 찍으면 더 정확해요',
+                       'Seluruh piring masuk, potret miring dari rendah: porsi lebih akurat',
+                       'Cả đĩa lọt khung, hạ thấp chụp nghiêng: khẩu phần chính xác hơn'),
     'css.drop_title_phone': _('拍一張或選一張餐點照片', 'Take or choose a meal photo', '食事の写真を撮るか選ぶ',
                               '식사 사진을 찍거나 고르세요', 'Potret atau pilih foto makanan', 'Chụp hoặc chọn ảnh bữa ăn'),
     'css.drop_note_phone': _(
@@ -717,21 +717,24 @@ MESSAGES = {
     'side.upload_label': _('側面照（選填）', 'Side photo (optional)', '側面写真（任意）', '측면 사진(선택)',
                            'Foto samping (opsional)', 'Ảnh chụp nghiêng (không bắt buộc)'),
     'side.help': _(
-        '怎麼拍：比例尺卡片平放在桌上、菜的旁邊（背面朝上，哪一邊朝向你都可以；不要拿在手上或立起來），蹲低從桌面上方約 20–35 度拍，'
-        '整盤菜和卡片都要入鏡；碗裝的菜約 20 度更準。',
-        'How to take it: lay the reference card flat on the table next to the food (back up, any side facing you; not in '
-        'your hand and not standing up), crouch and shoot from about 20–35° above the table with the whole meal and the '
-        'card in the frame; for bowls, about 20° is more accurate.',
-        '撮り方：基準カードを料理の横でテーブルに平らに置き（裏面を上、向きは自由。手に持ったり立てたりしない）、しゃがんでテーブル面から'
-        '約 20〜35 度の角度で、料理全体とカードが入るように撮ります。お椀の料理は 20 度くらいだとより正確です。',
-        '촬영 방법: 기준 카드를 음식 옆 테이블 위에 평평하게 두고(뒷면이 위로, 방향은 상관없음. 손에 들거나 세우지 마세요), 몸을 낮춰 '
-        '테이블 위 약 20–35도 각도에서 음식 전체와 카드가 다 나오게 찍으세요. 그릇에 담긴 음식은 20도 정도가 더 정확합니다.',
-        'Cara memotret: letakkan kartu acuan rata di meja di samping makanan (sisi belakang di atas, arahnya bebas; '
-        'jangan dipegang atau diberdirikan), rendahkan badan dan potret dari sekitar 20–35° di atas meja dengan seluruh '
-        'makanan dan kartu masuk bingkai; untuk makanan dalam mangkuk, sekitar 20° lebih akurat.',
-        'Cách chụp: đặt thẻ chuẩn nằm phẳng trên bàn, cạnh món ăn (mặt sau lên trên, hướng nào cũng được; không cầm '
-        'trên tay hay dựng đứng), hạ thấp người và chụp ở góc khoảng 20–35° so với mặt bàn sao cho cả phần ăn và thẻ '
-        'đều lọt khung; món đựng trong bát thì khoảng 20° sẽ chính xác hơn.'),
+        '怎麼拍：拍完俯視照後菜先不要動，蹲低，從桌面上方約 20–35 度拍，整個盤子都要入鏡；卡片放哪裡都可以，拿在手上也行。'
+        '沒有盤子（碗、便當盒）的話，把卡片平放在旁邊的桌上一起拍，約 20 度更準。',
+        'How to take it: leave the food as it was in the top-down photo, crouch and shoot from about 20–35° above the '
+        'table with the whole plate in the frame; the card may be anywhere, even in your hand. Without a plate (bowls, '
+        'a lunch box), lay the card flat on the table next to the food and keep it in the photo; about 20° is then more '
+        'accurate.',
+        '撮り方：真上から撮ったあと料理を動かさず、しゃがんでテーブル面から約 20〜35 度の角度で、お皿全体が入るように撮ります。カードは'
+        'どこにあっても、手に持っていてもかまいません。お皿がない場合（お椀、弁当箱）は、カードを料理の横でテーブルに平らに置いて一緒に'
+        '撮ってください。その場合は 20 度くらいだとより正確です。',
+        '촬영 방법: 위에서 찍은 뒤 음식을 움직이지 말고, 몸을 낮춰 테이블 위 약 20–35도 각도에서 접시 전체가 나오게 찍으세요. 카드는 어디에 '
+        '있어도, 손에 들고 있어도 됩니다. 접시가 없으면(그릇, 도시락) 카드를 음식 옆 테이블 위에 평평하게 두고 함께 찍으세요. 이때는 '
+        '20도 정도가 더 정확합니다.',
+        'Cara memotret: biarkan makanan seperti pada foto dari atas, rendahkan badan dan potret dari sekitar 20–35° di '
+        'atas meja dengan seluruh piring masuk bingkai; kartu boleh di mana saja, juga dipegang. Tanpa piring (mangkuk, '
+        'kotak bekal), letakkan kartu rata di meja di samping makanan dan ikut potret; sekitar 20° lebih akurat.',
+        'Cách chụp: giữ nguyên món ăn như trong ảnh chụp từ trên, hạ thấp người và chụp ở góc khoảng 20–35° so với mặt '
+        'bàn sao cho cả chiếc đĩa lọt khung; thẻ để đâu cũng được, kể cả cầm trên tay. Nếu không có đĩa (bát, hộp cơm), '
+        'đặt thẻ nằm phẳng trên bàn cạnh món ăn và chụp cùng; khi đó khoảng 20° sẽ chính xác hơn.'),
     'side.unusable': _('這張不能用', 'This one cannot be used', 'この写真は使えません', '이 사진은 쓸 수 없습니다',
                        'Foto ini tidak bisa dipakai', 'Ảnh này không dùng được'),
     'side.note_with_top': _('會和俯視照一起分析', 'analysed together with the top-down photo', '真上からの写真と一緒に解析します',
@@ -761,8 +764,26 @@ MESSAGES = {
         '"Lanjut dengan sudut ini".',
         'Không tự tìm thấy thẻ chuẩn trong ảnh chụp nghiêng: bấm vào bốn góc thẻ trên ảnh chụp nghiêng, rồi bấm '
         '"Tiếp tục với các góc này".'),
+    'side.info_hide_card': _(
+        '沒有自動找到側面照裡的比例尺卡片。卡片上可能有個資，送出前要先塗掉：在側面照上點卡片的四個角，再按「用這四個角繼續」；'
+        '照片裡沒有卡片就按「照片裡沒有卡片」。',
+        'The reference card in the side photo was not found automatically. It may show personal data, so it is painted '
+        'over before sending: click its four corners on the side photo, then press "Continue with these corners". If no '
+        'card is in the photo, press "No card in this photo".',
+        '側面写真の基準カードを自動で見つけられませんでした。個人情報が写ることがあるので、送信前に塗りつぶします。側面写真の上でカードの四隅を'
+        'クリックし、「この四隅で続ける」を押してください。カードが写っていなければ「カードは写っていない」を押してください。',
+        '측면 사진에서 기준 카드를 자동으로 찾지 못했습니다. 개인정보가 보일 수 있어 보내기 전에 가립니다. 측면 사진에서 카드의 네 모서리를 '
+        '클릭한 뒤 "이 네 모서리로 계속"을 누르세요. 사진에 카드가 없으면 "사진에 카드 없음"을 누르세요.',
+        'Kartu acuan di foto samping tidak ditemukan otomatis. Kartu bisa memuat data pribadi, jadi ditutup sebelum '
+        'dikirim: klik keempat sudutnya di foto samping, lalu tekan "Lanjut dengan sudut ini". Jika tidak ada kartu di '
+        'foto, tekan "Tidak ada kartu di foto".',
+        'Không tự tìm thấy thẻ chuẩn trong ảnh chụp nghiêng. Thẻ có thể có thông tin cá nhân nên được che trước khi gửi: '
+        'bấm vào bốn góc thẻ trên ảnh chụp nghiêng, rồi bấm "Tiếp tục với các góc này". Nếu trong ảnh không có thẻ, bấm '
+        '"Ảnh không có thẻ".'),
     'btn.side_card_go': _('用這四個角繼續 →', 'Continue with these corners →', 'この四隅で続ける →', '이 네 모서리로 계속 →',
                           'Lanjut dengan sudut ini →', 'Tiếp tục với các góc này →'),
+    'btn.side_no_card': _('照片裡沒有卡片 →', 'No card in this photo →', 'カードは写っていない →', '사진에 카드 없음 →',
+                          'Tidak ada kartu di foto →', 'Ảnh không có thẻ →'),
     'btn.side_retry': _('再分析一次 →', 'Analyse again →', 'もう一度解析 →', '다시 분석 →', 'Analisis lagi →', 'Phân tích lại →'),
     'btn.side_go': _('分析側面照 →', 'Analyse the side photo →', '側面写真を解析 →', '측면 사진 분석 →', 'Analisis foto samping →',
                      'Phân tích ảnh chụp nghiêng →'),
@@ -782,18 +803,44 @@ MESSAGES = {
         'diberdirikan), dengan ponsel sekitar 20–35° di atas meja.',
         'Không tính được góc chụp từ ảnh chụp nghiêng: thẻ chuẩn phải nằm phẳng trên bàn (không cầm trên tay hay dựng '
         'đứng), điện thoại ở khoảng 20–35° so với mặt bàn.'),
+    'err.side_plate': _(
+        '從側面照算不出拍攝角度：整個盤子都要入鏡，手機從桌面上方約 20–35 度拍。',
+        'The camera angle could not be worked out from the side photo: the whole plate must be in the frame, with the '
+        'phone about 20–35° above the table.',
+        '側面写真から撮影角度を計算できません。お皿全体が入るように、テーブル面から約 20〜35 度で撮ってください。',
+        '측면 사진에서 촬영 각도를 계산할 수 없습니다. 접시 전체가 나오게, 테이블 위 약 20–35도에서 찍으세요.',
+        'Sudut pemotretan tidak bisa dihitung dari foto samping: seluruh piring harus masuk bingkai, dengan ponsel '
+        'sekitar 20–35° di atas meja.',
+        'Không tính được góc chụp từ ảnh chụp nghiêng: cả chiếc đĩa phải lọt khung, điện thoại ở khoảng 20–35° so với '
+        'mặt bàn.'),
+    'err.side_differs': _(
+        '側面照和俯視照對不起來：請確認是同一盤菜，而且兩張照片之間菜沒有動過。',
+        'The side photo does not match the top-down photo: make sure it shows the same plate, with the food not moved '
+        'between the two photos.',
+        '側面写真と真上からの写真が一致しません。同じお皿で、2枚の間に料理を動かしていないか確認してください。',
+        '측면 사진이 위에서 찍은 사진과 맞지 않습니다. 같은 접시인지, 두 사진 사이에 음식을 옮기지 않았는지 확인하세요.',
+        'Foto samping tidak cocok dengan foto dari atas: pastikan piringnya sama dan makanannya tidak dipindahkan di '
+        'antara kedua foto.',
+        'Ảnh chụp nghiêng không khớp với ảnh chụp từ trên: hãy chắc rằng đó là cùng một đĩa và thức ăn không bị xê dịch '
+        'giữa hai lần chụp.'),
     'err.side_bad_box': _('比例尺卡片的位置不正確，請重新標記。', 'The reference card marking is not right; please mark it again.',
                       '基準カードの指定が正しくありません。指定し直してください。', '기준 카드 표시가 올바르지 않습니다. 다시 표시하세요.',
                       'Tanda kartu acuan tidak tepat; tandai ulang.', 'Đánh dấu thẻ chuẩn chưa đúng; hãy đánh dấu lại.'),
-    'side.caption': _(
-        '相機仰角約 {deg}°（建議 20–35°）· 比例尺卡片{card}，已在送出前塗掉 · 模型 {model} · {seconds} 秒',
-        'Camera angle about {deg}° (20–35° recommended) · reference card {card}, painted over before sending · model '
-        '{model} · {seconds} s',
-        'カメラの仰角 約 {deg}°（推奨 20〜35°）· 基準カード：{card}、送信前に塗りつぶし済み · モデル {model} · {seconds} 秒',
-        '카메라 각도 약 {deg}°(권장 20–35°) · 기준 카드 {card}, 전송 전에 가림 · 모델 {model} · {seconds}초',
-        'Sudut kamera sekitar {deg}° (disarankan 20–35°) · kartu acuan {card}, ditutup sebelum dikirim · model '
-        '{model} · {seconds} dtk',
-        'Góc máy khoảng {deg}° (nên 20–35°) · thẻ chuẩn {card}, đã che trước khi gửi · mô hình {model} · {seconds} giây'),
+    'side.angle': _('側面照：相機仰角約 {deg}°（建議 20–35°）', 'Side photo: camera angle about {deg}° (20–35° recommended)',
+                    '側面写真：カメラの仰角 約 {deg}°（推奨 20〜35°）', '측면 사진: 카메라 각도 약 {deg}°(권장 20–35°)',
+                    'Foto samping: sudut kamera sekitar {deg}° (disarankan 20–35°)',
+                    'Ảnh chụp nghiêng: góc máy khoảng {deg}° (nên 20–35°)'),
+    'side.by_plate': _('角度從盤子算出（直徑約 {cm} cm）', 'angle read off the plate (about {cm} cm across)',
+                       '角度はお皿から計算（直径 約 {cm} cm）', '각도는 접시로 계산(지름 약 {cm} cm)',
+                       'sudut dihitung dari piring (diameter sekitar {cm} cm)',
+                       'góc tính từ chiếc đĩa (đường kính khoảng {cm} cm)'),
+    'side.by_card': _('角度從平放的卡片算出', 'angle read off the flat card', '角度は平らに置いたカードから計算',
+                      '각도는 평평하게 놓인 카드로 계산', 'sudut dihitung dari kartu yang rata', 'góc tính từ thẻ nằm phẳng'),
+    'side.card_hidden': _('比例尺卡片{card}，已在送出前塗掉', 'reference card {card}, painted over before sending',
+                          '基準カード：{card}、送信前に塗りつぶし済み', '기준 카드 {card}, 전송 전에 가림',
+                          'kartu acuan {card}, ditutup sebelum dikirim', 'thẻ chuẩn {card}, đã che trước khi gửi'),
+    'side.model': _('模型 {model} · {seconds} 秒', 'model {model} · {seconds} s', 'モデル {model} · {seconds} 秒',
+                    '모델 {model} · {seconds}초', 'model {model} · {seconds} dtk', 'mô hình {model} · {seconds} giây'),
     'side.card_auto': _('已自動偵測', 'detected automatically', '自動で検出', '자동 감지',
                         'terdeteksi otomatis', 'tự động phát hiện'),
     'side.card_manual': _('已手動標記', 'marked manually', '手動で指定', '수동 표시',
@@ -1626,15 +1673,6 @@ MESSAGES = {
         '食材表にない成分があり、カロリーは分かる部分だけで計算しています', '재료 표에 없는 성분이 있어 칼로리는 아는 부분만 계산합니다',
         'Sebagian komponen tidak ada di tabel bahan; kalori hanya menghitung bagian yang dikenal',
         'Một số thành phần không có trong bảng nguyên liệu; calo chỉ tính phần đã biết'),
-    'note.side_photo_angle_out_of_range': _o(
-        'The camera angle could not be worked out from the side photo (lay the card flat, shoot from about 20–35° above '
-        'the table); this dish is still estimated from one photo',
-        '側面写真から撮影角度を計算できません（カードは平らに置き、テーブル面から約 20〜35 度で撮影）。この料理は1枚の写真で推定します',
-        '측면 사진에서 촬영 각도를 계산할 수 없습니다(카드는 평평하게, 테이블 위 약 20–35도에서 촬영). 이 요리는 사진 한 장으로 추정합니다',
-        'Sudut pemotretan tidak bisa dihitung dari foto samping (kartu rata di meja, potret dari sekitar 20–35° di atas '
-        'meja); hidangan ini tetap diperkirakan dari satu foto',
-        'Không tính được góc chụp từ ảnh chụp nghiêng (đặt thẻ nằm phẳng, chụp ở khoảng 20–35° so với mặt bàn); món này '
-        'vẫn ước tính từ một ảnh'),
     'note.side_container_box_missing': _o(
         'The side photo did not box the whole bowl or cup; this dish is still estimated from one photo',
         '側面写真でお椀やカップ全体を囲めていません。この料理は1枚の写真で推定します',
@@ -1652,6 +1690,19 @@ MESSAGES = {
         '측면 사진에서 앞쪽 가장자리가 다른 음식에 가려져 있습니다. 사진 한 장으로 추정합니다',
         'Di foto samping, tepi depan hidangan ini tertutup hidangan lain; tetap diperkirakan dari satu foto',
         'Trong ảnh chụp nghiêng, mép trước của món này bị món khác che; vẫn ước tính từ một ảnh'),
+    'note.side_on_food': _o(
+        'This dish lies on another one, so the side photo cannot tell its own height; still estimated from one photo',
+        '別の料理の上にのっていて、側面写真ではこの料理自体の高さが分かりません。1枚の写真で推定します',
+        '다른 음식 위에 놓여 있어 측면 사진으로 이 요리만의 높이를 알 수 없습니다. 사진 한 장으로 추정합니다',
+        'Hidangan ini terletak di atas hidangan lain, jadi tingginya sendiri tidak terbaca dari foto samping; tetap '
+        'diperkirakan dari satu foto',
+        'Món này nằm trên món khác nên ảnh chụp nghiêng không cho biết chiều cao riêng của nó; vẫn ước tính từ một ảnh'),
+    'note.side_dish_flat': _o(
+        'This dish is too flat for the side photo to measure; still estimated from one photo',
+        'この料理は薄いため、側面写真では厚みを正確に測れません。1枚の写真で推定します',
+        '이 요리는 얇아서 측면 사진으로 두께를 정확히 잴 수 없습니다. 사진 한 장으로 추정합니다',
+        'Hidangan ini terlalu tipis untuk diukur dari foto samping; tetap diperkirakan dari satu foto',
+        'Món này quá mỏng, ảnh chụp nghiêng không đo chính xác được độ dày; vẫn ước tính từ một ảnh'),
     'note.side_bowl_not_measurable': _o(
         'The side photo cannot measure the depth of the bowl or cup; still estimated from one photo',
         '側面写真ではお椀やカップの深さを測れません。1枚の写真で推定します',

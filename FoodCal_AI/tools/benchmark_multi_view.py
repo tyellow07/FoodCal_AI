@@ -1,17 +1,21 @@
 """Compare single-photo and two-photo (top + side) volume estimates on synthetic camera scenes.
 
-    python -B -m tools.benchmark_multi_view [--scenes 200] [--seed 7] [--exact]
+    python -B -m tools.benchmark_multi_view [--scenes 200] [--plates 60] [--seed 7] [--exact]
 
 Each scene is a heap, slab or bowl of known size photographed by a pinhole camera from above and from the side
 (src/evaluation/multi_view_sim.py), with Gemini-like box errors and card-finder errors unless --exact. Prints a
 Markdown table of the middle value's error (MAPE, median), how often the true volume falls inside the stated range,
-and the range's width (high / low). Synthetic only: it checks geometry and measurement tolerance, not real foods.
+and the range's width (high / low). A second table has plates of three to five dishes that hide each other
+(src/evaluation/plate_sim.py), where the camera is read off the plate instead of a card that lies flat.
+Synthetic only: it checks geometry and measurement tolerance, not real foods.
 """
 import argparse
 
+from src.evaluation import plate_sim
 from src.evaluation.multi_view_sim import benchmark
 
 NAMES = {'heap': '堆狀（白飯）', 'slab': '片狀（雞排、蛋）', 'bowl': '碗裝'}
+METHODS = {'top': '只用俯視照', 'card': '加側面照，角度看平放的卡片', 'plate': '加側面照，角度看盤子'}
 
 
 def table(scenes, seed, exact):
@@ -29,13 +33,22 @@ def table(scenes, seed, exact):
     return '\n'.join(lines)
 
 
+def plate_table(scenes, seed, exact):
+    report = plate_sim.benchmark(scenes, seed, **({'box_error': 0.0, 'card_error': (0.0, 0.0)} if exact else {}))
+    lines = [f"| 方法（{report['mound']['dishes']} 道堆狀的菜，互相遮擋） | 中位誤差 | MAPE | 偏差 | 涵蓋率 |", '| --- | --- | --- | --- | --- |']
+    return '\n'.join(lines + [f"| {name} | {r['median']:.0%} | {r['mean']:.0%} | {r['bias']:+.0%} | {r['coverage']:.0%} |"
+                              for name, r in ((name, report['mound'][key]) for key, name in METHODS.items())])
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--scenes', type=int, default=200)
+    parser.add_argument('--plates', type=int, default=60)
     parser.add_argument('--seed', type=int, default=7)
     parser.add_argument('--exact', action='store_true', help='no box or card errors')
     args = parser.parse_args(argv)
     print(table(args.scenes, args.seed, args.exact))
+    print('\n' + plate_table(args.plates, args.seed, args.exact))
 
 
 if __name__ == '__main__':

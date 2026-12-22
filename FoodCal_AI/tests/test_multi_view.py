@@ -212,16 +212,19 @@ class SideCardFinderTests(unittest.TestCase):
 class SideViewWiringTests(unittest.TestCase):
     def test_gemini_side_answer_maps_numbers_to_dishes(self):
         from src.detection.gemini_vision import recognize_side_view
-        answer = {'dishes': [{'number': 1, 'food_box_2d': [400, 100, 600, 500], 'container_box_2d': []},
+        answer = {'dishes': [{'number': 1, 'food_box_2d': [400, 100, 600, 500], 'container_box_2d': [], 'rests_on': 'food'},
                              {'number': 2, 'food_box_2d': [300, 550, 500, 900], 'container_box_2d': [280, 520, 800, 950]},
-                             {'number': 7, 'food_box_2d': [1, 2, 3, 4], 'container_box_2d': []}], 'notes': ''}
+                             {'number': 7, 'food_box_2d': [1, 2, 3, 4], 'container_box_2d': []}],
+                  'plate_box_2d': [350, 50, 1000, 950], 'notes': ''}
         client = FakeClient(reply(text=json.dumps(answer)))
         out = recognize_side_view(Image.new('RGB', (1000, 800), 'white'),
                                   [('G1', '白飯', 'plate'), ('G2', '牛肉麵', 'bowl')],
                                   clients=[('gemini_api', client)], models=('gemini-3.5-flash-lite',))
-        self.assertEqual(out['boxes']['G1'], {'food': [100.0, 320.0, 500.0, 480.0], 'container': None})
+        self.assertEqual(out['boxes']['G1'], {'food': [100.0, 320.0, 500.0, 480.0], 'container': None, 'on_food': True})
         self.assertEqual(out['boxes']['G2']['container'], [520.0, 224.0, 950.0, 640.0])
+        self.assertFalse(out['boxes']['G2']['on_food'])  # an answer without the field
         self.assertNotIn('G7', out['boxes'])
+        self.assertEqual(out['plate'], [50.0, 280.0, 950.0, 800.0])
         self.assertIn('02 牛肉麵 (bowl)', client.calls[0]['contents'][1])
 
     def test_portion_rows_use_the_side_photo_and_keep_the_single_estimate(self):

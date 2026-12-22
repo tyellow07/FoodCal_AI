@@ -34,7 +34,8 @@ from src.ui import theme
 from src.ui.adapter import HEAVY_WORK, open_photo, prepare_photo
 from src.ui.explain import dish_name, food_name, ingredient_name, method_name
 from src.ui.i18n import DEFAULT, FALLBACK, LANGUAGES, NOTES_LANGUAGE, from_locale, join, known, language, set_language, t
-from src.ui.portions import LOOKS, left_out, manual_ingredient, note_text, portion_rows, read_food_reference_csv
+from src.ui.portions import (LOOKS, left_out, manual_ingredient, note_text, portion_rows, read_food_reference_csv,
+                             side_from_plate)
 from src.portion.card_locator import find_card, load_card_designs, load_card_features, load_card_reference
 from src.ui.corner_picker import box_picker, corner_picker
 from src.ui.grams_field import STEP_GRAMS, grams_field, typed_grams
@@ -64,6 +65,8 @@ CARD_FEATURES = ROOT / 'src/portion/card_features.txt'
 SAMPLES_DIR = ROOT / 'data/samples'  # optional local sample photos (Git-ignored)
 OWN_KEY = 'own_api_key'  # session state only: the visitor's own Gemini key is never written anywhere
 KEY_ERRORS = ('gemini_key_invalid', 'gemini_quota_exceeded', 'gemini_model_unavailable')  # another key can help
+RETAKE = ('side_angle', 'side_plate', 'side_differs')  # what only another side photo can mend
+FLAT_CARD_DEG = 10  # a card that lies flat gives the camera's angle this close to the plate's (99.6 % of simulated ones)
 
 
 def clear_session():
@@ -326,7 +329,7 @@ def start_recognition(raw, key):
     st.session_state['card_auto'] = card or False
     if card:
         st.session_state['card_box'], st.session_state['card_source'] = card['quad'], 'auto'
-    st.session_state['result'] = {'engine': 'gemini', 'card_masked': bool(card),
+    st.session_state['result'] = {'engine': 'gemini', 'card_masked': bool(card), 'size': preview['size'],
                                   'key_source': 'own' if own_key() else 'shared', **found}
     if 'image' in (st.session_state.get('side_photo') or {}) and found.get('items'):
         analyse_side_photo(found['items'], key)
@@ -569,7 +572,7 @@ def slow_button(label, key, disabled, **options):
     """The button of work that takes seconds; True in the run that should do that work. The button is off meanwhile:
     a second press would stop the work and begin it again, which also uses up another Gemini request."""
     going = st.session_state.pop('going_' + key, False) and not disabled
-    st.button(label, type='primary', key=key, disabled=disabled or going, **options,
+    st.button(label, key=key, disabled=disabled or going, **{'type': 'primary', **options},
               on_click=lambda: st.session_state.update({'going_' + key: True}))
     return going
 
@@ -775,11 +778,26 @@ def nutrition_card(rows, total, macros):
 
 
 def side_args():
-    """The side photo's geometry and boxes for portion_rows, or None before a side photo was analysed."""
-    side = st.session_state.get('side') or {}
-    if side.get('geometry') and side.get('boxes'):
-        return {'geometry': side['geometry'], 'boxes': side['boxes']}
-    return None
+    """The side photo for portion_rows, or None before one was analysed: Gemini's boxes in it, 'plate' and 'views' when
+    the plate tells where the camera was, 'geometry' when a card that lies flat does, 'error' when neither."""
+    side, result = st.session_state.get('side') or {}, st.session_state.get('result') or {}
+    if side.get('boxes') is None:
+        return None
+    args, card = {'geometry': side.get('geometry'), 'boxes': side['boxes']}, st.session_state.get('card_box')
+    if not side['boxes'] or card is None:  # no dish found in it, or no scale before the card is marked
+        return args
+    everything = result.get('items', []) + st.session_state.get('manual_items', [])  # skipped foods lie there too
+    try:
+        plate = side_from_plate(everything, card, result.get('plate'), result.get('size'), side,
+                                st.session_state['side_photo'])
+    except ValueError as error:
+        problem = str(error).split(':')[0]
+        if args['geometry'] is None and problem.startswith('side_'):  # else the card in the top photo is the trouble
+            args['error'] = 'side_differs' if problem == 'side_photos_differ' else 'side_plate'
+        return args
+    if args['geometry'] and abs(args['geometry']['elevation_deg'] - plate['elevation_deg']) > FLAT_CARD_DEG:
+        args['geometry'] = None  # held in the hand in a way that only looks like lying flat
+    return {**args, 'plate': plate, 'views': plate['dishes']}
 
 
 def _quad(card):
@@ -790,23 +808,28 @@ def _quad(card):
 
 
 def run_side_view(card, source, items, key):
-    """Read the camera angle from the card in the side photo, paint the card over, ask Gemini where each dish is;
-    store the outcome."""
-    side = {'card': card, 'card_source': source}
+    """Paint the card in the side photo over, ask Gemini where the plate and each dish are; store the outcome.
+
+    side_args reads the camera's angle off the plate. Without a plate in the top photo only a card that lies flat gives
+    it, so nothing is sent when it does not. card: None when the visitor says that no card is in the photo.
+    """
+    side, geometry = {'card': card, 'card_source': source}, None
     try:
-        geometry = (marked_card_geometry(card, st.session_state['side_photo']['size']) if source == 'manual' else
-                    side_view_geometry(card))
+        if card:
+            geometry = (marked_card_geometry(card, st.session_state['side_photo']['size']) if source == 'manual' else
+                        side_view_geometry(card))
     except ValueError as error:
         angle = str(error).split(':')[0] == 'side_photo_angle_out_of_range'
-        side['error'] = 'side_angle' if angle else 'side_bad_box'
-        side['need_card'] = source == 'manual' or not angle  # a bad box can be redrawn; a bad angle needs a new photo
-        st.session_state['side'] = side
-        return
+        if not (angle and st.session_state['result'].get('plate')):
+            side['error'] = 'side_angle' if angle else 'side_bad_box'
+            side['need_card'] = source == 'manual' or not angle  # a bad box can be redrawn; a bad angle needs a new photo
+            st.session_state['side'] = side
+            return
     dishes = [(i['detection_id'], dish_name(i), i.get('container') or 'plate') for i in items]
     try:
         with st.spinner(t('spin.side')):
             with HEAVY_WORK:
-                outgoing = seal_photo(open_photo(st.session_state['side_photo']['image']), _quad(card))
+                outgoing = seal_photo(open_photo(st.session_state['side_photo']['image']), _quad(card) if card else None)
             found = recognize_side_view(outgoing, dishes, clients=clients_for(key),
                                         notes_language=NOTES_LANGUAGE[language()])
     except RecognitionError as error:
@@ -817,7 +840,8 @@ def run_side_view(card, source, items, key):
 
 
 def analyse_side_photo(items, key):
-    """Find the card in the side photo, then measure; without a card the side photo waits for a hand-drawn box."""
+    """Find the card in the side photo, then measure; one that is not found has to be marked, or said not to be there,
+    before anything is sent."""
     with st.spinner(t('spin.side_card')), HEAVY_WORK:
         reference, designs = card_references()
         card = find_card(open_photo(st.session_state['side_photo']['image']), reference, designs, side=True)
@@ -838,7 +862,9 @@ def side_section(items, rows, key):
     tag = input_tag()
     side = st.session_state.get('side') or {}
     staged = st.session_state.get('side_photo')
-    measured = side.get('geometry') is not None and side.get('boxes') is not None
+    args = side_args() or {}
+    error = side.get('error') or args.get('error')
+    measured = bool(args) and not error
     st.markdown('<div class="fc-divider"></div>' +
                 theme.card_head(t('side.name'), t('chip.measured') if measured else t('chip.optional')),
                 unsafe_allow_html=True)
@@ -852,25 +878,28 @@ def side_section(items, rows, key):
         return
     note = t('side.note_pending' if not side else 'side.note_need_card' if side.get('need_card') else
              'side.note_unmeasured')
-    side_staged(staged, note, 'side_remove_' + tag, retake=side.get('error') == 'side_angle')
+    side_staged(staged, note, 'side_remove_' + tag, retake=error in RETAKE)
     if staged.get('error'):
         return
     consent = st.session_state.get('gemini_consent')
     if not consent:  # normally given before recognition; asked here again only if it was lost
         consent = st.checkbox(t('consent.label'), key='gemini_consent')
-    if side.get('error'):
-        st.error(error_text(side['error']))
-        if side['error'].startswith(KEY_ERRORS):  # the start card with the key field is gone by now
+    if error:
+        st.error(error_text(error))
+        if error.startswith(KEY_ERRORS):  # the start card with the key field is gone by now
             key_field()
     if side.get('need_card'):
-        st.info(t('side.info_need_card'))
+        plate = st.session_state['result'].get('plate')  # then the card is marked only to be painted over
+        st.info(t('side.info_hide_card' if plate else 'side.info_need_card'))
         box = corner_picker(staged['shown'], staged['size'], key='side_card_' + tag, labels=corner_labels(), side=True)
         if slow_button(t('btn.side_card_go'), 'side_card_go_' + tag, box is None or not (consent and key)):
             run_side_view(box, 'manual', items, key)
             st.rerun()
-    elif side.get('error') != 'side_angle':  # a wrong angle needs a new photo, not another try
-        if slow_button(t('btn.side_retry') if side.get('error') else t('btn.side_go'), 'side_go_' + tag,
-                       not (consent and key)):
+        if plate and slow_button(t('btn.side_no_card'), 'side_no_card_' + tag, not (consent and key), type='secondary'):
+            run_side_view(None, None, items, key)
+            st.rerun()
+    elif error not in RETAKE:
+        if slow_button(t('btn.side_retry') if error else t('btn.side_go'), 'side_go_' + tag, not (consent and key)):
             analyse_side_photo(items, key)
             st.rerun()
 
@@ -887,7 +916,8 @@ def side_result(items, rows, side, photo):
         else:
             unseen.append(name)
     labelled_photo(photo['shown'], photo['size'], numbered, key='side_labels', alt=t('side.name'))
-    st.markdown(theme.side_table(rows), unsafe_allow_html=True)  # as wide as the card: the names need the room
+    why = [(row['name'], note_text(code)) for row in rows for code in row['notes'] if 'side_' in code]
+    st.markdown(theme.side_table(rows, why), unsafe_allow_html=True)  # as wide as the card: the names need the room
     if unseen:
         st.caption(t('side.unseen', names=join(unseen)))
 
@@ -941,9 +971,20 @@ def photo_bytes():
     return raw
 
 
+def side_caption(args):
+    """[one line on the side photo: where the camera was and what says so, the card, the model], or []."""
+    side, plate, seen = st.session_state.get('side') or {}, args.get('plate'), args.get('plate') or args.get('geometry')
+    if not seen:
+        return []
+    parts = [t('side.angle', deg=f"{seen['elevation_deg']:.0f}"),
+             t('side.by_plate', cm=f"{plate['plate_cm']:.0f}") if plate else t('side.by_card')]
+    if side.get('card'):
+        parts.append(t('side.card_hidden', card=t('side.card_' + side['card_source'])))
+    return [' · '.join([*parts, t('side.model', model=side.get('model'), seconds=side.get('latency_s'))])]
+
+
 def result_footer_expanders(result, total):
     """Collapsible bottom sections on the result page: engineering telemetry and consolidated data/source notes."""
-    side = st.session_state.get('side') or {}
     notes = localized_notes(result.get('notes'))
     with st.container(key='fc_result_foot'):
         with st.expander(t('result.details_title'), icon=':material/info:'):
@@ -952,11 +993,7 @@ def result_footer_expanders(result, total):
                 lines.append(t('result.details_range', low=total['low'], high=total['high']))
             if notes:
                 lines.append(notes)
-            if side.get('geometry') and side.get('boxes'):
-                g = side['geometry']
-                card = t('side.card_auto') if side.get('card_source') == 'auto' else t('side.card_manual')
-                lines.append(t('side.caption', deg=f"{g['elevation_deg']:.0f}", card=card, model=side.get('model'),
-                               seconds=side.get('latency_s')))
+            lines += side_caption(side_args() or {})
             body = ''.join(f'<div>{theme.escape(line)}</div>' for line in lines)
             st.markdown(f'<div class="fc-detail-list">{body}</div>', unsafe_allow_html=True)
         with st.expander(t('result.source_title'), icon=':material/description:'):
