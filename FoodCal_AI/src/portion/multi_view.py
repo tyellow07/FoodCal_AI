@@ -1,13 +1,13 @@
 """Food height and volume from a second photo taken from the side, on top of the top-down rough volume.
 
 One top-down photo gives each dish's footprint (student card as the ruler) but not its height, so the single-photo
-method (rough_volume.py) assumes a thickness per food. A second photo from about 15-35 degrees above the table, with
+method (rough_volume.py) assumes a thickness per food. A second photo from about 20-35 degrees above the table, with
 the card still lying flat beside the plate, measures the height instead (docs/multi_view_volume_v0.md):
 
 1. Card -> camera angle and scale. Locally the table projects affinely: a table direction (X across, Y away) lands
    at ((X + k Y) / s, -Y sin t / s) in the photo, with s the cm per pixel at the card, t the camera's elevation and
    k the lean perspective gives depth lines away from the photo's middle. The card's two edges (8.56 and 5.398 cm,
-   turned by p) give four equations for s, t, p and k, solved exactly (side_view_geometry).
+   turned by any p) give four equations for s, t, p and k, solved exactly (side_view_geometry).
 2. Plate dishes are modelled as z = h (1 - r^p) over their footprint (p = 2 a paraboloid heap, larger p a
    flatter-topped slab). For a phone 30-55 cm away (perspective included; the focal length cancels with the card's
    scale), the peak height h is searched for that makes the dish span as many pixels as its box in the side photo.
@@ -27,12 +27,16 @@ from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 from itertools import product
 import math
 
+import numpy as np
+
 from .rough_volume import FOOD_TEMPLATES, GENERIC_TEMPLATES, PLATE_FILL, _box, cm_per_px
 
 D = Decimal
 CARD_LONG_CM, CARD_SHORT_CM = 8.56, 5.398
 ELEVATION_LIMITS_DEG = (12.0, 50.0)  # flatter: the card is a sliver; steeper: height barely shows (or a top view)
 ANGLE_TOLERANCE_DEG = 2.0
+PHONE_FOCAL = 0.75                   # focal length / long side of the photo: a phone's main camera (26 mm equivalent)
+ANGLE_MISFIT = 0.15                  # what an impossible camera angle costs a reading in marked_card_geometry
 SCALE_TOLERANCE = 0.04               # the card and the dish are not exactly the same distance from the camera
 BOX_TOLERANCE = (0.03, 4.0)          # side-photo box edges: +-3% of the box height, at least +-4 px
 # Plate dishes are modelled as z = h (1 - r^p) over their footprint: p = 2 is a paraboloid heap (mean height h / 2),
@@ -71,45 +75,89 @@ def _points(card):
     return None
 
 
+def _flat_card(points):
+    """(cm per px, camera elevation, turn) of a card lying flat, from its corners in card order; angles in degrees.
+
+    Locally the table projects affinely: a table direction (X across, Y away) lands at ((X + k Y) / s, -Y sin t / s)
+    in the photo (image y down), where k is the lean that perspective gives depth lines away from the photo's middle.
+    With the card turned by p, its long edge (8.56 cm) and short edge (5.398 cm, far side to near side), divided by
+    their lengths, land at
+        (a, b) = (cos p + k sin p, -sin p sin t) / s      (c, d) = (sin p - k cos p, cos p sin t) / s
+    four equations for s, t, p and k:  tan p = -b / d,  1 / s = a cos p + c sin p,  sin t = s |(b, d)|. They hold
+    whichever way the card lies, also with a short side or its top edge towards the camera (d is then 0 or negative).
+    A turn and a lean are told apart, so an off-centre card does not bias the scale.
+    """
+    tl, tr, br, bl = points
+    a, b = ((tr[i] - tl[i] + br[i] - bl[i]) / 2 / CARD_LONG_CM for i in (0, 1))
+    c, d = ((bl[i] - tl[i] + br[i] - tr[i]) / 2 / CARD_SHORT_CM for i in (0, 1))
+    turn = math.atan2(-b, d)
+    inverse_scale = a * math.cos(turn) + c * math.sin(turn)
+    if inverse_scale <= 0:  # mirrored, or not an outline at all
+        raise ValueError('invalid_side_card')
+    scale = 1 / inverse_scale
+    elevation = math.asin(min(1.0, scale * math.hypot(b, d)))
+    return scale, math.degrees(elevation), math.degrees(turn)
+
+
 def side_view_geometry(card):
     """{'cm_per_px', 'elevation_deg', 'azimuth_deg', 'card_source'} from the card in the side photo.
 
     card: the outline [[x, y]] * 4 in card order (TL, TR, BR, BL: TL->TR is a long edge, as the card finder returns
     it), or an axis-aligned box [x0, y0, x1, y1] drawn by hand, in which case the long side is assumed to face the
-    camera. Raises ValueError('side_photo_angle_out_of_range') outside ELEVATION_LIMITS_DEG.
+    camera. Raises ValueError('side_photo_angle_out_of_range') outside ELEVATION_LIMITS_DEG; a card held up or leaning
+    ends there too, because the angle can only be read off a card that lies flat on the table.
     """
-    points = _points(card)
-    if points is not None:
-        tl, tr, br, bl = points
-        a, b = ((tr[0] - tl[0] + br[0] - bl[0]) / 2, (tr[1] - tl[1] + br[1] - bl[1]) / 2)  # long edges
-        c, d = ((bl[0] - tl[0] + br[0] - tr[0]) / 2, (bl[1] - tl[1] + br[1] - tr[1]) / 2)  # short edges
-        source = 'outline'
-    else:
+    points, source = _points(card), 'outline'
+    if points is None:
         try:
             width, height = (float(v) for v in _box(card, 'invalid_side_card'))
         except ValueError:
             raise ValueError('invalid_side_card') from None
-        a, b, c, d = width, 0.0, 0.0, height
-        source = 'box'
-    # Locally the table projects affinely: a table direction (X across, Y away) lands at ((X + k Y) / s, -Y sin t / s)
-    # in the photo (image y down), where k is the lean that perspective gives depth lines away from the photo's middle.
-    # With the card turned by p, its long edge (8.56 cm) and short edge (5.398 cm, far side to near side) land at
-    #     (a, b) = L / s (cos p + k sin p, -sin p sin t)      (c, d) = W / s (sin p - k cos p, cos p sin t)
-    # four equations for s, t, p and k:  tan p = -(b / L) / (d / W),  s = 1 / ((a / L) cos p + (c / W) sin p),
-    # sin t = d s / (W cos p). A turn and a lean are told apart, so an off-centre card does not bias the scale.
-    if d <= 0:
-        raise ValueError('invalid_side_card')
-    turn = math.atan2(-b / CARD_LONG_CM, d / CARD_SHORT_CM)
-    inverse_scale = (a / CARD_LONG_CM) * math.cos(turn) + (c / CARD_SHORT_CM) * math.sin(turn)
-    if inverse_scale <= 0:
-        raise ValueError('invalid_side_card')
-    scale = 1 / inverse_scale
-    sin_t = min(1.0, d * scale / (CARD_SHORT_CM * math.cos(turn)))
-    elevation = math.degrees(math.asin(sin_t))
+        points, source = [(0.0, 0.0), (width, 0.0), (width, height), (0.0, height)], 'box'
+    scale, elevation, turn = _flat_card(points)
     if not ELEVATION_LIMITS_DEG[0] <= elevation <= ELEVATION_LIMITS_DEG[1]:
         raise ValueError('side_photo_angle_out_of_range')
-    return {'cm_per_px': scale, 'elevation_deg': elevation, 'azimuth_deg': math.degrees(turn),
-            'card_source': source}
+    return {'cm_per_px': scale, 'elevation_deg': elevation, 'azimuth_deg': turn, 'card_source': source}
+
+
+def _perspective_misfit(card, size):
+    """0 when four corners are a photo of a card with its long side first; larger the less they can be one.
+
+    The part of the card farther away looks smaller. So the map from the card (cm) to the photo, seen through a
+    phone's main camera, has to turn the card's two directions into two equally long ones at right angles; taken the
+    wrong way round, the card would have to lie at another angle, and the far side would be smaller than it is.
+    """
+    focal, rows, seen = PHONE_FOCAL * max(size), [], []
+    outline = ((0, 0), (CARD_LONG_CM, 0), (CARD_LONG_CM, CARD_SHORT_CM), (0, CARD_SHORT_CM))
+    for (u, v), corner in zip(outline, card):
+        x, y = ((corner[i] - size[i] / 2) / focal for i in (0, 1))
+        rows += [[u, v, 1, 0, 0, 0, -u * x, -v * x], [0, 0, 0, u, v, 1, -u * y, -v * y]]
+        seen += [x, y]
+    try:
+        m = np.linalg.solve(np.array(rows, float), np.array(seen, float))
+    except np.linalg.LinAlgError:
+        raise ValueError('invalid_side_card') from None
+    along, across = m[[0, 3, 6]], m[[1, 4, 7]]
+    lengths = np.linalg.norm(along), np.linalg.norm(across)
+    return math.hypot(math.log(lengths[0] / lengths[1]), along @ across / (lengths[0] * lengths[1]))
+
+
+def marked_card_geometry(card, size):
+    """side_view_geometry for four corners marked by hand, which do not say which side of the card is the long one.
+
+    card: the corners clockwise; size: (width, height) of the photo they were marked on. Both readings are tried and
+    the one that fits the perspective is taken, so a card held up is not mistaken for one lying the other way round.
+    The clicks are a few pixels off, hence a reading with an impossible camera angle has to fit clearly better.
+    """
+    points = _points(card)
+    if points is None:
+        raise ValueError('invalid_side_card')
+
+    def misfit(reading):
+        possible = ELEVATION_LIMITS_DEG[0] <= _flat_card(reading)[1] <= ELEVATION_LIMITS_DEG[1]
+        return _perspective_misfit(reading, size) + (0 if possible else ANGLE_MISFIT)
+
+    return side_view_geometry(min((points, [*points[1:], points[0]]), key=misfit))
 
 
 def _side_box(box):

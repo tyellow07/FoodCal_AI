@@ -18,10 +18,12 @@ from PIL import Image
 
 from src.evaluation import multi_view_sim as sim
 from src.portion.card_locator import SIDE_SQUASHES, load_card_reference, locate_card
-from src.portion.multi_view import (CARD_LONG_CM, CARD_SHORT_CM, footprint_depth, multi_view_volume, peak_height,
+from src.portion.multi_view import (CARD_LONG_CM, CARD_SHORT_CM, footprint_depth, marked_card_geometry,
+                                    multi_view_volume, peak_height,
                                     plate_extent, side_view_geometry)
 from src.portion.rough_volume import rough_volume
 from src.ui import theme
+from src.ui.corner_picker import corners_in_card_order
 from src.ui.portions import portion_rows
 from tests.test_card_locator import LOGO_W_CM, card_image, photo_with_card, synthetic_logo
 from tests.test_gemini_vision import FakeClient, reply
@@ -43,11 +45,36 @@ def affine_card(scale, elevation_deg, turn_deg=0.0, lean=0.0, origin=(1000.0, 15
 
 class CardGeometryTests(unittest.TestCase):
     def test_scale_and_angle_whatever_the_turn_and_lean(self):
-        for elevation, turn, lean in ((25, 0, 0), (25, 20, 0), (40, -30, 0.2), (18, 10, -0.3)):
+        """Any side of the flat card may face the camera: short sides (90, -90) and the top edge (180) too."""
+        for elevation, turn, lean in ((25, 0, 0), (25, 20, 0), (40, -30, 0.2), (18, 10, -0.3), (25, 90, 0.1),
+                                      (20, 93, -0.4), (30, 135, 0.3), (25, 180, 0.2), (35, -90, -0.1), (22, -150, 0)):
             g = side_view_geometry(affine_card(0.02, elevation, turn, lean))
             self.assertAlmostEqual(g['elevation_deg'], elevation, places=6)
             self.assertAlmostEqual(g['cm_per_px'], 0.02, places=9)
-            self.assertAlmostEqual(g['azimuth_deg'], turn, places=6)
+            self.assertAlmostEqual(math.cos(math.radians(g['azimuth_deg'] - turn)), 1, places=9)
+
+    def test_a_card_held_up_is_refused(self):
+        """Upright in the hand it keeps its shape instead of being squashed: no camera angle can be read off it."""
+        for card in ([[190, 990], [170, 400], [550, 400], [570, 950]], [[200, 300], [1060, 320], [1050, 850], [190, 830]]):
+            with self.assertRaisesRegex(ValueError, 'side_photo_angle_out_of_range'):
+                side_view_geometry(card)
+            for first in range(4):  # clicked corners: any of them can come first
+                with self.assertRaisesRegex(ValueError, 'side_photo_angle_out_of_range'):
+                    marked_card_geometry(card[first:] + card[:first], (2048, 1152))
+
+    def test_corners_marked_by_hand_whichever_way_the_card_lies(self):
+        """Clicked corners do not say which side is the long one; seen from the side, it often looks shorter."""
+        cam = sim.side_camera(25, 42)
+        for x in (-11.0, 9.0):
+            for turn in range(0, 180, 15):
+                corners = sim.project(sim.card_corners((x, 1.0), turn), cam)
+                marked = corners_in_card_order([list(corners[i]) for i in (2, 0, 3, 1)], side=True)
+                g = marked_card_geometry(marked, sim.IMAGE)
+                self.assertAlmostEqual(g['elevation_deg'], 24, delta=3, msg=(x, turn))
+        with self.assertRaisesRegex(ValueError, 'invalid_side_card'):
+            marked_card_geometry([[0, 0], [10, 0]], sim.IMAGE)
+        with self.assertRaisesRegex(ValueError, 'invalid_side_card'):
+            marked_card_geometry([[5, 5]] * 4, sim.IMAGE)
 
     def test_hand_drawn_box_assumes_the_long_side_faces_the_camera(self):
         g = side_view_geometry([100, 200, 100 + 856, 200 + 260])

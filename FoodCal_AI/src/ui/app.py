@@ -40,7 +40,7 @@ from src.ui.corner_picker import box_picker, corner_picker
 from src.ui.grams_field import STEP_GRAMS, grams_field, typed_grams
 from src.ui.photo_labels import COLORS, labelled_photo
 from src.ui.result_image import save_button
-from src.portion.multi_view import side_view_geometry
+from src.portion.multi_view import marked_card_geometry, side_view_geometry
 from src.portion.nutrition_model import (COOKING_METHODS, INGREDIENTS, add_nutrients, empty_nutrients, macros_for_grams,
                                          nutrients_for_grams)
 from src.portion.rough_volume import FOOD_TEMPLATES, cm_per_px
@@ -794,7 +794,8 @@ def run_side_view(card, source, items, key):
     store the outcome."""
     side = {'card': card, 'card_source': source}
     try:
-        geometry = side_view_geometry(card)
+        geometry = (marked_card_geometry(card, st.session_state['side_photo']['size']) if source == 'manual' else
+                    side_view_geometry(card))
     except ValueError as error:
         angle = str(error).split(':')[0] == 'side_photo_angle_out_of_range'
         side['error'] = 'side_angle' if angle else 'side_bad_box'

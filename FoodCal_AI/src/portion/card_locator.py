@@ -71,9 +71,9 @@ def order_card_corners(points, first='long'):
     """Four corners (any order, e.g. as clicked) in card order: clockwise on screen, so TL->TR is the first edge.
 
     first='long': the first edge is a long one, starting at the corner nearest the photo's top left (top photos,
-    where the card keeps its shape). first='level': the first edge is the top one of the most level pair, as for a
-    hand-drawn box in a side photo, where the squash can make the long side look short; multi_view.side_view_geometry
-    then takes it as the long side facing the camera.
+    where the card keeps its shape). first='level': the first edge is the top one of the most level pair, for a side
+    photo, where the squash can make the long side look short; multi_view.marked_card_geometry then works out which
+    side it is.
     """
     pts = np.array(points, float).reshape(4, 2)
     centre = pts.mean(0)

@@ -22,7 +22,7 @@ NOTES = {
     'no_shape_template': '這道菜還沒有形狀模板，請自己填重量',
     'kcal_missing': '食材表裡還沒有，沒算進合計',
     'composition_partly_unknown': '有些成分不在食材表裡，熱量只算認得的部分',
-    'side_photo_angle_out_of_range': '側面照的角度不對（要從桌面上方約 15–35 度拍），這道菜仍用單張照片估',
+    'side_photo_angle_out_of_range': '從側面照算不出拍攝角度（卡片要平放，從桌面上方約 20–35 度拍），這道菜仍用單張照片估',
     'side_container_box_missing': '側面照沒有框到整個碗或杯子，這道菜仍用單張照片估',
     'side_height_not_measurable': '側面照量不出這道菜的高度，仍用單張照片估',
     'side_bowl_not_measurable': '側面照量不出碗或杯子的深度，仍用單張照片估',

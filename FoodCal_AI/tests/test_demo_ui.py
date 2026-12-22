@@ -255,7 +255,7 @@ class StreamlitOfflineTests(unittest.TestCase):
     def test_homepage_has_three_steps_and_collapsible_faq_and_privacy(self):
         app = self.app()
         self.assertFalse(app.exception)
-        self.assertTrue(any('平放比例尺卡片拍俯視照' in m.value and '選配 15–35° 側面照' in m.value
+        self.assertTrue(any('平放比例尺卡片拍俯視照' in m.value and '選配 20–35° 側面照' in m.value
                             and '查看熱量與微調重量' in m.value for m in app.markdown))
         labels = [e.label for e in app.expander]
         self.assertEqual(labels, ['常見問題（FAQ）', '估算原則與隱私保護說明'])
@@ -393,7 +393,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         app = self.photo_app()
         self.assertFalse(app.expander)  # nothing a user needs is folded away
         self.assertEqual(len(self.side_box(app)), 1)
-        self.assertTrue(any('15–35 度' in m.value for m in app.markdown))  # tucked cleanly in compact side tip
+        self.assertTrue(any('20–35 度' in m.value and '不要拿在手上' in m.value for m in app.markdown))  # the side tip
         self.side_box(app)[0].set_value(('side.png', image_bytes(), 'image/png')).run()
         self.assertFalse(app.exception)
         self.assertEqual(app.session_state['side_photo']['name'], 'side.png')
@@ -428,6 +428,39 @@ class StreamlitOfflineTests(unittest.TestCase):
         app.session_state['side_card_' + tag] = {'corners': [[60, 300], [420, 290], [470, 360], [20, 370]]}
         app.run()
         self.assertFalse(next(b for b in app.button if b.label == '用這四個角繼續 →').disabled)
+
+    def analysed_side(self, card, **answer):
+        """The page after 分析側面照 on a side photo where the finder sees card; (app, the request to Gemini)."""
+        app = self.photo_app()
+        app.secrets['GEMINI_API_KEY'] = 'test-key'
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app).run()
+        self.side_box(app)[0].set_value(('side.png', image_bytes(), 'image/png')).run()
+        found = {'quad': card, 'method': 'card_back', 'inliers': 99} if card else None
+        with patch('src.portion.card_locator.find_card', return_value=found), \
+                patch('src.detection.gemini_vision.gemini_clients', return_value=[]), \
+                patch('src.detection.gemini_vision.recognize_side_view', return_value=answer) as request:
+            next(b for b in app.button if b.label == '分析側面照 →').click().run()
+        self.assertFalse(app.exception)
+        return app, request
+
+    def test_card_held_up_in_the_side_photo_is_said_so(self):
+        """Found, but upright in the hand: say what is wrong with it, not that it was not found; nothing is sent."""
+        app, request = self.analysed_side([[60, 420], [50, 100], [250, 100], [260, 410]])
+        request.assert_not_called()
+        self.assertTrue(any('平放在桌上' in e.value and '拿在手上' in e.value for e in app.error))
+        self.assertFalse(any('沒有自動找到' in i.value for i in app.info))
+        self.assertFalse([b for b in app.button if b.label == '用這四個角繼續 →'])
+        self.assertTrue([b for b in app.button if b.label == '刪除並換一張側面照'])
+
+    def test_flat_card_with_its_short_side_to_the_camera_is_measured(self):
+        """Seen from 25 degrees up, the card lying lengthwise away from the camera."""
+        app, request = self.analysed_side([[100, 400], [100, 310], [235, 310], [235, 400]], notes='', model='test-model',
+                                          latency_s=1, boxes={'G1': {'food': [250, 200, 450, 330], 'container': None}})
+        request.assert_called_once()
+        self.assertFalse(app.error)
+        self.assertAlmostEqual(app.session_state['side']['geometry']['elevation_deg'], 25, delta=1)
+        self.assertTrue([b for b in app.button if b.label == '刪除側面照'])
 
     def test_tools_are_buttons_under_the_photo(self):
         app = self.photo_app()
