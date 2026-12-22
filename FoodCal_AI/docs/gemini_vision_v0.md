@@ -136,3 +136,10 @@
 
 網頁另外修正：Gemini 沒找到食物、或全部「暫時取消」時，營養區原本寫「辨識後，熱量和營養素會顯示在這裡」
 （沒有學生證時寫「還沒有學生證」），兩者都不對；現在寫「沒有要算的食物」並指向照片下面加菜的按鈕（`nut.reason_no_food`，六種語言）。
+
+## 11. 蔬菜（2026-12-23）
+
+- 食材清單多了 55 種蔬菜、菇類和海藻（`docs/nutrition_model_v0.md` 第 11 節），提示詞自動列出。
+- 加一句：看得出是哪種菜或菇就選那一項（例如 cabbage、cauliflower、water_spinach、luffa、king_oyster_mushroom），否則用
+  leafy_vegetable、gourd_vegetable、mushroom；乾的海苔片是 nori，湯裡的海藻是 wakame 或 kelp。
+- 這次沒有用真的照片測 Gemini；第一次實測時，要看它分不分得出相近的葉菜。

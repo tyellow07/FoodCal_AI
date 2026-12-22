@@ -119,7 +119,9 @@ Then list the foods (foods), every visible ingredient of those dishes, each with
   cubes you can see as ice and the pearls as tapioca_pearls; a shop milk tea is milk_tea unless it is labelled 鮮奶
   (fresh milk). Pick a meat's cut or organ when you can tell it (pork_jowl, beef_brisket, chicken_gizzard), otherwise
   the plain chicken, pork, beef or duck. Likewise pick the fish or seafood when you can tell it (tilapia, saury,
-  salmon_sashimi, oyster, crab_stick), otherwise the plain fish, shrimp or squid. Keys:
+  salmon_sashimi, oyster, crab_stick), otherwise the plain fish, shrimp or squid. Likewise name the vegetable or
+  mushroom when you can tell it (cabbage, cauliflower, water_spinach, luffa, king_oyster_mushroom), otherwise
+  leafy_vegetable, gourd_vegetable or mushroom; dry seaweed sheets are nori, seaweed in soup is wakame or kelp. Keys:
 {chr(10).join(f'  {key} = {INGREDIENTS[key][0]}' for key in sorted(INGREDIENTS))}
 - cooking_method: how this ingredient is cooked in its dish's usual recipe (the recipe above), checked against what
   you see (照燒 is sweet_sauce, 白切 is boiled_or_steamed, 滷 is braised); one of the keys below. Plain rice is none.

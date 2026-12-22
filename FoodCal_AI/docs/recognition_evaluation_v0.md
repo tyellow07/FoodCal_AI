@@ -49,7 +49,7 @@
 | `dish_id` | ✓ | 這張照片裡的菜色編號，1、2、3… |
 | `name` | ✓ | 正確菜名，用攤位會寫的名字（例：滷雞腿、炒高麗菜） |
 | `aliases` | | 也算對的其他叫法，用 `;` 分隔（例：高麗菜;炒青菜）。要在看 Gemini 結果**之前**寫好 |
-| `ingredients` | | 看得到的食材，用食材表的 key、`;` 分隔（例：`leafy_vegetable;carrot`），打錯會報錯 |
+| `ingredients` | | 看得到的食材，用食材表的 key、`;` 分隔（例：`cabbage;carrot`），打錯會報錯。看得出是哪一種菜、肉、魚就寫那一種，看不出來才寫 `leafy_vegetable` 這類總稱（Gemini 的提示詞也這樣要求） |
 | `x_min`…`y_max` | | 菜色的框（轉正後的原圖像素）。四格要嘛全填、要嘛全空 |
 | `image_width`、`image_height` | 有框時 | 標框用的圖片寬高（`template` 已填好） |
 
