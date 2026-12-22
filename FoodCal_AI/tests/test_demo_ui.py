@@ -779,27 +779,26 @@ class StreamlitOfflineTests(unittest.TestCase):
             app = self.key_app(shared='shared-key')
             app.checkbox(key='gemini_consent').check().run()
             quad = [[20, 20], [180, 20], [180, 121], [20, 121]]
-            with patch('src.portion.card_locator.load_card_features', side_effect=[[], ['features']]) as load, \
+            with patch('src.portion.card_locator.load_card_designs', return_value=[]), \
+                    patch('src.portion.card_locator.load_card_features', return_value=['features']) as load, \
                     patch('src.portion.card_locator.find_card', return_value={'quad': quad, 'method': 'card_back'}) as find:
                 self.recognise_with(app, return_value={'items': [], 'model': 'm', 'latency_s': 1, 'usage': {}})
         self.assertFalse(app.exception)
-        self.assertEqual([str(c.args[0]) for c in load.call_args_list][0], '/etc/secrets/card_features.txt')
-        self.assertEqual(load.call_count, 2)  # and stops at the first place that has them
+        self.assertTrue(load.call_args.args[0].is_file())  # it comes with the code
         self.assertEqual(find.call_args.args[2], ['features'])
         self.assertEqual(app.session_state['card_box'], quad)
 
     def test_an_unreadable_card_file_is_for_the_log_and_the_team_not_for_a_diner(self):
         from src.ui import app as page
         broken = ValueError('card_features_invalid: card_features.txt, 12 bytes, JSONDecodeError: cut off')
-        places = [broken, PermissionError(13, 'Permission denied'), []]
         with patch.object(page, 'load_card_reference', return_value=None), \
-                patch.object(page, 'load_card_designs', return_value=[]), \
-                patch.object(page, 'load_card_features', side_effect=places), \
+                patch.object(page, 'load_card_designs', side_effect=PermissionError(13, 'Permission denied')), \
+                patch.object(page, 'load_card_features', side_effect=broken), \
                 patch.object(page.st, 'warning') as shown, self.assertLogs('foodcal', 'WARNING') as log:
             self.assertEqual(page.card_references(), (None, []))
         shown.assert_not_called()
-        self.assertIn('12 bytes', log.output[0])
-        self.assertIn('Permission denied', log.output[1])
+        self.assertIn('Permission denied', log.output[0])
+        self.assertIn('12 bytes', log.output[1])
         with patch('src.portion.card_locator.load_card_reference', return_value=None), \
                 patch('src.portion.card_locator.load_card_designs', return_value=[]), \
                 patch('src.portion.card_locator.load_card_features', side_effect=lambda path: (_ for _ in ()).throw(broken)):

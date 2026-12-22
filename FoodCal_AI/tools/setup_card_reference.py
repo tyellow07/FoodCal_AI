@@ -13,8 +13,8 @@ the strip that holds the card number and check code painted over, so the number 
 adds another class year's card back as card_back_<name>.png without touching the logo.
 
 Every run also writes card_features.txt: the feature points of all card backs set up so far, as text without any
-picture. Another computer or the public site finds the card with that file alone (app.CARD_FEATURES). --features
-only rewrites it.
+picture. Copied to src/portion/card_features.txt and committed, it is all that another computer or the public site
+needs to find the card (app.CARD_FEATURES). --features only rewrites it.
 """
 import argparse
 import json

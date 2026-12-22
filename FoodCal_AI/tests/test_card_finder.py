@@ -153,6 +153,17 @@ class CardFinderTests(unittest.TestCase):
             self.assertEqual(found['design'], name)
             self.assert_quad(found, corners, 'card_back')
 
+    def test_the_features_file_in_the_public_repo(self):
+        """Both campus card backs, as numbers only, and not one point from the strip with the card number."""
+        path = Path(__file__).parents[1] / 'src/portion/card_features.txt'
+        for found in json.loads(path.read_text(encoding='utf-8'))['designs']:
+            self.assertEqual(set(found), {'name', 'size', 'points', 'step', 'descriptors'})
+        designs = load_card_features(path)
+        self.assertEqual([d['name'] for d in designs], ['card_back', 'card_back_green'])
+        for d in designs:
+            self.assertEqual((d['size'], d['descriptors'].shape), ((DESIGN_WIDTH_PX, DESIGN_H), (len(d['points']), 128)))
+            self.assertLess(d['points'][:, 1].max(), NUMBER_STRIP_TOP * DESIGN_H)
+
     def test_a_features_file_written_before_the_steps_still_works(self):
         text = json.loads(card_features_text(self.designs))
         for d in text['designs']:

@@ -32,7 +32,7 @@
   - 2026-12-22：改了克數就馬上重算（`docs/demo_ui_v0.md`「改了克數就重算」）：不用按 Enter，沒找到卡片時填一道算一道，並寫明還有哪些菜沒算進去。
   - 2026-12-22：結果可以存成一張圖留紀錄（`docs/demo_ui_v0.md`「結果存成圖片」）：日期、熱量、三大營養素、照片和每道菜；由瀏覽器畫，學生證會蓋住。
   - 2026-12-22：綠色的學生證背面也找得準（`docs/rough_volume_estimation_v0.md` 第 9 節「兩種卡背」）：以前只設定了灰色那種，綠色卡的外框會往下偏。
-  - 2026-12-22：沒有卡背圖片的電腦（線上版、組員的電腦）也能自動找比例尺卡片：只要一個文字特徵檔 `card_features.txt`，不含圖片和卡號（`docs/rough_volume_estimation_v0.md` 第 9 節）；線上版從按下開始到看到結果少等約三分之一（`docs/demo_ui_v0.md`「線上版自動找卡片、等待時間縮短」）。
+  - 2026-12-22：沒有卡背圖片的電腦（線上版、組員的電腦）也能自動找比例尺卡片：靠 Git 裡的文字特徵檔 `src/portion/card_features.txt`，不含圖片和卡號（`docs/rough_volume_estimation_v0.md` 第 9 節）；線上版從按下開始到看到結果少等約三分之一（`docs/demo_ui_v0.md`「線上版自動找卡片、等待時間縮短」）。
   - 2026-12-22：線上版修正（`docs/demo_ui_v0.md` 2026-12-22 的各節）：手機照片不再讓網站當掉、支援 iPhone 的 HEIC、拿掉體驗模式；照片上的菜名改由瀏覽器畫（線上的 Linux 沒有中文字型），手機上可以用點的框食物，手機和平板版面整理。
   - 2026-11-20：網頁辨識改用 Google Gemini 免費 API（`docs/gemini_vision_v0.md`）；YOLO 與 Claude（`docs/claude_vision_v0.md`）先放棄，程式保留。
   - 2026-11-20：網頁改用粗估份量（`docs/rough_volume_estimation_v0.md`）：自動找學生證背面的悠遊卡 logo（設定：`python -m tools.setup_card_reference`），找不到再手動框，用學生證當比例尺，依形狀模板估體積，再乘上密度表的密度；可以手動加菜、自己填重量；密度與熱量表放在 `data/food_reference/food_reference.csv`（格式見 `docs/examples/food_reference_template.csv`）。

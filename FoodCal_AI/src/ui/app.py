@@ -58,10 +58,9 @@ PER_PHOTO_KEYS = ('result', 'preview', 'card_box', 'card_source', 'card_auto', '
 SAMPLE_NAMES = ('campus_buffet', 'white_rice')  # sample photo stems with a name in messages.py (sample.<stem>)
 FOOD_REFERENCE_PATH = ROOT / 'data/food_reference/food_reference.csv'
 CARD_REFERENCE_DIR = ROOT / 'data/card_reference'
-# Where a computer without the card's pictures looks for its features (tools/setup_card_reference.py): a secret file
-# of the public site's host (Render puts them in both of the first two places), then a file kept with the code.
-CARD_FEATURES = (Path('/etc/secrets/card_features.txt'), ROOT / 'card_features.txt',
-                 ROOT / 'src/portion/card_features.txt')
+# Both campus card backs as feature points, without a picture or a card number (tools/setup_card_reference.py): what
+# computers without the card's pictures go by, the public site among them.
+CARD_FEATURES = ROOT / 'src/portion/card_features.txt'
 SAMPLES_DIR = ROOT / 'data/samples'  # optional local sample photos (Git-ignored)
 OWN_KEY = 'own_api_key'  # session state only: the visitor's own Gemini key is never written anywhere
 KEY_ERRORS = ('gemini_key_invalid', 'gemini_quota_exceeded', 'gemini_model_unavailable')  # another key can help
@@ -119,14 +118,14 @@ def language_picker():
 def card_files():
     """(logo template or None, card-back designs, what could not be read) for automatic card finding.
 
-    The designs come from the first place that has any: this computer's pictures of the card, then CARD_FEATURES.
+    The designs come from this computer's pictures of the card, else from CARD_FEATURES.
     """
     reference, designs, problems = None, [], []
     try:
         reference = load_card_reference(CARD_REFERENCE_DIR)
     except (ValueError, OSError) as error:
         problems.append(str(error))
-    for load, place in ((load_card_designs, CARD_REFERENCE_DIR), *((load_card_features, p) for p in CARD_FEATURES)):
+    for load, place in ((load_card_designs, CARD_REFERENCE_DIR), (load_card_features, CARD_FEATURES)):
         try:
             designs = load(place)
         except (ValueError, OSError) as error:
