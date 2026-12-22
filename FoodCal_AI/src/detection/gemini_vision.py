@@ -18,6 +18,7 @@ Free-tier terms let Google use submitted content to improve its products, with h
 before the user agrees. Keys come from the caller (the visitor's own key typed on the page, else Streamlit
 secrets), never from this module or the repo; only a hash of a key is kept, to remember its model order.
 """
+from functools import lru_cache
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -179,6 +180,13 @@ def gemini_clients(api_key):
     # One attempt per model: the page moves on to the next model itself instead of waiting on SDK retries.
     options = types.HttpOptions(timeout=PER_MODEL_TIMEOUT_MS, retry_options=types.HttpRetryOptions(attempts=1))
     return [('gemini_api', genai.Client(api_key=api_key, http_options=options))]
+
+
+@lru_cache(maxsize=1)
+def shared_gemini_clients(api_key):
+    """gemini_clients for the page's own key: one set for all visitors, as each set takes 1.5 MB. Never for a key a
+    visitor typed, which must not outlive their visit."""
+    return gemini_clients(api_key)
 
 
 def _thinking(model, types):

@@ -18,13 +18,17 @@ Every text is in the visitor's language (i18n.py, messages.py), picked at the to
 the browser's language sets the first one. Session state keeps codes, not worded messages, so a switch rewords
 everything already on screen and keeps the photo, grams and consent.
 """
+from importlib import import_module
 import sys
+import threading
 from hashlib import sha256
 from pathlib import Path
 
 # Streamlit executes this file as an entry script, from the documented project root.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import streamlit as st
+from streamlit.runtime.scriptrunner import get_script_run_ctx
+from streamlit.runtime.uploaded_file_manager import UploadedFile
 from src.ui import theme
 from src.ui.adapter import HEAVY_WORK, open_photo, prepare_photo
 from src.ui.explain import dish_name, food_name, ingredient_name, method_name
@@ -38,7 +42,8 @@ from src.portion.nutrition_model import (COOKING_METHODS, INGREDIENTS, add_nutri
                                          nutrients_for_grams)
 from src.portion.rough_volume import FOOD_TEMPLATES, cm_per_px
 from src.detection.claude_vision import RecognitionError
-from src.detection.gemini_vision import gemini_clients, recognize_foods_gemini, recognize_side_view, seal_photo
+from src.detection.gemini_vision import (gemini_clients, recognize_foods_gemini, recognize_side_view, seal_photo,
+                                         shared_gemini_clients)
 
 ROOT = Path(__file__).resolve().parents[2]
 PHOTO_ERRORS = ('invalid_upload_size', 'unsupported_image_signature', 'image_too_large', 'invalid_image_content')
@@ -136,6 +141,11 @@ def gemini_key():
     return key or os.environ.get('GEMINI_API_KEY') or None
 
 
+def clients_for(key):
+    """What sends this visitor's photo to Gemini: shared by everyone who uses the page's key."""
+    return gemini_clients(key) if own_key() else shared_gemini_clients(key)
+
+
 def well_formed_key(text):
     """True for text that can be an API key: printable ASCII without spaces; Google checks the rest."""
     return bool(text) and text.isascii() and text.isprintable() and not any(c.isspace() for c in text)
@@ -184,6 +194,15 @@ def change_photo():
     st.rerun()
 
 
+def forget_upload(uploaded):
+    """Remove an original file from Streamlit's store once the session has what it needs from it. Streamlit would keep
+    it until the tab is closed, and phone photos are 2-6 MB: a class using the public site would fill its 512 MB."""
+    ctx = get_script_run_ctx()
+    remove = getattr(ctx and ctx.uploaded_file_mgr, 'remove_file', None)
+    if remove:
+        remove(session_id=ctx.session_id, file_id=uploaded.file_id)
+
+
 def side_upload_key():
     """Key of the side photo's upload box: new for each top photo, and new again after a side photo is removed."""
     return f"side_upload_{input_tag()}_{st.session_state.get('side_generation', 0)}"
@@ -196,7 +215,7 @@ def stage_side_photo():
     loses its value.
     """
     uploaded = st.session_state.get(side_upload_key())
-    if not uploaded:
+    if not isinstance(uploaded, UploadedFile):  # none, or the mark Streamlit leaves for one already taken
         return
     try:
         staged = prepare_photo(uploaded.getvalue())
@@ -204,6 +223,7 @@ def stage_side_photo():
         staged = {'error': photo_error(error)}
     st.session_state['side_photo'] = {'name': uploaded.name, **staged}
     st.session_state.pop('side', None)
+    forget_upload(uploaded)
 
 
 def remove_side():
@@ -222,11 +242,10 @@ def preview_image(raw):
             preview = prepare_photo(raw)
         except (ValueError, OSError) as error:  # show why instead of crashing the page
             preview = {'error': photo_error(error)}
-        else:
-            photo = st.session_state.get('photo') or {}
-            if photo.get('sha'):  # the original file (up to 20 MB) is not needed any more
-                photo['raw'] = preview['image']
         st.session_state['preview'] = preview
+        photo = st.session_state.get('photo') or {}
+        if photo.get('sha'):  # the original file (up to 20 MB) is not needed any more
+            photo['raw'] = preview.get('image', b'unreadable')
     return preview
 
 
@@ -272,15 +291,15 @@ def start_recognition(raw, key):
     if 'image' not in preview:
         st.session_state['gemini_error'] = preview['error']
         return
-    reference, designs = card_references()
     with st.spinner(t('spin.card')), HEAVY_WORK:
+        reference, designs = card_references()
         image = open_photo(preview['image'])
         card = find_card(image, reference, designs)
         outgoing = seal_photo(image, card['quad'] if card else None)
         del image  # the wait for Gemini is long; keep only the bytes to send
     try:
         with st.spinner(t('spin.gemini')):
-            found = recognize_foods_gemini(outgoing, clients=gemini_clients(key),
+            found = recognize_foods_gemini(outgoing, clients=clients_for(key),
                                            notes_language=NOTES_LANGUAGE[language()])
     except RecognitionError as error:
         st.session_state['gemini_error'] = keyed_error(str(error))
@@ -529,6 +548,15 @@ def key_field():
     st.caption(t('key.help'))
 
 
+def slow_button(label, key, disabled, **options):
+    """The button of work that takes seconds; True in the run that should do that work. The button is off meanwhile:
+    a second press would stop the work and begin it again, which also uses up another Gemini request."""
+    going = st.session_state.pop('going_' + key, False) and not disabled
+    st.button(label, type='primary', key=key, disabled=disabled or going, **options,
+              on_click=lambda: st.session_state.update({'going_' + key: True}))
+    return going
+
+
 def start_card(raw, key):
     """Next to the chosen photo: what starting needs (a key when the page has none, the consent), the start button,
     then what is optional: a side photo, the visitor's own key, another photo."""
@@ -539,7 +567,7 @@ def start_card(raw, key):
     consent = st.checkbox(t('consent.label'), key='gemini_consent')
     st.caption(t('consent.privacy'))
     readable = 'image' in preview_image(raw)
-    if st.button(t('btn.start'), type='primary', disabled=not (readable and consent and key), width='stretch'):
+    if slow_button(t('btn.start'), 'start', not (readable and consent and key), width='stretch'):
         st.session_state.pop('gemini_error', None)
         start_recognition(raw, key)
         st.rerun()
@@ -687,7 +715,7 @@ def run_side_view(card, source, items, key):
         with st.spinner(t('spin.side')):
             with HEAVY_WORK:
                 outgoing = seal_photo(open_photo(st.session_state['side_photo']['image']), _quad(card))
-            found = recognize_side_view(outgoing, dishes, clients=gemini_clients(key),
+            found = recognize_side_view(outgoing, dishes, clients=clients_for(key),
                                         notes_language=NOTES_LANGUAGE[language()])
     except RecognitionError as error:
         side['error'] = keyed_error(str(error))
@@ -698,8 +726,8 @@ def run_side_view(card, source, items, key):
 
 def analyse_side_photo(items, key):
     """Find the card in the side photo, then measure; without a card the side photo waits for a hand-drawn box."""
-    reference, designs = card_references()
     with st.spinner(t('spin.side_card')), HEAVY_WORK:
+        reference, designs = card_references()
         card = find_card(open_photo(st.session_state['side_photo']['image']), reference, designs, side=True)
     if card:
         run_side_view(card['quad'], 'auto', items, key)
@@ -745,13 +773,12 @@ def side_section(items, rows, key):
     if side.get('need_card'):
         st.info(t('side.info_need_card'))
         box = corner_picker(staged['shown'], staged['size'], key='side_card_' + tag, labels=corner_labels(), side=True)
-        if st.button(t('btn.side_card_go'), type='primary', disabled=box is None or not (consent and key),
-                     key='side_card_go_' + tag):
+        if slow_button(t('btn.side_card_go'), 'side_card_go_' + tag, box is None or not (consent and key)):
             run_side_view(box, 'manual', items, key)
             st.rerun()
     elif side.get('error') != 'side_angle':  # a wrong angle needs a new photo, not another try
-        if st.button(t('btn.side_retry') if side.get('error') else t('btn.side_go'), type='primary',
-                     disabled=not (consent and key), key='side_go_' + tag):
+        if slow_button(t('btn.side_retry') if side.get('error') else t('btn.side_go'), 'side_go_' + tag,
+                       not (consent and key)):
             analyse_side_photo(items, key)
             st.rerun()
 
@@ -767,12 +794,10 @@ def side_result(items, rows, side, photo):
                              'bounding_box': dict(zip(('x_min', 'y_min', 'x_max', 'y_max'), seen['food']))})
         else:
             unseen.append(name)
-    left, right = st.columns([1, 1.15], gap='medium')
-    with left:
-        labelled_photo(photo['shown'], photo['size'], numbered, key='side_labels', alt=t('side.name'))
-    right.markdown(theme.side_table(rows), unsafe_allow_html=True)
+    labelled_photo(photo['shown'], photo['size'], numbered, key='side_labels', alt=t('side.name'))
+    st.markdown(theme.side_table(rows), unsafe_allow_html=True)  # as wide as the card: the names need the room
     if unseen:
-        right.caption(t('side.unseen', names=join(unseen)))
+        st.caption(t('side.unseen', names=join(unseen)))
 
 
 def dev_mode():
@@ -797,10 +822,11 @@ def photo_bytes():
     drawn loses its value). Per-photo state resets when the photo changes.
     """
     uploaded = st.session_state.get(f"upload_{st.session_state.get('upload_generation', 0)}")
-    if uploaded:
+    if isinstance(uploaded, UploadedFile):  # else none, or the mark Streamlit leaves for one already taken
         data = uploaded.getvalue()
         st.session_state['photo'] = {'raw': data, 'name': uploaded.name, 'source': 'upload',
                                      'sha': sha256(data).hexdigest()}
+        forget_upload(uploaded)
     photo = st.session_state.get('photo')
     raw = photo['raw'] if photo else None
     if raw:
@@ -851,6 +877,15 @@ def show_what_changed(result):
     st.html(f'<script>/* {input_tag()} {bool(result)} {mode} */ {place};</script>', unsafe_allow_javascript=True)
 
 
+@st.cache_resource(show_spinner=False)
+def load_gemini_early():
+    """Once per server: load Google's package while the first visitor still chooses a photo. That takes over ten seconds
+    on the public site's small server, which would otherwise add to the wait after the start button."""
+    timer = threading.Timer(3, import_module, ['google.genai'])
+    timer.daemon = True
+    timer.start()
+
+
 def main():
     set_language(page_language())
     st.set_page_config(page_title=t('page.title'), page_icon=':material/restaurant:', layout='wide')
@@ -875,6 +910,7 @@ def main():
         upload_stage(key)
         st.markdown(theme.footer(), unsafe_allow_html=True)
         show_what_changed(None)
+        load_gemini_early()
         return
     # Photo chosen or result ready: compact header, no 3-step cards, result summary immediately at top.
     st.markdown(theme.header(compact=True), unsafe_allow_html=True)

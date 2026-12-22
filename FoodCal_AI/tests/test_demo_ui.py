@@ -1,12 +1,14 @@
 """Pure offline UI adapter tests; optional Streamlit AppTest in UI environment."""
 import os
 from copy import deepcopy
+from importlib import import_module
 from io import BytesIO
 from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
 from PIL import Image
+from src.detection.gemini_vision import shared_gemini_clients
 from src.ui.adapter import analyze_upload, decode_upload, MAX_UPLOAD_BYTES
 from src.pipeline.diagnostic_demo import DEFAULT_FIXTURES, run_demo
 from src.portion.nutrition_model import INGREDIENTS
@@ -351,6 +353,39 @@ class StreamlitOfflineTests(unittest.TestCase):
     def side_box(app):
         return [u for u in app.file_uploader if u.label == '側面照（選填）']
 
+    def test_original_files_leave_the_server_once_prepared(self):
+        """Streamlit keeps uploads until the tab is closed; 40 visitors' phone photos would not fit the public site."""
+        from streamlit.runtime.memory_uploaded_file_manager import MemoryUploadedFileManager
+        from streamlit.testing.v1 import AppTest
+        removed, remove = [], MemoryUploadedFileManager.remove_file
+
+        def removing(store, session_id, file_id):
+            removed.append([len(f.data) for f in store.get_files(session_id, [file_id])])
+            remove(store, session_id, file_id)
+            self.assertEqual(store.get_files(session_id, [file_id]), [])
+
+        original = image_bytes() + bytes(300_000)  # like a phone photo: much larger than what the page keeps
+        with patch.object(MemoryUploadedFileManager, 'remove_file', removing):
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1]/'src/ui/app.py'), default_timeout=10).run()
+            app.file_uploader[0].set_value(('lunch.png', original, 'image/png')).run()
+            self.assertEqual(removed, [[len(original)]])
+            self.side_box(app)[0].set_value(('side.png', original, 'image/png')).run()
+            self.assertEqual(removed, [[len(original)]] * 2)
+            app.run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state['photo']['name'], 'lunch.png')
+        for kept in (app.session_state['photo']['raw'], app.session_state['side_photo']['image']):
+            self.assertLess(len(kept), 50_000)
+
+    def test_an_upload_already_taken_is_not_read_again(self):
+        """A quick second event sends the same upload once more, after its file has left the server."""
+        from streamlit.runtime.uploaded_file_manager import DeletedFile
+        app = self.photo_app()
+        app.session_state['upload_0'] = DeletedFile('gone')
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state['photo']['name'], 'lunch.png')
+
     def test_side_photo_can_join_before_the_start_without_opening_anything(self):
         app = self.photo_app()
         self.assertFalse(app.expander)  # nothing a user needs is folded away
@@ -598,12 +633,44 @@ class StreamlitOfflineTests(unittest.TestCase):
 
     def recognise_with(self, app, **gemini):
         """Click start with Gemini and the card finder mocked; returns the gemini_clients mock."""
+        shared_gemini_clients.cache_clear()
         with patch('src.detection.gemini_vision.recognize_foods_gemini', **gemini), \
                 patch('src.detection.gemini_vision.gemini_clients', return_value=[]) as clients, \
                 patch('src.portion.card_locator.load_card_reference', return_value=None), \
                 patch('src.portion.card_locator.load_card_designs', return_value=[]):
             self.start_button(app).click().run()
         return clients
+
+    def test_google_package_loads_while_the_first_visitor_chooses_a_photo(self):
+        import streamlit
+        from streamlit.testing.v1 import AppTest
+        streamlit.cache_resource.clear()
+        self.addCleanup(streamlit.cache_resource.clear)
+        page = str(Path(__file__).resolve().parents[1]/'src/ui/app.py')
+        with patch('threading.Timer') as timer:
+            for _ in range(2):  # two visitors
+                self.assertFalse(AppTest.from_file(page, default_timeout=10).run().exception)
+        self.assertEqual([call.args[1:] for call in timer.call_args_list], [(import_module, ['google.genai'])])
+
+    def test_start_runs_once_per_press(self):
+        """The button is off while Gemini works; the press must not linger and start another request later."""
+        from src.detection.claude_vision import RecognitionError
+        with patch.dict(os.environ, {'GEMINI_API_KEY': ''}):
+            app = self.key_app(shared='shared-key')
+            app.checkbox(key='gemini_consent').check().run()
+            with patch('src.detection.gemini_vision.recognize_foods_gemini',
+                       side_effect=RecognitionError('gemini_service_error')) as ask, \
+                    patch('src.detection.gemini_vision.gemini_clients', return_value=[]), \
+                    patch('src.portion.card_locator.load_card_designs', return_value=[]), \
+                    patch('src.portion.card_locator.load_card_reference', return_value=None):
+                self.start_button(app).click().run()
+                self.assertEqual(ask.call_count, 1)
+                self.assertFalse(self.start_button(app).disabled)  # free again after the error
+                app.run()
+                self.assertEqual(ask.call_count, 1)
+                self.start_button(app).click().run()
+                self.assertEqual(ask.call_count, 2)
+        self.assertFalse(app.exception)
 
     def test_card_features_stand_in_for_missing_pictures(self):
         """The public site has no picture of the card; it finds the card with the features file."""
@@ -632,6 +699,7 @@ class StreamlitOfflineTests(unittest.TestCase):
             clients = self.recognise_with(app, return_value=self.FOUND)
             self.assertFalse(app.exception)
             clients.assert_called_once_with('AIzaOwnKey_123-x')
+            self.assertEqual(shared_gemini_clients.cache_info().currsize, 0)  # a visitor's own key is not kept
             self.assertEqual(app.session_state['result']['key_source'], 'own')
             self.assertTrue(any('（你的金鑰）' in m.value for m in app.markdown))  # inside bottom details expander
             app.run()  # the key box is gone after recognition; the key stays for the side photo

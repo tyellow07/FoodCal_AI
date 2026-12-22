@@ -127,6 +127,7 @@ CSS = """
 .st-key-fc_side_staged [data-testid="stColumn"]:last-child { flex:1 1 auto !important; width:auto !important;
   min-width:0 !important; }
 .st-key-fc_side_staged [data-testid="stImage"] img { height:84px; object-fit:cover; border-radius:8px; }
+.st-key-fc_side_staged .stButton button p { white-space:normal; line-height:1.3; }
 
 /* Language menu pinned top right */
 .st-key-fc_lang { position:fixed; top:.6rem; right:3.4rem; width:13rem !important; z-index:999991; }
@@ -240,8 +241,10 @@ table.fc-table { width:100%; border-collapse:collapse; font-size:16px; margin:0;
 table.fc-table th, table.fc-table td { border-width:0 0 1px; }  /* Streamlit draws every side of a cell */
 .fc-table th { color:var(--fc-muted); font-weight:600; font-size:14px; text-align:right; padding:.45rem .3rem;
                border-bottom:1px solid var(--fc-line); white-space:nowrap; }
-.fc-table th:first-child, .fc-table td:first-child { text-align:left; }
+.fc-table th:first-child, .fc-table td:first-child { text-align:left; min-width:4.5em; }
 .fc-table td { text-align:right; padding:.55rem .3rem; border-bottom:1px solid #ECE8E0; color:var(--fc-ink); font-size:16px; }
+.fc-table td b.fc-range { white-space:nowrap; font-weight:inherit; }  /* 0.8–1.4 stays on one line */
+table.fc-side-table th { white-space:normal; line-height:1.3; vertical-align:bottom; }
 .fc-table td.fc-col-rec { color:var(--fc-warm-ink); font-weight:600; }
 .fc-table tr.total td { font-weight:700; border-bottom:none; padding-top:.65rem; font-size:17px; }
 .fc-empty { color:var(--fc-muted); font-size:15px; padding:1rem 0; line-height:1.55; }
@@ -267,8 +270,9 @@ table.fc-table th, table.fc-table td { border-width:0 0 1px; }  /* Streamlit dra
 /* Portion rows: the grams box and its tick keep one width, the name takes the rest */
 .st-key-fc_recognition [data-testid="stHorizontalBlock"] { flex-wrap:nowrap !important; gap:.6rem !important; }
 .st-key-fc_recognition [data-testid="stColumn"]:first-child { flex:1 1 0 !important; width:auto !important; min-width:0 !important; }
-.st-key-fc_recognition [data-testid="stColumn"]:last-child { flex:0 0 148px !important; width:148px !important;
-  min-width:148px !important; }
+.st-key-fc_recognition [data-testid="stColumn"]:last-child { flex:0 0 152px !important; width:152px !important;
+  min-width:152px !important; }
+.st-key-fc_recognition input[type="number"] { padding-left:10px; padding-right:2px; }  /* room for "約 1250" */
 
 /* Tablets and phones: one column, the photo first */
 @media (max-width: 900px) {
@@ -515,13 +519,14 @@ def side_table(rows):
                f"{grams['low']}–{grams['high']} g" if grams else '—')
         h = row['height_cm']
         measured = t('table.bowl_depth') if row.get('shape') == 'bowl' else t('table.height')
-        body.append(f'<tr><td>{escape(row["name"])}</td><td>{one}</td><td>{escape(two)}</td>'
-                    f'<td>{escape(measured)} {h["low"]}–{h["high"]}</td></tr>')
+        body.append(f'<tr><td>{escape(row["name"])}</td><td><b class="fc-range">{one}</b></td>'
+                    f'<td><b class="fc-range">{escape(two)}</b></td>'
+                    f'<td>{escape(measured)} <b class="fc-range">{h["low"]}–{h["high"]}</b></td></tr>')
     if not body:
         return f'<div class="fc-meta">{escape(t("side.none_measurable"))}</div>'
     head = ''.join(f'<th>{escape(t(key))}</th>' for key in ('table.dish', 'table.top_only', 'table.with_side',
                                                             'table.measured'))
-    return (f'<table class="fc-table"><tr>{head}</tr>' + ''.join(body) +
+    return (f'<table class="fc-table fc-side-table"><tr>{head}</tr>' + ''.join(body) +
             f'</table><div class="fc-meta" style="margin-top:.5rem">{escape(t("side.table_note"))}</div>')
 
 
