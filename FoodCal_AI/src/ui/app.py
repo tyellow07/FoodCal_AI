@@ -38,7 +38,8 @@ from src.ui.portions import LOOKS, left_out, manual_ingredient, note_text, porti
 from src.portion.card_locator import find_card, load_card_designs, load_card_features, load_card_reference
 from src.ui.corner_picker import box_picker, corner_picker
 from src.ui.grams_field import STEP_GRAMS, grams_field, typed_grams
-from src.ui.photo_labels import labelled_photo
+from src.ui.photo_labels import COLORS, labelled_photo
+from src.ui.result_image import save_button
 from src.portion.multi_view import side_view_geometry
 from src.portion.nutrition_model import (COOKING_METHODS, INGREDIENTS, add_nutrients, empty_nutrients, macros_for_grams,
                                          nutrients_for_grams)
@@ -618,15 +619,25 @@ def dishes_shown(items):
     return dishes
 
 
-def row_meta(row, item):
-    """Weight only (or why it cannot be counted yet), keeping the recognition list uncluttered. A typed weight also says
-    what it comes to, right where it was changed: the total is out of sight on a phone."""
+def grams_text(row):
+    """A dish's weight, typed or as a rough range, or why it cannot be counted yet."""
     if row['kcal'] is None:
         return ' · '.join(note_text(code) for code in row['notes'])
     if row['grams_source'] == 'user':
-        hidden = row['hidden_kcal']['mid'] if row['hidden_kcal'] else 0
-        return f"{row['grams']['mid']} g · {row['kcal']['mid'] + hidden} kcal"
+        return f"{row['grams']['mid']} g"
     return t('meta.grams_range', low=row['grams']['low'], high=row['grams']['high'])
+
+
+def dish_kcal(row):
+    """A dish's calories with its cooking oil and sugar; None when it is not counted."""
+    return row['kcal'] and int(row['kcal']['mid'] + (row['hidden_kcal']['mid'] if row['hidden_kcal'] else 0))
+
+
+def row_meta(row):
+    """Weight only, keeping the recognition list uncluttered. A typed weight also says what it comes to, right where it
+    was changed: the total is out of sight on a phone."""
+    typed = row['kcal'] is not None and row['grams_source'] == 'user'
+    return f'{grams_text(row)} · {dish_kcal(row)} kcal' if typed else grams_text(row)
 
 
 def localized_notes(text):
@@ -657,7 +668,7 @@ def recognition_card(result, rows, items):
     for index, (row, item) in enumerate(zip(rows, items), 1):
         left, right = st.columns([3.2, 1.3])
         name = row['name'] + (t('recog.manual_tag') if row['id'] in manual_ids else '')
-        left.markdown(theme.item_header(index, name, row_meta(row, item)), unsafe_allow_html=True)
+        left.markdown(theme.item_header(index, name, row_meta(row)), unsafe_allow_html=True)
         if 'kcal_missing' not in row['notes']:  # a weight would change nothing for a dish without calorie data
             rough = row['grams']['mid'] if row['grams'] and row['grams_source'] == 'rough' else None
             with right:
@@ -694,15 +705,43 @@ def left_out_text(rows):
                                   [t('nut.no_data', names=join(no_data))] * bool(no_data))
 
 
+def counted_grams(rows):
+    return sum(r['grams']['mid'] for r in rows if r['kcal'] is not None)
+
+
 def summary_card(rows, total, macros):
     """First layer on the result page: full-width total calories, visible-vs-cooking split, and 3 macros."""
     if total is None:
         st.markdown(theme.result_summary(None, None, '', empty_nutrition_reason(rows)), unsafe_allow_html=True)
         return
-    weight = sum(r['grams']['mid'] for r in rows if r['kcal'] is not None)
     rounded = {k: round(macros[k], 1) for k in ('protein', 'carb', 'fat')}
-    st.markdown(theme.result_summary(total, rounded, t('nut.weight', grams=weight), left_out=left_out_text(rows)),
-                unsafe_allow_html=True)
+    st.markdown(theme.result_summary(total, rounded, t('nut.weight', grams=counted_grams(rows)),
+                                     left_out=left_out_text(rows)), unsafe_allow_html=True)
+
+
+def picture_data(items, rows, total, macros, size):
+    """What result_image draws: the texts of the result page and, in the pixels of size, the food boxes (unless they are
+    switched off) and the outline of the reference card, which the picture hides."""
+    boxed = st.session_state.get('show_boxes', True)
+    energy, card = theme.macro_energy(macros), st.session_state.get('card_box')
+    whole = all(row['kcal'] is not None for row in rows)
+    return {
+        'lang': language(), 'title': t('page.title'), 'footer': t('image.footer'), 'card_name': t('image.card'),
+        'head': t('head.estimate' if whole else 'head.estimate_so_far'), 'kcal': str(total['mid']),
+        'weight': t('nut.weight', grams=counted_grams(rows)),
+        'pills': [[t('summary.visible_pill', kcal=total['visible']['mid']), 'green-soft', 'green-line', 'green'],
+                  [t('summary.recipe_pill', kcal=total['hidden']['mid']), 'warm-soft', 'warm-line', 'warm-ink']],
+        'macros': [{'name': t('macro.' + k), 'grams': str(round(macros[k], 1)), 'share': float(energy[k]), 'color': color}
+                   for k, color in theme.MACRO_COLORS.items()],
+        'photo': {'width': size[0], 'height': size[1]}, 'card': _quad(card) if card else None,
+        'list_head': t('head.recognition'),
+        'dishes': [{'number': n, 'name': row['name'], 'color': COLORS[(n - 1) % len(COLORS)], 'kcal': dish_kcal(row),
+                    'grams': t('image.not_counted') if row['kcal'] is None else grams_text(row),
+                    'box': [item['bounding_box'][k] for k in ('x_min', 'y_min', 'x_max', 'y_max')] if boxed else None}
+                   for n, (row, item) in enumerate(zip(rows, items), 1)],
+        'words': {**{k: t('image.' + k) for k in ('button', 'keep', 'close', 'hint', 'failed')},
+                  'saved': t('image.saved', name='{name}')},
+    }
 
 
 def nutrition_card(rows, total, macros):
@@ -956,6 +995,9 @@ def main():
     st.markdown(theme.header(compact=True), unsafe_allow_html=True)
     if result:
         summary_card(rows, total, macros)
+        preview = preview_image(raw)
+        if total is not None and 'size' in preview:
+            save_button('save_image', picture_data(items, rows, total, macros, preview['size']))
     left, right = st.columns([1.38, 1], gap='medium')
     with left:
         with st.container(key='fc_plate'):
