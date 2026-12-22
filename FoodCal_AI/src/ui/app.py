@@ -19,13 +19,15 @@ the browser's language sets the first one. Session state keeps codes, not worded
 everything already on screen and keeps the photo, grams and consent.
 """
 import sys
+from hashlib import sha256
 from pathlib import Path
 
 # Streamlit executes this file as an entry script, from the documented project root.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import streamlit as st
 from src.ui import theme
-from src.ui.adapter import decode_upload, draw_items, draw_predictions, fixture_demo
+from src.ui.adapter import (HEAVY_WORK, display_jpeg, draw_items, draw_predictions, fixture_demo, open_photo,
+                            prepare_photo)
 from src.ui.explain import dish_name, food_name, ingredient_name, method_name, reason_text, summarize
 from src.ui.i18n import DEFAULT, FALLBACK, LANGUAGES, NOTES_LANGUAGE, from_locale, join, known, language, set_language, t
 from src.ui.portions import LOOKS, manual_ingredient, note_text, nutrition_of, portion_rows, read_food_reference_csv
@@ -36,15 +38,15 @@ from src.portion.nutrition_model import (COOKING_METHODS, INGREDIENTS, add_nutri
                                          nutrients_for_grams)
 from src.portion.rough_volume import FOOD_TEMPLATES, cm_per_px
 from src.detection.claude_vision import RecognitionError
-from src.detection.gemini_vision import gemini_clients, mask_card, recognize_foods_gemini, recognize_side_view
+from src.detection.gemini_vision import gemini_clients, recognize_foods_gemini, recognize_side_view, seal_photo
 
 ROOT = Path(__file__).resolve().parents[2]
 MODE_UPLOAD, MODE_DEMO = 'upload', 'demo'  # worded by mode.upload / mode.demo
 PHOTO_ERRORS = ('invalid_upload_size', 'unsupported_image_signature', 'image_too_large', 'invalid_image_content')
 SESSION_KEYS = ('result', 'image', 'input_key', 'card_box', 'card_source', 'card_auto', 'manual_items', 'photo',
-                'preview', 'side', 'side_photo', 'plate_mode')
+                'preview', 'side', 'side_photo', 'plate_mode', 'drawn')
 PER_PHOTO_KEYS = ('result', 'image', 'preview', 'card_box', 'card_source', 'card_auto', 'manual_items', 'side',
-                  'side_photo', 'plate_mode')
+                  'side_photo', 'plate_mode', 'drawn')
 SAMPLE_NAMES = ('campus_buffet', 'white_rice')  # sample photo stems with a name in messages.py (sample.<stem>)
 FOOD_REFERENCE_PATH = ROOT / 'data/food_reference/food_reference.csv'
 CARD_REFERENCE_DIR = ROOT / 'data/card_reference'
@@ -235,12 +237,9 @@ def stage_side_photo():
         return
     staged = {'name': uploaded.name}
     try:
-        staged['image'] = decode_upload(uploaded.getvalue())
+        staged['image'], staged['thumb'] = prepare_photo(uploaded.getvalue(), shown_side=480)
     except (ValueError, OSError) as error:
-        staged['error'] = photo_error(error)
-    else:
-        staged['thumb'] = staged['image'].copy()
-        staged['thumb'].thumbnail((480, 480))
+        staged = {'name': uploaded.name, 'error': photo_error(error)}
     st.session_state['side_photo'] = staged
     st.session_state.pop('side', None)
 
@@ -253,16 +252,40 @@ def remove_side():
     st.rerun()
 
 
+def pixels(photo):
+    """A photo from session state as a PIL image. The page keeps photos as JPEG bytes, about 0.5 MB each instead of
+    12 MB decoded, so that a class of visitors fits in the public site's memory; they are decoded where needed."""
+    return open_photo(photo) if isinstance(photo, bytes) else photo
+
+
 def preview_image(raw):
-    """{'image': decoded photo} or {'error': code}; decoded once per photo, then reused."""
+    """{'image': normalized JPEG bytes, 'shown': the bytes to display} or {'error': code}; made once per photo."""
     preview = st.session_state.get('preview')
     if preview is None:
         try:
-            preview = {'image': decode_upload(raw)}
+            jpeg, shown = prepare_photo(raw)
+            preview = {'image': jpeg, 'shown': shown}
         except (ValueError, OSError) as error:  # show why instead of crashing the page
             preview = {'error': photo_error(error)}
+        else:
+            photo = st.session_state.get('photo') or {}
+            if photo.get('sha'):  # the original file (up to 20 MB) is not needed any more
+                photo['raw'] = jpeg
         st.session_state['preview'] = preview
     return preview
+
+
+def drawn_photo(slot, photo, items, show_boxes=True):
+    """JPEG bytes of the photo with its food labels. Drawn once per slot and kept until something on it changes:
+    every click on the page is a rerun, and drawing takes seconds on the public site's small server."""
+    key = (hash(photo) if isinstance(photo, bytes) else id(photo), show_boxes,
+           tuple((i['detection_id'], i.get('number'), i.get('display_name'), tuple(sorted(i['bounding_box'].items())))
+                 for i in items))
+    kept = st.session_state.setdefault('drawn', {})
+    if (kept.get(slot) or {}).get('key') != key:
+        with HEAVY_WORK:
+            kept[slot] = {'key': key, 'jpeg': display_jpeg(draw_items(pixels(photo), items, None, show_boxes), side=1600)}
+    return kept[slot]['jpeg']
 
 
 def current_items(result):
@@ -307,11 +330,12 @@ def start_recognition(raw, key):
     if 'image' not in preview:
         st.session_state['gemini_error'] = preview['error']
         return
-    image = preview['image']
     reference, designs = card_references()
-    with st.spinner(t('spin.card')):
+    with st.spinner(t('spin.card')), HEAVY_WORK:
+        image = pixels(preview['image'])
         card = find_card(image, reference, designs)
-    outgoing = mask_card(image, card['quad']) if card else image
+        outgoing = seal_photo(image, card['quad'] if card else None)
+        del image  # the wait for Gemini is long; keep only the bytes to send
     try:
         with st.spinner(t('spin.gemini')):
             found = recognize_foods_gemini(outgoing, clients=gemini_clients(key),
@@ -327,7 +351,7 @@ def start_recognition(raw, key):
         st.session_state['card_box'], st.session_state['card_source'] = card['quad'], 'auto'
     st.session_state['result'] = {'engine': 'gemini', 'card_masked': bool(card),
                                   'key_source': 'own' if own_key() else 'shared', **found}
-    st.session_state['image'] = image
+    st.session_state['image'] = preview['image']
     staged = st.session_state.get('side_photo') or {}
     if staged.get('image') is not None and found.get('items'):
         analyse_side_photo(staged['image'], found['items'], key)
@@ -432,9 +456,9 @@ def plate_card(result, raw, items, rows, key):
     st.markdown(theme.card_head(t('head.plate'), chip), unsafe_allow_html=True)
     if result and image is not None:
         if mode == 'card':
-            card_picker(image)
+            card_picker(pixels(image))
         elif mode == 'add':
-            add_dish_picker(image, result)
+            add_dish_picker(pixels(image), result)
         else:
             result_photo(result, image, items)
             side_section(items, rows, key)
@@ -443,15 +467,14 @@ def plate_card(result, raw, items, rows, key):
     if 'error' in preview:
         st.error(error_text(preview['error']))
     else:
-        st.image(preview['image'], width='stretch')
+        st.image(preview['shown'], width='stretch')
     st.caption(t('photo.waiting', name=photo_name(photo)))
 
 
 def result_photo(result, image, items):
     """The recognised photo with dish-name callouts and single-line action buttons (debug details live at bottom)."""
     tagged = [{**item, 'display_name': dish_name(item)} for item in items]  # tags in the page language
-    st.image(draw_items(image, tagged, st.session_state.get('card_box'), st.session_state.get('show_boxes', True)),
-             width='stretch')
+    st.image(drawn_photo('top', image, tagged, st.session_state.get('show_boxes', True)), width='stretch')
     no_card = st.session_state.get('card_box') is None
     if no_card:
         st.warning(t('warn.no_card'))
@@ -524,8 +547,7 @@ def manual_food_box(image, result, tag):
         box = box_picker(image, key='food_picker_' + tag, name='food')
         return dict(zip(('x_min', 'y_min', 'x_max', 'y_max'), box)) if box else None
     reused = by_id[choice]
-    st.image(draw_items(image, [{**reused, 'display_name': dish_name(reused)}], st.session_state.get('card_box')),
-             width='stretch')
+    st.image(display_jpeg(draw_items(image, [{**reused, 'display_name': dish_name(reused)}])), width='stretch')
     return dict(reused['bounding_box'])
 
 
@@ -718,7 +740,9 @@ def _quad(card):
 
 
 def run_side_view(image, card, source, items, key):
-    """Read the camera angle from the card, paint the card over, ask Gemini where each dish is; store the outcome."""
+    """Read the camera angle from the card, paint the card over, ask Gemini where each dish is; store the outcome.
+
+    image: the side photo as session state keeps it (JPEG bytes)."""
     side = {'image': image, 'card': card, 'card_source': source}
     try:
         geometry = side_view_geometry(card)
@@ -731,7 +755,9 @@ def run_side_view(image, card, source, items, key):
     dishes = [(i['detection_id'], dish_name(i), i.get('container') or 'plate') for i in items]
     try:
         with st.spinner(t('spin.side')):
-            found = recognize_side_view(mask_card(image, _quad(card)), dishes, clients=gemini_clients(key),
+            with HEAVY_WORK:
+                outgoing = seal_photo(pixels(image), _quad(card))
+            found = recognize_side_view(outgoing, dishes, clients=gemini_clients(key),
                                         notes_language=NOTES_LANGUAGE[language()])
     except RecognitionError as error:
         side['error'] = keyed_error(str(error))
@@ -743,8 +769,8 @@ def run_side_view(image, card, source, items, key):
 def analyse_side_photo(image, items, key):
     """Find the card in the side photo, then measure; without a card the side photo waits for a hand-drawn box."""
     reference, designs = card_references()
-    with st.spinner(t('spin.side_card')):
-        card = find_card(image, reference, designs, side=True)
+    with st.spinner(t('spin.side_card')), HEAVY_WORK:
+        card = find_card(pixels(image), reference, designs, side=True)
     if card:
         run_side_view(image, card['quad'], 'auto', items, key)
     else:
@@ -787,7 +813,7 @@ def side_section(items, rows, key):
         st.error(error_text(side['error']))
     if side.get('need_card') and side.get('image') is not None:
         st.info(t('side.info_need_card'))
-        box = corner_picker(side['image'], key='side_card_' + tag, labels=corner_labels(), side=True)
+        box = corner_picker(pixels(side['image']), key='side_card_' + tag, labels=corner_labels(), side=True)
         if st.button(t('btn.side_card_go'), type='primary', disabled=box is None or not (consent and key),
                      key='side_card_go_' + tag):
             run_side_view(side['image'], box, 'manual', items, key)
@@ -811,7 +837,7 @@ def side_result(items, rows, side):
         else:
             unseen.append(name)
     left, right = st.columns([1, 1.15], gap='medium')
-    left.image(draw_items(side['image'], numbered, _quad(side['card'])), width='stretch')
+    left.image(drawn_photo('side', side['image'], numbered), width='stretch')
     right.markdown(theme.side_table(rows), unsafe_allow_html=True)
     if unseen:
         right.caption(t('side.unseen', names=join(unseen)))
@@ -906,12 +932,13 @@ def photo_bytes():
     """
     uploaded = st.session_state.get(f"upload_{st.session_state.get('upload_generation', 0)}")
     if uploaded:
-        st.session_state['photo'] = {'raw': uploaded.getvalue(), 'name': uploaded.name, 'source': 'upload'}
+        data = uploaded.getvalue()
+        st.session_state['photo'] = {'raw': data, 'name': uploaded.name, 'source': 'upload',
+                                     'sha': sha256(data).hexdigest()}
     photo = st.session_state.get('photo')
     raw = photo['raw'] if photo else None
     if raw:
-        from hashlib import sha256
-        input_key = (sha256(raw).hexdigest(), False)
+        input_key = (photo.get('sha') or sha256(raw).hexdigest(), False)
         if st.session_state.get('input_key') != input_key:
             for name in PER_PHOTO_KEYS:
                 st.session_state.pop(name, None)

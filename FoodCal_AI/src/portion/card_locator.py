@@ -35,7 +35,8 @@ MIN_SCORE = 0.75          # true matches on campus photos scored 0.94; rice text
 MIN_GREEN_FRACTION = 0.15  # the logo area is about 35% green on real matches, 0% on false ones
 SIDE_SQUASHES = (0.3, 0.37, 0.45, 0.54, 0.64, 0.75, 0.87)  # sin(elevation) for side photos, about 17-60 degrees
 
-FEATURE_SIZE_PX = 1600      # photos are matched at this size (longest side); a card is then about 400-700 px wide
+FEATURE_SIZE_PX = 1000      # photos are matched at this size (longest side); a card is then about 250-440 px wide.
+                            # 1600 px found as many cards (56 of 60 hard cases each) but took 400 MB, not 100 MB
 DESIGN_WIDTH_PX = 900       # reference card backs are stored at this width
 NUMBER_STRIP_TOP = 0.885    # card number and check code start here (share of the card height); blanked, never matched
 RATIO_TEST = 0.75           # Lowe's ratio test for SIFT matches

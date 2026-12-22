@@ -1,4 +1,6 @@
 Pillow==12.3.0
+# Reads iPhone photos (HEIC/HEIF). 1.8.1 is the last version that works with Pillow 12.
+pillow-heif==1.8.1
 PyYAML==6.0.3
 numpy==2.5.2
 opencv-python==5.0.0.93

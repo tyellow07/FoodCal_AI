@@ -23,6 +23,7 @@ import json
 from pathlib import Path
 import re
 import time
+from typing import NamedTuple
 
 from PIL import ImageDraw
 
@@ -152,6 +153,23 @@ def mask_card(image, quad):
     masked = image.convert('RGB').copy()
     ImageDraw.Draw(masked).polygon([tuple(point) for point in quad], fill=(128, 128, 128))
     return masked
+
+
+class SealedPhoto(NamedTuple):
+    """A photo ready to send: the JPEG bytes and the size its boxes are measured in. A visitor waits 5-30 seconds for
+    Gemini, and holding the decoded photo meanwhile takes 24 MB each on a server with 512 MB for everyone."""
+    jpeg: bytes
+    size: tuple
+
+
+def seal_photo(image, quad=None):
+    """The photo as it goes to Gemini: card painted over when its outline is known, downscaled, no metadata."""
+    return SealedPhoto(jpeg_bytes(mask_card(image, quad) if quad else image), image.size)
+
+
+def _photo_part(photo, types):
+    data = photo.jpeg if isinstance(photo, SealedPhoto) else jpeg_bytes(photo)
+    return types.Part.from_bytes(data=data, mime_type='image/jpeg')
 
 
 def gemini_clients(api_key):
@@ -339,7 +357,8 @@ def _meta(response, model, endpoint, latency):
 
 
 def recognize_foods_gemini(image, *, clients, models=None, notes_language='Traditional Chinese'):
-    """{'items', 'dishes', 'notes', 'model', 'endpoint', 'usage', 'latency_s'} for one PIL image (already card-masked).
+    """{'items', 'dishes', 'notes', 'model', 'endpoint', 'usage', 'latency_s'} for one photo, already card-masked:
+    a SealedPhoto, or a PIL image.
 
     items are the visible ingredients, each with its dish under 'dish' (or None); dishes lists the dishes those items
     belong to, in Gemini's order.
@@ -350,7 +369,7 @@ def recognize_foods_gemini(image, *, clients, models=None, notes_language='Tradi
               f'(never English unless {notes_language} is English), or leave notes empty.')
     if notes_language == 'Traditional Chinese':
         prompt = '請辨識照片中看得到的食物。notes 欄位請務必只使用台灣繁體中文簡短補充不確定處（絕對不要寫英文），若無需補充請留空字串。'
-    contents = [types.Part.from_bytes(data=jpeg_bytes(image), mime_type='image/jpeg'), prompt]
+    contents = [_photo_part(image, types), prompt]
     response, model, endpoint, latency = _generate(contents, instructions(notes_language), SCHEMA, clients, models)
     answer = _answer_from(response)
     items = items_from_answer(answer, width, height, prefix='G')
@@ -418,8 +437,7 @@ def recognize_side_view(image, dishes, *, clients, models=None, notes_language='
     from google.genai import types
     width, height = image.size
     listing = '\n'.join(f'{index:02d} {name} ({container})' for index, (_, name, container) in enumerate(dishes, 1))
-    contents = [types.Part.from_bytes(data=jpeg_bytes(image), mime_type='image/jpeg'),
-                'Dishes from the photo taken from above:\n' + listing]
+    contents = [_photo_part(image, types), 'Dishes from the photo taken from above:\n' + listing]
     response, model, endpoint, latency = _generate(contents, side_instructions(notes_language), SIDE_SCHEMA, clients,
                                                    models)
     answer = _parse_json(response)

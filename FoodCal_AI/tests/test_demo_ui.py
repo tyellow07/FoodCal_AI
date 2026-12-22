@@ -100,7 +100,7 @@ class UIAdapterTests(unittest.TestCase):
 
     def test_any_supported_image_format_is_normalized_to_jpeg(self):
         from src.ui.adapter import normalize_to_jpeg
-        for fmt in ('PNG', 'WEBP', 'BMP', 'GIF', 'TIFF'):
+        for fmt in ('PNG', 'WEBP', 'BMP', 'GIF', 'TIFF', 'AVIF', 'JPEG2000', 'PPM'):
             buf = BytesIO()
             Image.new('RGB', (160, 120), (30, 120, 210)).save(buf, format=fmt)
             jpeg_bytes = normalize_to_jpeg(buf.getvalue())
@@ -113,11 +113,8 @@ class UIAdapterTests(unittest.TestCase):
         flat = decode_upload(rgba_buf.getvalue())
         self.assertEqual(flat.format, 'JPEG')
         self.assertGreater(flat.getpixel((32, 32))[0], 240)
-        # HEIC / HEIF converts cleanly to JPEG in memory when pillow_heif is installed.
-        try:
-            import pillow_heif
-        except ImportError:
-            return
+        # HEIC / HEIF (iPhone photos) converts cleanly to JPEG in memory; pillow_heif is in requirements.txt.
+        import pillow_heif
         heif_buf = BytesIO()
         pillow_heif.from_pillow(Image.new('RGB', (160, 120), (200, 90, 40))).save(heif_buf)
         heif_decoded = decode_upload(heif_buf.getvalue())
@@ -146,16 +143,72 @@ class UIAdapterTests(unittest.TestCase):
         exif[0x0112] = 6  # stored sideways, like many phone photos
         buffer = BytesIO()
         source.save(buffer, format='JPEG', exif=exif.tobytes(), quality=90)
-        # Scaled-down stand-in for a 48 MP photo (8064 x 6048) against the 20 MP limit and 4032 px long side.
-        with patch.object(adapter, 'MAX_PIXELS', 1_000_000), patch.object(adapter, 'MAX_LONG_SIDE', 800):
+        # Scaled-down stand-in for a phone photo (4032 x 3024 or 8064 x 6048) against the 2048 px long side.
+        with patch.object(adapter, 'MAX_LONG_SIDE', 800):
             decoded = decode_upload(buffer.getvalue())
         self.assertEqual(decoded.size, (600, 800))  # upright and shrunk to the long-side limit
         self.assertGreater(decoded.getpixel((decoded.width - 10, 10))[0], 200)  # orientation still applied
         self.assertEqual(len(decoded.getexif()), 0)
-        with patch.object(adapter, 'HARD_MAX_PIXELS', 1_000_000):
+        with patch.dict(adapter.MAX_PIXELS, JPEG=1_000_000):
             with self.assertRaisesRegex(ValueError, 'image_too_large'):
                 decode_upload(buffer.getvalue())
         self.assertEqual(decode_upload(image_bytes()).size, (640, 480))  # small photos keep their size
+
+    def test_large_photos_of_every_format_are_kept_small_and_upright(self):
+        # The public site has 512 MB for all visitors: no format may leave a full-size photo in memory.
+        import pillow_heif
+        from src.ui import adapter
+        source = Image.new('RGB', (3000, 2000), 'white')
+        source.paste((255, 0, 0), (0, 0, 300, 300))  # red marker at stored top-left
+        exif = Image.Exif()
+        exif[0x0112] = 6  # stored sideways, like many phone photos
+        photos = {}
+        for fmt in ('JPEG', 'PNG', 'WEBP', 'TIFF'):
+            buffer = BytesIO()
+            source.save(buffer, format=fmt, exif=exif)
+            photos[fmt] = buffer.getvalue()
+        buffer = BytesIO()
+        pillow_heif.from_pillow(source).save(buffer, exif=exif.tobytes(), quality=90)
+        photos['HEIC'] = buffer.getvalue()
+        for name, raw in photos.items():
+            with self.subTest(format=name):
+                decoded = decode_upload(raw)
+                self.assertLessEqual(max(decoded.size), adapter.MAX_LONG_SIDE)
+                self.assertGreater(decoded.height, decoded.width)
+                red = decoded.getpixel((decoded.width - 20, 20))  # top-left moves to top-right
+                self.assertGreater(red[0], 200)
+                self.assertLess(red[1], 80)
+        buffer = BytesIO()
+        source.save(buffer, format='JPEG', progressive=True)
+        photos['progressive JPEG'] = buffer.getvalue()
+        limits = {name: 1_000_000 for name in ('PNG', 'WEBP', 'HEIF')}  # these decode at full size first
+        with patch.dict(adapter.MAX_PIXELS, limits), patch.object(adapter, 'MAX_PIXELS_OTHER', 1_000_000):
+            for name in ('PNG', 'WEBP', 'HEIC', 'TIFF', 'progressive JPEG'):
+                with self.subTest(too_large=name), self.assertRaisesRegex(ValueError, 'image_too_large'):
+                    decode_upload(photos[name])
+            self.assertEqual(max(decode_upload(photos['JPEG']).size), adapter.MAX_LONG_SIDE)  # baseline is cheap
+
+    def test_formats_that_start_other_programs_are_refused(self):
+        with patch('src.ui.adapter._decode_via_sips', return_value=None), patch('subprocess.Popen') as program:
+            with self.assertRaisesRegex(ValueError, 'unsupported_image_signature'):
+                decode_upload(b'%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n%%EndComments\nshowpage\n')
+        program.assert_not_called()
+
+    def test_broken_iphone_photo_is_reported_not_raised(self):
+        import pillow_heif
+        buffer = BytesIO()
+        pillow_heif.from_pillow(Image.new('RGB', (640, 480), 'white')).save(buffer)
+        with self.assertRaisesRegex(ValueError, 'invalid_image_content'):
+            decode_upload(buffer.getvalue()[:-200])
+
+    def test_labelled_photo_is_drawn_at_display_size(self):
+        from src.ui import adapter
+        photo = Image.new('RGB', (2016, 1512), 'white')
+        item = {'detection_id': 'G1', 'display_name': 'rice',
+                'bounding_box': {'x_min': 200, 'y_min': 200, 'x_max': 1000, 'y_max': 1000}}
+        drawn = adapter.draw_items(photo, [item])
+        self.assertLess(drawn.height, 1.3 * adapter.DISPLAY_SIDE * 1512 / 2016)
+        self.assertEqual(item['bounding_box']['x_max'], 1000)  # the caller's boxes stay in photo pixels
 
     def test_every_decode_error_has_a_message(self):
         from src.ui.app import PHOTO_ERRORS, error_text, photo_error
@@ -338,6 +391,24 @@ class StreamlitOfflineTests(unittest.TestCase):
         app.run()  # the consent checkbox is not drawn any more, but the answer stays for the side photo
         self.assertTrue(app.session_state['gemini_consent'])
         self.assertFalse(any(c.key == 'gemini_consent' for c in app.checkbox))
+
+    def test_photos_are_kept_as_jpeg_bytes_and_drawn_once(self):
+        """The public site shares 512 MB between all visitors: no decoded photo may stay in session state."""
+        app = self.photo_app()
+        self.assertEqual(sorted(app.session_state['preview']), ['image', 'shown'])
+        self.assertTrue(all(isinstance(v, bytes) for v in app.session_state['preview'].values()))
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app)
+        app.session_state['image'] = app.session_state['preview']['image']  # as start_recognition leaves it
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertTrue(app.session_state['drawn']['top']['jpeg'].startswith(b'\xff\xd8\xff'))
+        with patch('src.ui.adapter.draw_items', side_effect=AssertionError('drawn again')) as draw:
+            app.run()
+            self.assertFalse(app.exception)
+            draw.assert_not_called()
+            app.toggle(key='show_boxes').set_value(False).run()  # something on the picture changed
+            self.assertTrue(app.exception)
 
     @staticmethod
     def side_box(app):

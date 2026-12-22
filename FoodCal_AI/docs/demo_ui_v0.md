@@ -141,7 +141,7 @@ CLI 的 validation YOLO 路徑會寫入私有 audit 並要求 validation 核准�
   `draft` 直接以 1/2 解碼，這張照片 0.09 秒；縮小後學生證照樣找得到（配對 0.93）。送給 Gemini 的本來就只有長邊 1568 px，
   份量用的是學生證和菜在同一張圖的像素比例，縮小不影響。超過 1 億像素才拒絕（避免解壓縮炸彈）。
 - **上傳上限 10 MB → 20 MB**（`.streamlit/config.toml` 與 `MAX_UPLOAD_BYTES`）：4800 萬畫素的 JPEG 常常超過 10 MB。
-- **錯誤講清楚**：太大、格式不對（HEIC 要先轉 JPG）、檔案壞掉各有中文說明（`PHOTO_ERRORS`）；「開始辨識」遇到讀不了的照片會顯示原因，不會當掉。
+- **錯誤講清楚**：太大、格式不對、檔案壞掉各有中文說明（`PHOTO_ERRORS`；HEIC 自 2026-12-22 起可以直接上傳）；「開始辨識」遇到讀不了的照片會顯示原因，不會當掉。
 - 測試：`tests/test_demo_ui.py` 新增縮小（含 EXIF 方向）、超過上限拒絕、每個錯誤代碼都有說明。
 
 ## 上傳步驟與兩欄版面（2026-11-24）
@@ -268,3 +268,32 @@ CLI 的 validation YOLO 路徑會寫入私有 audit 並要求 validation 核准�
   新增手動食材的份量與熱量；`tests/test_i18n.py` 新增名稱跟著語言。
 - **實測**：headless Chrome 預覽腳本（假辨識結果，沒有送給 Gemini）看過 1280 px 中文和 360 px 越南文，新選項會換行、沒有左右捲動。
 - **已知限制（原本就有）**：拖曳框選的照片寬 540 px，手機上右邊會被切掉，只能框左邊的部分；要做手機版框選得另外處理。
+
+## 線上版的記憶體與 iPhone 照片（2026-12-22）
+
+線上版（Render 免費方案）所有訪客共用 512 MB 記憶體和 0.1 顆 CPU。在同樣限制的 Docker 容器裡（假的 Gemini 回答），一位訪客上傳
+1200 萬畫素的照片，按「開始辨識」後約 22 秒伺服器就因為記憶體用完被強制關閉，**看不到結果**，其他訪客也一起斷線。修正
+（`src/ui/adapter.py`、`src/ui/app.py`、`src/detection/gemini_vision.py`、`src/portion/card_locator.py`）：
+
+| | 修正前 | 修正後 |
+|---|---|---|
+| 一位訪客、1200 萬畫素 JPG | 當掉 | 15 秒出結果，最高 182 MB |
+| 一位訪客、2400 萬畫素 HEIC | 「無法讀取這個檔案」 | 21 秒出結果，最高 228 MB |
+| 40 位訪客同時使用（CPU 放寬到 3 顆） | 沒有測（一位就當掉） | 40 位都有結果，最高 238 MB |
+
+- **照片一讀進來就縮到長邊 2048 px**（`MAX_LONG_SIDE`，原本 4032）。13 張真實照片的學生證都找得到，比例最多差 0.11%；Gemini 本來就只收 1568 px。
+- **標菜名的圖在 1280 px 上畫**（`draw_items`）：原本在 1200 萬畫素上疊好幾層，一次要 600 MB。
+- **找學生證用 1000 px**（`FEATURE_SIZE_PX`，原本 1600）：60 個較難的情況（證件變小、轉 25 度、變暗、模糊）兩種都找到 56 個，記憶體少約 300 MB。
+- **session state 只放 JPEG bytes**，每張約 0.5 MB（解碼後是 12 MB）；要用像素時才用 `app.pixels()` 解開。畫好的圖也留著（`app.drawn_photo`），
+  沒有改變就不重畫，所以點任何按鈕都不用再等畫圖。
+- **等 Gemini 回答時不佔著解碼後的照片**（`gemini_vision.SealedPhoto`）。
+- **一次只處理一張照片**（`adapter.HEAVY_WORK`）：解碼、找學生證、畫圖排隊做，等 Gemini 的時間不排隊。
+- **Linux 的 glibc 記憶體池固定兩個**（`_give_memory_back`）：Streamlit 每次執行都開新的執行緒，否則用過的記憶體不會還給系統。
+
+**可以上傳的格式**：JPG、PNG、WebP、HEIC／HEIF、AVIF、GIF、BMP、TIFF、JPEG 2000、PSD、PPM，檔案 20 MB 以內。
+
+- iPhone 的 HEIC 用 `pillow-heif` 讀（`requirements.txt`，1.8.1 是最後一個能搭配 Pillow 12 的版本）。之前沒有列在需求檔，Mac 上靠內建的
+  `sips` 轉檔所以看起來正常，但線上的 Linux 沒有 `sips`。
+- 除了一般的 JPG，其他格式都要先整張解開，所以各有畫素上限（`MAX_PIXELS`）：HEIC 和 PNG 5000 萬、AVIF 2800 萬、WebP 1600 萬。
+  超過時會顯示「圖片太大」，不會讓網站當掉。
+- 只開放照片格式（`OTHER_FORMATS`）。Pillow 也能開 EPS，但會呼叫 Ghostscript 執行檔案裡的程式，公開網站不能收。
