@@ -719,25 +719,45 @@ def summary_card(rows, total, macros):
 
 
 def picture_data(items, rows, total, macros, size):
-    """What result_image draws: the texts of the result page and, in the pixels of size, the food boxes (unless they are
-    switched off) and the outline of the reference card, which the picture hides."""
+    """What result_image draws: the texts and numbers of the result page and, in the pixels of size, the food boxes
+    (unless they are switched off) and the outline of the reference card, which the picture hides."""
     boxed = st.session_state.get('show_boxes', True)
-    energy, card = theme.macro_energy(macros), st.session_state.get('card_box')
+    energy, card, nutrients = theme.macro_energy(macros), st.session_state.get('card_box'), macros['nutrients']
     whole = all(row['kcal'] is not None for row in rows)
+    seen, cooked = total['visible']['mid'], total['hidden']['mid']
+
+    def dish(number, row, item):
+        counted, kcal = row['kcal'] is not None, dish_kcal(row)
+        grams = macros_for_grams(row['grams'], row['nutrition']) if counted and row['nutrition'] else {}
+        return {'number': number, 'name': row['name'], 'color': COLORS[(number - 1) % len(COLORS)],
+                'note': grams_text(row) if counted else t('image.not_counted'),
+                'cells': [str(grams.get(k, '—')) for k in theme.MACRO_COLORS] + (
+                    [str(row['kcal']['mid']), str(kcal - row['kcal']['mid']), f'{kcal} kcal'] if counted else ['—'] * 3),
+                'box': [item['bounding_box'][k] for k in ('x_min', 'y_min', 'x_max', 'y_max')] if boxed else None}
+
+    # Numbers from the food seen, from the recipe, and both together: (heading, its colour, the numbers' colour).
+    parts = [(t('nut.col_photo'), '', ''), (t('nut.col_recipe'), 'warm-ink', 'warm-ink'), (t('nut.total'), '', '')]
     return {
-        'lang': language(), 'title': t('page.title'), 'footer': t('image.footer'), 'card_name': t('image.card'),
+        'lang': language(), 'title': t('page.title'), 'footer': t('nut.footer').lstrip('*'), 'card_name': t('image.card'),
         'head': t('head.estimate' if whole else 'head.estimate_so_far'), 'kcal': str(total['mid']),
         'weight': t('nut.weight', grams=counted_grams(rows)),
-        'pills': [[t('summary.visible_pill', kcal=total['visible']['mid']), 'green-soft', 'green-line', 'green'],
-                  [t('summary.recipe_pill', kcal=total['hidden']['mid']), 'warm-soft', 'warm-line', 'warm-ink']],
+        'pills': [[t('summary.visible_pill', kcal=seen), 'green-soft', 'green-line', 'green'],
+                  [t('summary.recipe_pill', kcal=cooked), 'warm-soft', 'warm-line', 'warm-ink']],
         'macros': [{'name': t('macro.' + k), 'grams': str(round(macros[k], 1)), 'share': float(energy[k]), 'color': color}
                    for k, color in theme.MACRO_COLORS.items()],
         'photo': {'width': size[0], 'height': size[1]}, 'card': _quad(card) if card else None,
-        'list_head': t('head.recognition'),
-        'dishes': [{'number': n, 'name': row['name'], 'color': COLORS[(n - 1) % len(COLORS)], 'kcal': dish_kcal(row),
-                    'grams': t('image.not_counted') if row['kcal'] is None else grams_text(row),
-                    'box': [item['bounding_box'][k] for k in ('x_min', 'y_min', 'x_max', 'y_max')] if boxed else None}
-                   for n, (row, item) in enumerate(zip(rows, items), 1)],
+        'dishes': {'head': t('head.nutrition'),
+                   'columns': [(t('macro.' + k) + ' g', color, '') for k, color in theme.MACRO_COLORS.items()] + parts,
+                   'apart': len(theme.MACRO_COLORS),  # grams before it, kcal from it on
+                   'rows': [dish(n, row, item) for n, (row, item) in enumerate(zip(rows, items), 1)],
+                   'sum': {'name': t('nut.total'), 'cells': [str(round(macros[k], 1)) for k in theme.MACRO_COLORS] +
+                           [str(seen), str(cooked), f'{seen + cooked} kcal']}},
+        'nutrients': {'head': t('nut.other_head'), 'columns': parts,
+                      'rows': [{'name': theme.nutrient_name(k),
+                                'cells': [str(nutrients[k]['visible']),
+                                          str(nutrients[k]['hidden']) if k in theme.RECIPE_PART else '—',
+                                          theme.nutrient_amount(k, nutrients[k])]} for k in theme.NUTRIENT_ORDER],
+                      'note': t('nut.partial_note') if any(n['partial'] for n in nutrients.values()) else ''},
         'words': {**{k: t('image.' + k) for k in ('button', 'keep', 'close', 'hint', 'failed')},
                   'saved': t('image.saved', name='{name}')},
     }

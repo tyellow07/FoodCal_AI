@@ -3,6 +3,7 @@ import json
 import os
 import re
 from copy import deepcopy
+from decimal import Decimal
 from importlib import import_module
 from io import BytesIO
 from pathlib import Path
@@ -512,19 +513,46 @@ class StreamlitOfflineTests(unittest.TestCase):
             drawn.assert_not_called()  # without a card or a weight there is no total yet
             self.type_grams(app, G1=150)
             data = json.loads(json.dumps(drawn.call_args.args[1]))  # as the browser gets it
+            page = ' '.join(m.value for m in app.markdown)
             app.session_state['card_box'] = [[40, 20], [300, 60], [290, 220], [30, 180]]
             app.toggle(key='show_boxes').set_value(False).run()
             hidden = drawn.call_args.args[1]
         self.assertFalse(app.exception)
         self.assertEqual((data['head'], data['kcal'], data['weight']), ('目前算到的熱量', '274', '約 150 g'))
-        self.assertEqual([(d['number'], d['name'], d['grams'], d['kcal']) for d in data['dishes']],
-                         [(1, '白飯', '150 g', 274), (2, '仙草凍', '沒算進合計', None)])  # no advice on what to press
-        self.assertEqual((data['dishes'][0]['box'], data['card']), ([240, 120, 480, 360], None))
+        dishes, nutrients = data['dishes'], data['nutrients']
+        self.assertEqual([(d['number'], d['name'], d['note']) for d in dishes['rows']],
+                         [(1, '白飯', '150 g'), (2, '仙草凍', '沒算進合計')])  # no advice on what to press
+        # Protein, carbs and fat in grams, then the calories of the food, of the cooking and of both.
+        self.assertEqual([d['cells'] for d in dishes['rows']], [['4.6', '61.5', '0.4', '274', '0', '274 kcal'], ['—'] * 6])
+        self.assertEqual(dishes['sum']['cells'], dishes['rows'][0]['cells'])
+        self.assertEqual([row['name'] for row in nutrients['rows']],
+                         ['飽和脂肪', '糖', '膳食纖維', '鈉', '膽固醇', '鉀', '鈣', '鐵'])
+        for row in nutrients['rows']:
+            self.assertIn(f'<b>{row["cells"][-1]}</b>', page)  # the amounts of the page
+            self.assertTrue(row['cells'][-1].startswith('≥ '), row)  # one dish has no values
+        self.assertIn('≥', nutrients['note'])
+        self.assertEqual([row['cells'][1] == '—' for row in nutrients['rows']],
+                         [False, False, True, False, True, True, True, True])  # only fat, sugar and salt come with cooking
+        for table in (dishes, nutrients):
+            self.assertEqual({len(row['cells']) for row in table['rows']}, {len(table['columns'])})
+        self.assertEqual((dishes['rows'][0]['box'], data['card']), ([240, 120, 480, 360], None))
         self.assertEqual(data['photo'], {'width': 640, 'height': 480})  # what the boxes are measured in
-        self.assertEqual([d['box'] for d in hidden['dishes']], [None, None])  # names switched off on the page
+        self.assertEqual([d['box'] for d in hidden['dishes']['rows']], [None, None])  # names switched off on the page
         self.assertEqual(hidden['card'], [[40, 20], [300, 60], [290, 220], [30, 180]])  # painted over all the same
-        for source, given in ((r'data\.(\w+)', data), (r'words\.(\w+)', data['words'])):
+        for source, given in ((r'data\.(\w+)', data), (r'words\.(\w+)', data['words']), (r'\brow\.(\w+)', dishes['rows'][0])):
             self.assertEqual(set(re.findall(source, result_image.JS)) - set(given), set())  # nothing drawn 'undefined'
+
+    def test_the_picture_adds_up_dish_by_dish(self):
+        greens = {'detection_id': 'G2', 'class_name': 'other', 'display_name': '炒青菜',
+                  'components': [('leafy_vegetable', 100)], 'cooking_method': 'stir_fried'}
+        with patch('src.ui.result_image.save_button') as drawn:
+            self.type_grams(self.grams_app(greens), G1=150, G2=120)
+            data = drawn.call_args.args[1]
+        rows, total = ([[Decimal(cell.removesuffix(' kcal')) for cell in row['cells']] for row in part]
+                       for part in (data['dishes']['rows'], [data['dishes']['sum']]))
+        self.assertGreater(rows[1][4], 0)  # the oil of the greens
+        self.assertEqual([sum(column) for column in zip(*rows)], total[0])
+        self.assertEqual([m['grams'] for m in data['macros']] + [data['kcal']], [str(n) for n in total[0][:3] + total[0][5:]])
 
     def test_grams_field_starts_from_the_estimate(self):
         with patch('src.ui.grams_field.grams_field') as field_drawn:

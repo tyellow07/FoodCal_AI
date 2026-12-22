@@ -21,7 +21,7 @@ CSS = """
 .fc-save .open:disabled { opacity: 0.6; cursor: progress; }
 .fc-save svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8;
   stroke-linecap: round; stroke-linejoin: round; }
-.fc-save dialog { box-sizing: border-box; width: min(94vw, 440px); max-height: 94vh; padding: 14px; border: 0;
+.fc-save dialog { box-sizing: border-box; width: min(94vw, 780px); max-height: 94vh; padding: 14px; border: 0;
   border-radius: 16px; background: var(--fc-card); color: var(--fc-ink); }
 .fc-save dialog[open] { display: flex; flex-direction: column; gap: 10px; }
 .fc-save dialog::backdrop { background: rgba(43, 45, 42, 0.55); }
@@ -37,7 +37,7 @@ CSS = """
 """
 
 JS = """
-const W = 540, EDGE = 18, PAD = 20, SHARP = 2;  // the picture's width, its margin, a card's padding; pixels per unit
+const W = 760, EDGE = 18, GAP = 12, PAD = 14, SHARP = 2;  // width, margin, between and inside cards; pixels per unit
 
 // The photo as it stands on the page, with or without names, or being marked.
 const pagePhoto = () => {
@@ -94,71 +94,122 @@ async function draw(data, root) {
     return top + rows.length * size * height;
   };
   const wide = (text, size, weight = 400) => { font(size, weight); return g.measureText(text).width; };
-  const tag = (text, x, top, fill, edge, color, size = 14) => {  // a rounded label; returns its width
-    const w = wide(text, size, 600) + 22;
-    rounded(x, top, w, size + 14, (size + 14) / 2);
+  const tag = (text, x, top, fill, edge, color) => {  // a rounded label; returns its width
+    const w = wide(text, 12, 600) + 22;
+    rounded(x, top, w, 25, 12.5);
     paint(fill, edge);
-    write(text, x + 11, top + 7 - size * 0.2, size, { weight: 600, color });
+    write(text, x + 11, top + 4.1, 12, { weight: 600, color });
     return w;
   };
-  const badge = (dish, x, y) => {
+  const badge = (number, color, x, y) => {
     g.beginPath();
-    g.arc(x, y, 13, 0, 7);
-    paint(white, dish.color, 2);
-    write(dish.number, x, y - 9.1, 13, { weight: 700, color: dish.color, align: 'center' });
+    g.arc(x, y, 10, 0, 7);
+    paint(white, color, 1.8);
+    write(number, x, y - 7.7, 11, { weight: 700, color, align: 'center' });
   };
-  const card = (top, inside) => {  // inside is drawn once unseen, for its height
+  // A part is drawn from (x, top) in width w and returns where it ends; this only measures it.
+  const size = (part, w = 0) => {
+    const before = g.globalAlpha;
     g.globalAlpha = 0;
-    const end = inside(top + PAD) + PAD;
-    g.globalAlpha = 1;
-    rounded(EDGE, top, W - 2 * EDGE, end - top, 16);
-    paint(white, line);
-    inside(top + PAD);
+    const end = part(0, 0, w);
+    g.globalAlpha = before;
     return end;
   };
-  const left = EDGE + PAD, right = W - left, room = right - left;
-
-  const summary = (top) => {
-    const chip = wide(data.weight, 14, 600) + 22;
-    tag(data.weight, right - chip, top, ground, line, muted);
-    let y = write(data.head, left, top, 18, { weight: 700, width: room - chip - 12 });
-    y = write(data.kcal, left, y, 52, { weight: 700, height: 1.25 });
-    write('kcal', left + wide(data.kcal, 52, 700) + 8, y - 39, 19, { weight: 600, color: muted });
-    let x = left;
-    y += 4;
-    for (const [text, ...tones] of data.pills) {
-      if (x > left && x + wide(text, 14, 600) + 22 > right) { x = left; y += 36; }
-      x += tag(text, x, y, ...tones.map(colour)) + 8;
-    }
-    y += 46;
-    let at = left;
-    const energy = data.macros.reduce((sum, m) => sum + m.share, 0) || 1;
-    for (const { share, color } of data.macros) {
-      const w = share / energy * room;
-      g.fillStyle = color;
-      g.fillRect(at, y, Math.max(w - 2, 0), 8);
-      at += w;
-    }
-    y += 16;
-    const third = room / data.macros.length;
-    return Math.max(...data.macros.map(({ name, grams, color }, i) => {
-      const x0 = left + i * third;
-      g.beginPath();
-      g.arc(x0 + 5, y + 9.5, 5, 0, 7);
-      paint(color);
-      const under = write(name, x0 + 16, y, 14, { color: muted, width: third - 22 });
-      return write(grams + ' g', x0, under, 21, { weight: 700 });
-    }));
+  const card = (part) => (x, top, w, tall = 0) => {
+    const h = Math.max(tall, size(part, w - 2 * PAD) + 2 * PAD);
+    rounded(x, top, w, h, 12);
+    paint(white, line);
+    part(x + PAD, top + PAD, w - 2 * PAD, h - 2 * PAD);
+    return top + h;
   };
 
-  const picture = (top) => {
+  const total = card((x, top, w, tall = 0) => {
+    const energy = data.macros.reduce((sum, m) => sum + m.share, 0) || 1;
+    const lay = (spread) => {
+      const chip = wide(data.weight, 12, 600) + 22;
+      tag(data.weight, x + w - chip, top - 2, ground, line, muted);
+      let y = write(data.head, x, top, 15, { weight: 700, width: w - chip - 8 });
+      y = write(data.kcal, x, y, 42, { weight: 700, height: 1.2 });
+      write('kcal', x + wide(data.kcal, 42, 700) + 7, y - 32, 16, { weight: 600, color: muted });
+      let at = x;
+      y += 2;
+      for (const [text, ...tones] of data.pills) {
+        if (at > x && at + wide(text, 12, 600) + 22 > x + w) { at = x; y += 30; }
+        at += tag(text, at, y, ...tones.map(colour)) + 6;
+      }
+      y += 38 + spread;
+      at = x;
+      for (const { share, color } of data.macros) {
+        g.fillStyle = color;
+        g.fillRect(at, y, Math.max(share / energy * w - 2, 0), 7);
+        at += share / energy * w;
+      }
+      y += 13;
+      for (const { name, grams, share, color } of data.macros) {
+        y += spread / 2;
+        g.beginPath();
+        g.arc(x + 4, y + 9.1, 4, 0, 7);
+        paint(color);
+        write(name, x + 14, y, 13, { color: muted });
+        write(Math.round(share / energy * 100) + '%', x + w, y, 13, { color: muted, align: 'right' });
+        y = write(grams + ' g', x + w - 52, y - 0.7, 14, { weight: 700, align: 'right' }) + 3 + spread / 2;
+      }
+      return y - 3;
+    };
+    return lay(Math.max(0, tall + top - size(() => lay(0))) / 4);
+  });
+
+  // Names, each with small print beside it (under it when there is no room), and numbers in columns; the column `apart`
+  // stands a little further from the one before it.
+  const table = ({ head, columns, rows, sum, note, apart }) => (x, top, w) => {
+    const every = sum ? [...rows, sum] : rows;
+    const widths = columns.map(([text], i) => (
+      (i === apart ? 34 : 14) + Math.max(wide(text, 11, 600), ...every.map((row) => wide(row.cells[i], 13, 700)))));
+    const after = (i) => widths.slice(i).reduce((all, one) => all + one, 0);
+    const space = w - after(0);
+    const shade = (color, usual) => (color ? (color.startsWith('#') ? color : colour(color)) : usual);
+    let y = write(head, x, top, 15, { weight: 700, width: space });
+    columns.forEach(([text, color], i) => (
+      write(text, x + w - after(i + 1), y - 18, 11, { weight: 600, color: shade(color, muted), align: 'right' })));
+    y += 3;
+    for (const row of every) {
+      g.fillStyle = line;
+      g.fillRect(x, y, w, 1);
+      y += 4;
+      row.cells.forEach((cell, i) => {
+        const weight = row === sum || i === columns.length - 1 ? 700 : 400;
+        const color = cell === '—' ? muted : shade(columns[i][2], ink);
+        write(cell, x + w - after(i + 1), y, 13, { weight, color, align: 'right' });
+      });
+      const from = x + (row.number ? 27 : 0), weight = row === sum ? 700 : 600, name = wide(row.name, 13, weight);
+      if (row.number) badge(row.number, row.color, x + 10, y + 9.1);
+      let end = write(row.name, from, y, 13, { weight, width: x + space - from });
+      if (row.note && from + name + 8 + wide(row.note, 11) <= x + space) {
+        write(row.note, from + name + 8, y + 1.7, 11, { color: muted });
+      } else if (row.note) {
+        end = write(row.note, from, end - 1, 11, { color: muted, width: x + space - from });
+      }
+      y = end + 4;
+    }
+    return note ? write(note, x, y + 3, 11, { color: muted, width: w }) : y - 2;
+  };
+  const halves = ({ rows, note, ...rest }) => (x, top, w) => {  // the same table, side by side in two parts
+    const half = (w - 32) / 2, first = Math.ceil(rows.length / 2);
+    const y = Math.max(table({ ...rest, rows: rows.slice(0, first) })(x, top, half),
+                       table({ ...rest, head: '', rows: rows.slice(first) })(x + half + 32, top, half));
+    return note ? write(note, x, y + 5, 11, { color: muted, width: w }) : y;
+  };
+
+  const picture = (x, top, w, tall) => {  // as large as fits, in the middle
     const { width, height } = data.photo;  // what the boxes and the card are measured in
-    const k = Math.min((W - 2 * EDGE) / width, 560 / height);
-    const w = width * k, h = height * k, x = (W - w) / 2;
+    const k = Math.min(w / width, tall / height);
+    const across = width * k, down = height * k;
+    x += (w - across) / 2;
+    top += (tall - down) / 2;
     g.save();
-    rounded(x, top, w, h, 14);
+    rounded(x, top, across, down, 12);
     g.clip();
-    g.drawImage(photo, x, top, w, h);
+    g.drawImage(photo, x, top, across, down);
     if (data.card) {
       const [cx, cy] = [0, 1].map((i) => data.card.reduce((sum, p) => sum + p[i], 0) / 4);
       g.beginPath();  // a little larger than the card, so no edge of it shows
@@ -166,48 +217,55 @@ async function draw(data, root) {
       g.closePath();
       paint('#E4E8E2', '#CBD3CA');
       const span = Math.hypot(data.card[1][0] - data.card[0][0], data.card[1][1] - data.card[0][1]) * k;
-      if (wide(data.card_name, 13, 600) < span - 8) {
-        write(data.card_name, x + cx * k, top + cy * k - 9.1, 13, { weight: 600, color: muted, align: 'center' });
+      if (wide(data.card_name, 11, 600) < span - 8) {
+        write(data.card_name, x + cx * k, top + cy * k - 7.7, 11, { weight: 600, color: muted, align: 'center' });
       }
     }
-    const boxed = data.dishes.filter((dish) => dish.box);
+    const boxed = data.dishes.rows.filter((dish) => dish.box);
     for (const { box: b, color } of boxed) {
       const area = [x + b[0] * k, top + b[1] * k, (b[2] - b[0]) * k, (b[3] - b[1]) * k];
-      for (const [edge, thick] of [['rgba(255, 255, 255, 0.9)', 5], [color, 2.5]]) {
-        rounded(...area, Math.min(10, area[2] / 2, area[3] / 2));
+      for (const [edge, thick] of [['rgba(255, 255, 255, 0.9)', 4.5], [color, 2.2]]) {
+        rounded(...area, Math.min(8, area[2] / 2, area[3] / 2));
         paint(null, edge, thick);
       }
     }
-    for (const dish of boxed) badge(dish, x + dish.box[0] * k + 15, top + dish.box[1] * k + 15);
+    for (const { box: b, color, number } of boxed) badge(number, color, x + b[0] * k + 12, top + b[1] * k + 12);
     g.restore();
-    return top + h;
-  };
-
-  const list = (top) => {
-    let y = write(data.list_head, left, top, 18, { weight: 700 }) + 4;
-    data.dishes.forEach((dish, i) => {
-      if (i) { g.fillStyle = line; g.fillRect(left, y, room, 1); }
-      const kcal = dish.kcal === null ? '—' : `${dish.kcal} kcal`;
-      const space = room - 38 - wide(kcal, 16, 700) - 12;
-      badge(dish, left + 13, y + 26);
-      write(kcal, right, y + 14, 16, { weight: 700, align: 'right' });
-      const under = write(dish.name, left + 38, y + 8, 16, { weight: 700, width: space, height: 1.35 });
-      y = write(dish.grams, left + 38, under, 13, { color: muted, width: space }) + 8;
-    });
-    return y;
   };
 
   const page = () => {
     g.fillStyle = ground;
     g.fillRect(0, 0, canvas.width, canvas.height);
-    let y = write(data.title, left, 18, 17, { weight: 700, width: room });
+    const room = W - 2 * EDGE;
+    const dishes = card(table(data.dishes)), nutrients = card(table(data.nutrients)), flat = card(halves(data.nutrients));
     const now = new Intl.DateTimeFormat(data.lang, { dateStyle: 'long', timeStyle: 'short' }).format(new Date());
-    y = card(write(now, left, y, 14, { color: muted }) + 12, summary);
-    if (photo) y = picture(y + 14);
-    y = card(y + 14, list);
+    let y = write(data.title, EDGE + 2, 13, 16, { weight: 700 });
+    if (wide(data.title, 16, 700) + wide(now, 12.5) + 24 < room) {
+      write(now, W - EDGE - 2, 16, 12.5, { color: muted, align: 'right' });
+    } else {
+      y = write(now, EDGE + 2, y, 12.5, { color: muted });
+    }
+    y += 9;
+    if (photo) {
+      // An upright photo stands beside the total and the other nutrients, as high as both; a wide one beside the total.
+      const shape = data.photo.width / data.photo.height, beside = (w) => size(total, w) + GAP + size(nutrients, w);
+      const fits = (w) => Math.min(380, Math.max(236, beside(w) * shape));  // the photo's width beside cards this wide
+      let across = fits(room - fits(350) - GAP);  // twice, as wider cards can be lower
+      const upright = across / shape > beside(room - across - GAP) - 40;
+      if (!upright) across = Math.min(400, size(total, 330) * 1.35 * shape);
+      const x = EDGE + across + GAP, w = room - across - GAP;
+      const tall = upright ? beside(w) : Math.max(size(total, w), across / shape);
+      picture(EDGE, y, across, tall);
+      const end = total(x, y, w, upright ? 0 : tall);
+      if (upright) nutrients(x, end + GAP, w);
+      y = dishes(EDGE, y + tall + GAP, room) + GAP;
+      if (!upright) y = flat(EDGE, y, room) + GAP;
+    } else {
+      for (const part of [total, dishes, flat]) y = part(EDGE, y, room) + GAP;
+    }
     const site = /^(localhost|[\\d.]+)$/.test(location.hostname) ? '' : location.hostname;
-    y = write(data.footer, W / 2, y + 12, 12, { color: muted, align: 'center', width: room });
-    return (site ? write(site, W / 2, y, 12, { color: muted, align: 'center' }) : y) + 16;
+    y = write(data.footer, W / 2, y - 2, 11, { color: muted, align: 'center', width: room });
+    return (site ? write(site, W / 2, y, 11, { color: muted, align: 'center' }) : y) + 12;
   };
   const height = Math.ceil(page());  // once for the height, then for real
   canvas.width = W * SHARP;

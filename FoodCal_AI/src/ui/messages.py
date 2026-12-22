@@ -157,9 +157,6 @@ MESSAGES = {
     'image.not_counted': _('沒算進合計', 'Not in the total', '合計に含まれていません', '합계에 포함되지 않음',
                            'Tidak masuk total', 'Chưa tính vào tổng'),
     'image.card': _('比例尺卡片', 'Reference card', '基準カード', '기준 카드', 'Kartu acuan', 'Thẻ chuẩn'),
-    'image.footer': _('依照片粗估，不是精確測量', 'Rough estimate from a photo, not an exact measurement',
-                      '写真からの概算で、正確な測定値ではありません', '사진으로 어림한 값이며 정확한 측정값이 아닙니다',
-                      'Perkiraan kasar dari foto, bukan hasil pengukuran', 'Ước tính sơ bộ từ ảnh, không phải số đo chính xác'),
     'summary.breakdown_head': _('營養拆解', 'Calorie breakdown', 'カロリー内訳', '칼로리 내역',
                                 'Rincian kalori', 'Chi tiết calo'),
     'result.details_title': _('辨識詳情', 'Recognition details', '認識の詳細', '인식 상세 정보',
@@ -697,17 +694,17 @@ MESSAGES = {
     'nut.col_recipe': _('烹調', 'Cooking', '調理', '조리', 'Masak', 'Nấu'),
     'nut.total': _('合計', 'Total', '合計', '합계', 'Total', 'Tổng'),
     'nut.footer': _(
-        '*影像可見：照片可見食材 × 衛福部食品營養成分資料庫；烹調推估：依烹調方式估計的油、糖與調味。粗估值僅供參考，非醫療或營養建議。',
-        '*Visible: photo-visible ingredients × Taiwan FDA food composition database; Cooking: oil, sugar and seasoning '
-        'estimated from the cooking method. Rough values for reference only, not medical or dietary advice.',
-        '*見える分：写真で見える食材 × 台湾衛生福利部の食品栄養成分データベース、調理推定：調理法から推定した油・砂糖・調味。概算値で参考用です。'
+        '*食材：照片看得到的食材 × 衛福部食品營養成分資料庫；烹調：依烹調方式估計的油、糖與調味。依照片粗估，僅供參考，非醫療或營養建議。',
+        '*Food: ingredients visible in the photo × Taiwan FDA food composition database; Cooking: oil, sugar and seasoning '
+        'estimated from the cooking method. Rough values from a photo, for reference only, not medical or dietary advice.',
+        '*食材：写真で見える食材 × 台湾衛生福利部の食品栄養成分データベース、調理：調理法から推定した油・砂糖・調味。写真からの概算で参考用です。'
         '医療・栄養のアドバイスではありません。',
-        '*사진 속: 보이는 재료 × 대만 위생복리부 식품영양성분 데이터베이스, 조리 추정: 조리법으로 추정한 기름·설탕·양념. 참고용 대략값이며 '
+        '*재료: 사진에 보이는 재료 × 대만 위생복리부 식품영양성분 데이터베이스, 조리: 조리법으로 추정한 기름·설탕·양념. 사진으로 어림한 참고용 값이며 '
         '의료·영양 조언이 아닙니다.',
-        '*Terlihat: bahan yang terlihat × basis data gizi Taiwan FDA; Masak: minyak, gula & bumbu yang diperkirakan '
-        'dari cara memasak. Nilai kasar untuk referensi saja, bukan saran medis atau gizi.',
-        '*Nhìn thấy: nguyên liệu nhìn thấy × dữ liệu dinh dưỡng Taiwan FDA; Nấu: dầu, đường & gia vị ước tính theo cách '
-        'nấu. Giá trị sơ bộ chỉ để tham khảo, không phải lời khuyên y tế hay dinh dưỡng.'),
+        '*Bahan: bahan yang terlihat di foto × basis data gizi Taiwan FDA; Masak: minyak, gula & bumbu yang diperkirakan '
+        'dari cara memasak. Perkiraan kasar dari foto untuk referensi saja, bukan saran medis atau gizi.',
+        '*Nguyên liệu: nguyên liệu thấy trong ảnh × dữ liệu dinh dưỡng Taiwan FDA; Nấu: dầu, đường & gia vị ước tính '
+        'theo cách nấu. Ước tính sơ bộ từ ảnh, chỉ để tham khảo, không phải lời khuyên y tế hay dinh dưỡng.'),
     'mobile.more': _('每道菜、完整營養素和依食譜估計的部分在下面 ↓', 'Each dish, all nutrients and the recipe-based part are below ↓',
                      '料理ごとの内訳、すべての栄養素、レシピからの推定分は下にあります ↓',
                      '요리별 내역, 전체 영양소, 레시피 추정분은 아래에 있습니다 ↓',
