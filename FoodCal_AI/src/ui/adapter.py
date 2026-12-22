@@ -13,13 +13,13 @@ import threading
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, UnidentifiedImageError
 from PIL.PngImagePlugin import PngImageFile
 from PIL.JpegImagePlugin import JpegImageFile
 from PIL.WebPImagePlugin import WebPImageFile
 from src.detection import FoodDetector, ModelConfigurationError, DetectionInferenceError, InvalidImageError
 from src.recipes import RecipeRetriever, InvalidDetectionResultError
-from src.pipeline.diagnostic_demo import DEFAULT_FIXTURES, run_demo
+from src.pipeline.diagnostic_demo import DEFAULT_FIXTURES
 from src.portion import diagnostic_photo_energy
 
 try:
@@ -239,16 +239,6 @@ def display_jpeg(image, side=DISPLAY_SIDE):
     return _jpeg(shown, DISPLAY_JPEG_QUALITY)
 
 
-def fixture_demo():
-    result = run_demo()
-    snapshot = result['detection_snapshot']
-    image = Image.new('RGB', (snapshot['image']['width'], snapshot['image']['height']), '#f2eee5')
-    # Bottom-left, so detection labels drawn at the top never hide this notice.
-    ImageDraw.Draw(image).text((15, image.height - 30), 'SYNTHETIC CANVAS - not a food photograph', fill='#453d32',
-                               font=ImageFont.load_default(size=18))
-    return result, image
-
-
 def analyze_upload(raw, *, enabled=False, fixture_recipes=False, detector_factory=FoodDetector):
     """No file upload save, CLI audit, GT, parsing or nutrient values; the portion contract only reports gaps."""
     result = {'diagnostic_version': 1, 'mode': 'yolo_upload', 'usage': 'diagnostic/test_only',
@@ -306,64 +296,11 @@ def analyze_upload(raw, *, enabled=False, fixture_recipes=False, detector_factor
     return result, None
 
 
-def label_layout(draw, font, size, detections):
-    """[(text, (left, top, right, bottom))] per detection; later labels move down instead of covering earlier ones."""
-    width_limit, height_limit = size
-    placed = []
-    for prediction in detections:
-        box = prediction['bounding_box']
-        label = f"#{prediction['detection_id']} {prediction['class_name']} {prediction['confidence']:.2f}"
-        bounds = draw.textbbox((0, 0), label, font=font, anchor='lt')
-        width, height = bounds[2] + 8, bounds[3] + 8
-        left = max(0, min(box['x_min'], width_limit - width))
-        top = max(0, min(box['y_min'] - height, height_limit - height))
-        for _ in range(len(placed) + 1):
-            hits = [r for _, r in placed if left < r[2] and r[0] < left + width and top < r[3] and r[1] < top + height]
-            if not hits:
-                break
-            top = min(max(r[3] for r in hits), height_limit - height)
-        placed.append((label, (left, top, left + width, top + height)))
-    return placed
-
-
 def _rect_box(box):
     """Normalised (x0, y0, x1, y1) box coordinates so Pillow never fails on swapped corners."""
     x0, x1 = sorted((float(box['x_min']), float(box['x_max'])))
     y0, y1 = sorted((float(box['y_min']), float(box['y_max'])))
     return x0, y0, x1, y1
-
-
-def draw_predictions(image, result, card_box=None, manual_items=None):
-    """Draw Detection predictions plus the user's card box and hand-added foods. GT fields are deliberately ignored."""
-    canvas = image.copy()
-    draw = ImageDraw.Draw(canvas)
-    font = ImageFont.load_default(size=max(16, min(32, image.width // 40)))
-    snapshot = result.get('detection_snapshot') or {}
-    if snapshot.get('image', {}).get('width') != image.width or snapshot.get('image', {}).get('height') != image.height:
-        raise ValueError('display_coordinate_mismatch')
-    detections = snapshot.get('detections', [])
-    for prediction in detections:
-        draw.rectangle(_rect_box(prediction['bounding_box']), outline='#e36c25', width=3)
-    for label, (left, top, right, bottom) in label_layout(draw, font, image.size, detections):
-        draw.rectangle((left, top, right - 1, bottom - 1), fill='#171717')
-        draw.text((left + 4, top + 4), label, font=font, anchor='lt', fill='white')
-    big = ImageFont.load_default(size=max(16, image.width // 45))  # readable after the page scales the photo down
-    for item in manual_items or []:
-        box = item['bounding_box']
-        draw.rectangle(_rect_box(box), outline='#2b6cb0', width=max(3, image.width // 300))
-        left, top = box['x_min'] + 4, box['y_min'] + 4
-        x0, y0, x1, y1 = draw.textbbox((left, top), item['detection_id'], font=big, anchor='lt')
-        draw.rectangle((x0 - 4, y0 - 4, x1 + 4, y1 + 4), fill='#2b6cb0')
-        draw.text((left, top), item['detection_id'], font=big, anchor='lt', fill='white')
-    if card_box is not None:
-        if isinstance(card_box[0], (list, tuple)):  # detected outline TL, TR, BR, BL
-            points = [tuple(p) for p in card_box]
-        else:
-            x0, y0, x1, y1 = card_box
-            points = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-        draw.line(points + points[:1], fill='#1f9d55', width=max(3, image.width // 300), joint='curve')
-        draw.text((points[0][0] + 4, points[0][1] + 4), 'CARD', font=font, anchor='lt', fill='#1f9d55')
-    return canvas
 
 
 # Tried in order; the first one that has every letter of the dish names draws the tags. Chinese fonts first (the

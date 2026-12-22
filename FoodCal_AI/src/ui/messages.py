@@ -52,10 +52,6 @@ MESSAGES = {
         'Resep bisa menjelaskan kalori minyak dan gula yang tak terlihat, tetapi bukan bukti dari foto.',
         'Recipe candidates may explain hidden calories, but are not visual proof. '
         'Công thức có thể giải thích calo dầu đường không nhìn thấy, nhưng không phải bằng chứng từ ảnh.'),
-    'mode.label': _('使用模式', 'Mode', 'モード', '모드', 'Mode', 'Chế độ'),
-    'mode.upload': _('上傳照片估算', 'Photo estimate', '写真で推定', '사진으로 추정', 'Perkiraan foto', 'Ước tính từ ảnh'),
-    'mode.demo': _('體驗模式（離線範例）', 'Try demo (offline)', '体験モード（オフライン）', '체험 모드(오프라인)',
-                   'Mode coba (offline)', 'Chế độ trải nghiệm (ngoại tuyến)'),
 
     # 3-step onboarding bar on homepage & progress tracker.
     'step3.1.t': _('平放比例尺卡片拍俯視照', 'Shoot top-down with a card', 'カードを置いて真上から撮影',
@@ -83,13 +79,11 @@ MESSAGES = {
                    'Lihat total kalori dan makronutrien dulu, lalu cek foto berlabel dan ubah gram atau lauk kapan saja.',
                    'Xem tổng calo và 3 nhóm chất trước, rồi đối chiếu ảnh gắn nhãn và sửa số gam hoặc thêm/bớt món.'),
 
-    # Homepage collapsible sections (FAQ, privacy & principles, advanced / demo mode).
+    # Homepage collapsible sections (FAQ, privacy & principles).
     'home.faq_title': _('常見問題（FAQ）', 'Frequently asked questions (FAQ)', 'よくある質問（FAQ）', '자주 묻는 질문(FAQ)',
                         'Pertanyaan umum (FAQ)', 'Câu hỏi thường gặp (FAQ)'),
     'home.privacy_title': _('估算原則與隱私保護說明', 'Estimation principles & privacy', '推定の原則とプライバシー保護',
                             '추정 원칙 및 개인정보 보호', 'Prinsip perkiraan & privasi', 'Nguyên tắc ước tính & quyền riêng tư'),
-    'home.advanced_title': _('進階設定與體驗模式', 'Advanced & demo mode', '詳細設定・体験モード', '고급 설정 및 체험 모드',
-                             'Pengaturan lanjutan & mode coba', 'Cài đặt nâng cao & chế độ trải nghiệm'),
     'home.privacy_body': _(
         '照片僅留在這次瀏覽的記憶體中，不會存檔到伺服器；送出辨識前會自動移除相機資訊（含 GPS）並將比例尺卡片區域塗蓋遮蔽。'
         '依 Google Gemini 免費版條款，送出的影像內容可能用於改進產品，拍照時請避免拍到人臉或敏感個資。',
@@ -106,14 +100,6 @@ MESSAGES = {
         'Ảnh chỉ nằm trong bộ nhớ phiên này và không lưu trên máy chủ. Dữ liệu máy ảnh (gồm GPS) được xóa sạch và vùng '
         'thẻ chuẩn được che trước khi gửi. Theo điều khoản miễn phí của Google Gemini, ảnh gửi lên có thể dùng để cải '
         'thiện sản phẩm, vì vậy tránh để lọt khuôn mặt hay thông tin cá nhân.'),
-    'home.advanced_hint': _(
-        '沒有 API 金鑰或只想先看畫面流程？可切換至「體驗模式（離線範例）」，不連線即可預覽系統輸出。',
-        'No API key yet or just want to explore the workflow? Switch to "Try demo (offline)" to preview a sample without '
-        'network calls.',
-        'API キーがない場合や画面の流れだけ試したい場合は、「体験モード（オフライン）」に切り替えると通信なしで出力を確認できます。',
-        'API 키가 없거나 화면 흐름만 먼저 보고 싶다면 "체험 모드(오프라인)"로 전환해 네트워크 없이 미리 볼 수 있습니다.',
-        'Belum punya kunci API atau hanya ingin mencoba alurnya? Alihkan ke "Mode coba (offline)" untuk melihat contoh tanpa koneksi.',
-        'Chưa có khóa API hoặc muốn xem trước luồng hoạt động? Chuyển sang "Chế độ trải nghiệm (ngoại tuyến)" để xem mẫu không cần mạng.'),
     'faq.q1': _('一定要用學生證嗎？', 'Do I have to use a student ID card?', '学生証でないといけませんか？',
                 '반드시 학생증을 써야 하나요?', 'Apakah harus memakai kartu mahasiswa?', 'Có bắt buộc dùng thẻ sinh viên không?'),
     'faq.a1': _('不用，任何標準尺寸（85.6 × 54 mm）的卡片背面平放皆可，例如學生證、悠遊卡、一卡通或一般金融卡。',
@@ -958,58 +944,7 @@ MESSAGES = {
                               '密度・カロリー表の形式が正しくありません：{error}', '밀도·칼로리 표 형식이 올바르지 않습니다: {error}',
                               'Format tabel densitas dan kalori tidak sesuai: {error}', 'Bảng mật độ và calo sai định dạng: {error}'),
 
-    # ---- Synthetic demo --------------------------------------------------------------------------------------
-    'demo.info': _(
-        '合成展示：畫布、辨識框與食譜都是測試用案例，不是真實照片分析，也不是食譜推薦。',
-        'Synthetic demo: the canvas, boxes and recipes are test cases, not a real photo analysis and not recipe advice.',
-        '合成デモ：キャンバス・認識枠・レシピはすべてテスト用で、実際の写真の解析でもレシピのおすすめでもありません。',
-        '합성 데모: 캔버스, 인식 박스, 레시피는 모두 테스트용 사례이며 실제 사진 분석도, 레시피 추천도 아닙니다.',
-        'Demo sintetis: kanvas, kotak, dan resep adalah kasus uji, bukan analisis foto sungguhan dan bukan rekomendasi resep.',
-        'Bản demo tổng hợp: nền, khung và công thức đều là ca thử nghiệm, không phải phân tích ảnh thật và cũng không '
-        'phải gợi ý công thức.'),
-    'btn.demo_show': _('顯示展示結果', 'Show the demo result', 'デモ結果を表示', '데모 결과 보기', 'Tampilkan hasil demo',
-                       'Hiện kết quả demo'),
-    'btn.demo_clear': _('清除本次圖片與結果', 'Clear this image and result', 'この画像と結果を消去', '이번 이미지와 결과 지우기',
-                        'Hapus gambar dan hasil ini', 'Xóa ảnh và kết quả lần này'),
-    'demo.hint': _('按「顯示展示結果」看合成案例。', 'Press "Show the demo result" to see the synthetic case.',
-                   '「デモ結果を表示」を押すと合成ケースを見られます。', '"데모 결과 보기"를 누르면 합성 사례를 볼 수 있습니다.',
-                   'Tekan "Tampilkan hasil demo" untuk melihat kasus sintetis.', 'Bấm "Hiện kết quả demo" để xem ca tổng hợp.'),
-    'demo.summary': _('結果摘要', 'Summary', '結果の概要', '결과 요약', 'Ringkasan hasil', 'Tóm tắt kết quả'),
-    'demo.energy': _('熱量：{text}', 'Calories: {text}', 'カロリー：{text}', '칼로리: {text}', 'Kalori: {text}', 'Calo: {text}'),
-    'demo.caption_synthetic': _('辨識框（合成展示的畫布與框都是測試用）',
-                                'Detection boxes (the canvas and boxes of the synthetic demo are test data)',
-                                '認識枠（合成デモのキャンバスと枠はテスト用です）', '인식 박스(합성 데모의 캔버스와 박스는 테스트용)',
-                                'Kotak deteksi (kanvas dan kotak demo sintetis adalah data uji)',
-                                'Khung nhận diện (khung và nền của bản demo tổng hợp là dữ liệu thử)'),
-    'demo.caption_boxes': _('辨識框與模型分數', 'Detection boxes and model scores', '認識枠とモデルのスコア', '인식 박스와 모델 점수',
-                            'Kotak deteksi dan skor model', 'Khung nhận diện và điểm mô hình'),
-    'demo.caption_empty': _('上傳的照片（沒有辨識到食物，所以沒有框）', 'The uploaded photo (no food recognised, so no boxes)',
-                            'アップロードした写真（料理を認識できなかったため枠はありません）', '올린 사진(음식을 인식하지 못해 박스 없음)',
-                            'Foto yang diunggah (tidak ada makanan dikenali, jadi tanpa kotak)',
-                            'Ảnh đã tải lên (không nhận diện được món nên không có khung)'),
-    'demo.why': _('**為什麼沒有算出熱量／需要注意的地方**', '**Why no calories / what to watch**', '**カロリーが出ない理由・注意点**',
-                  '**칼로리가 계산되지 않은 이유 / 주의할 점**', '**Mengapa kalori tidak dihitung / yang perlu diperhatikan**',
-                  '**Vì sao chưa tính được calo / điểm cần lưu ý**'),
-    'demo.next': _('**下一步可以怎麼做**', '**What to do next**', '**次にできること**', '**다음에 할 수 있는 일**',
-                   '**Langkah berikutnya**', '**Bước tiếp theo**'),
-    'demo.portions_expander': _('各項目的份量狀態', 'Portion status per item', '項目ごとの分量の状態', '항목별 양 상태',
-                                'Status porsi tiap item', 'Trạng thái khẩu phần từng mục'),
-    'demo.no_assessment': _('尚未產生照片份量評估。', 'No photo portion assessment yet.', '写真の分量評価はまだありません。',
-                            '사진 양 평가가 아직 없습니다.', 'Belum ada penilaian porsi dari foto.',
-                            'Chưa có đánh giá khẩu phần từ ảnh.'),
-    'demo.visible_only': _(
-        '只計照片中看得到的食材；食譜候選不是視覺證據，不會加入熱量。',
-        'Only ingredients visible in the photo count; recipe candidates are not visual evidence and add no calories.',
-        '写真に見える食材だけを数えます。レシピ候補は視覚的な証拠ではないため、カロリーに加えません。',
-        '사진에 보이는 재료만 셉니다. 레시피 후보는 시각적 증거가 아니므로 칼로리에 더하지 않습니다.',
-        'Hanya bahan yang terlihat di foto yang dihitung; kandidat resep bukan bukti visual dan tidak menambah kalori.',
-        'Chỉ tính nguyên liệu nhìn thấy trong ảnh; công thức gợi ý không phải bằng chứng hình ảnh nên không cộng vào calo.'),
-    'demo.col_item': _('項目', 'Item', '項目', '항목', 'Item', 'Mục'),
-    'demo.col_status': _('狀態', 'Status', '状態', '상태', 'Status', 'Trạng thái'),
-    'demo.col_reason': _('原因', 'Reason', '理由', '이유', 'Alasan', 'Lý do'),
-    'demo.estimated': _('已估算', 'Estimated', '推定済み', '추정됨', 'Diperkirakan', 'Đã ước tính'),
-    'demo.not_estimable': _('無法估算', 'Cannot estimate', '推定不可', '추정 불가', 'Tidak bisa diperkirakan',
-                            'Không ước tính được'),
+    # ---- Summary of the offline diagnostic (python -m src.pipeline.diagnostic_demo) --------------------------
     'sum.col_id': _('編號', 'No.', '番号', '번호', 'No.', 'STT'),
     'sum.col_result': _('辨識結果', 'Recognised as', '認識結果', '인식 결과', 'Hasil pengenalan', 'Kết quả nhận diện'),
     'sum.col_score': _('模型分數', 'Model score', 'モデルのスコア', '모델 점수', 'Skor model', 'Điểm mô hình'),
@@ -1060,18 +995,11 @@ MESSAGES = {
                         '"Skor model" bukan peluang benar; semua hasil hanyalah kandidat.',
                         '"Điểm mô hình" không phải xác suất đúng; mọi kết quả chỉ là ứng viên.'),
 
-    # ---- Developer-only texts (Chinese and English; ?dev=1 and the synthetic demo's details) -----------------
+    # ---- Developer-only texts (Chinese and English; shown with ?dev=1) ---------------------------------------
     'dev.title': _('**開發者資訊**（網址有 `?dev=1` 才顯示；只在記憶體）',
                    '**Developer details** (shown only with `?dev=1` in the address; kept in memory only)'),
     'dev.methods': _('烹調方式代碼：', 'Cooking method codes: '),
     'dev.ingredients': _('食材代碼：', 'Ingredient codes: '),
-    'dev.demo_expander': _('開發者細節（流程狀態、食譜候選、完整 JSON；只在記憶體，不會下載或保存）',
-                           'Developer details (pipeline status, recipe candidates, full JSON; in memory only, never '
-                           'downloaded or saved)'),
-    'dev.status': _('流程狀態：', 'Pipeline status:'),
-    'dev.recipes': _('**食譜候選與來源**（合成食譜先驗，不代表照片實際食材）',
-                     '**Recipe candidates and sources** (synthetic recipe priors, not the ingredients in the photo)'),
-    'dev.object': _('物件 #{id} · {status} · {reason}', 'Object #{id} · {status} · {reason}'),
 
     # ---- Names whose Chinese stays in an existing table ------------------------------------------------------
     # explain.FOOD_NAMES (detection classes and the shape-template foods)
@@ -1792,11 +1720,11 @@ MESSAGES = {
         'Muốn tính calo, cần đánh dấu vùng nguyên liệu trên ảnh (như cơm, mì, trứng chiên) và hiệu chỉnh khẩu phần '
         'bằng dữ liệu cân thật.'),
     'next.local_model_or_taxonomy_missing': _o(
-        'Use the "Synthetic demo" first, or get the model weights and class file from a teammate.',
-        'まず「合成デモ」を使うか、チームメンバーからモデルの重みとクラスファイルを受け取ってください。',
-        '먼저 "합성 데모"를 사용하거나 팀원에게 모델 가중치와 클래스 파일을 받으세요.',
-        'Gunakan "Demo sintetis" dulu, atau minta bobot model dan file kelas dari anggota tim.',
-        'Hãy dùng "Bản demo tổng hợp" trước, hoặc xin trọng số mô hình và tệp lớp từ thành viên nhóm.'),
+        'Get the model weights and class file from a teammate.',
+        'チームメンバーからモデルの重みとクラスファイルを受け取ってください。',
+        '팀원에게 모델 가중치와 클래스 파일을 받으세요.',
+        'Minta bobot model dan file kelas dari anggota tim.',
+        'Hãy xin trọng số mô hình và tệp lớp từ thành viên nhóm.'),
     'next.invalid_upload_or_configuration': _o(
         'Please choose another PNG, JPEG or WEBP image (up to 10 MB).', '別の PNG・JPEG・WEBP 画像（10 MB 以内）にしてください。',
         '다른 PNG/JPEG/WEBP 이미지(10MB 이하)를 선택하세요.', 'Pilih gambar PNG, JPEG, atau WEBP lain (maks. 10 MB).',

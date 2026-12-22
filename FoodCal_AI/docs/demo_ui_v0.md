@@ -23,7 +23,7 @@ python -m venv --system-site-packages work/demo_ui_venv
 
 ## 操作與資料邊界
 
-- 預設「合成展示（不需模型）」：按「顯示展示結果」，顯示合成畫布、合成辨識框及既有 run_demo() 的完整結果。沒有權重也能運作（2026-11-20 前名稱為 Fixture Demo／顯示 Fixture 診斷）。
+- （2026-12-22 已移除，網頁只剩上傳照片）預設「合成展示（不需模型）」：按「顯示展示結果」，顯示合成畫布、合成辨識框及既有 run_demo() 的完整結果。沒有權重也能運作（2026-11-20 前名稱為 Fixture Demo／顯示 Fixture 診斷）。
 - 「上傳照片辨識（需要模型權重）」（原「真實 YOLO」）：明確選此模式、上傳 PNG/JPEG/WEBP，再按「開始辨識」（原「開始 YOLO 推論」）。本機沒有權重或類別檔時，頁面直接說明並停用按鈕。選圖、切換模式或瀏覽頁面不觸發模型。單次按鈕只呼叫一次 FoodDetector.detect_food，無自動重試。
 - 真實模式重用本機 FoodDetector 的預設權重和 15 類 taxonomy；缺少權重或類別不符顯示 blocked。模型依使用者 session 延遲建立並重用；切換模式或清除會移除 session 中的模型引用。
 - 食譜合成先驗需另勾選 synthetic/test_only，預設關閉；沒有正式 catalog 時 Retrieval 回 unavailable。UI 不將食譜 fixture 原文套用為照片食材，真實模式的 Parsing/Mapping/Nutrition 維持 blocked。
@@ -297,3 +297,10 @@ CLI 的 validation YOLO 路徑會寫入私有 audit 並要求 validation 核准�
 - 除了一般的 JPG，其他格式都要先整張解開，所以各有畫素上限（`MAX_PIXELS`）：HEIC 和 PNG 5000 萬、AVIF 2800 萬、WebP 1600 萬。
   超過時會顯示「圖片太大」，不會讓網站當掉。
 - 只開放照片格式（`OTHER_FORMATS`）。Pillow 也能開 EPS，但會呼叫 Ghostscript 執行檔案裡的程式，公開網站不能收。
+
+## 移除體驗模式（2026-12-22）
+
+首頁最下面的「進階設定與體驗模式」整區拿掉，網頁只剩一種用法：上傳照片。合成展示用的是假的畫布和假的辨識框，看不到熱量，
+對訪客沒有幫助。跟著刪掉只有它在用的程式（`app.show_result`、`app.show_developer_details`、`adapter.fixture_demo`、
+`adapter.draw_predictions`、`adapter.label_layout`）和 28 則六種語言的文字。離線的完整流程還在指令列：
+`python -m src.pipeline.diagnostic_demo`。`?dev=1` 的開發者資訊不受影響。

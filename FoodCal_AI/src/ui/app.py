@@ -1,4 +1,4 @@
-"""Streamlit page: a real photo recognised by Google Gemini with rough portions, or the synthetic demo.
+"""Streamlit page: a real photo recognised by Google Gemini, with rough portions and nutrition.
 
 Layout follows the proposal deck: workflow steps and the KEY RULE banner on top. Before a photo is chosen the page
 shows one centred upload box with photo tips, and the sample photos apart below it. Once a photo is chosen it has two
@@ -26,9 +26,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import streamlit as st
 from src.ui import theme
-from src.ui.adapter import (HEAVY_WORK, display_jpeg, draw_items, draw_predictions, fixture_demo, open_photo,
-                            prepare_photo)
-from src.ui.explain import dish_name, food_name, ingredient_name, method_name, reason_text, summarize
+from src.ui.adapter import HEAVY_WORK, display_jpeg, draw_items, open_photo, prepare_photo
+from src.ui.explain import dish_name, food_name, ingredient_name, method_name
 from src.ui.i18n import DEFAULT, FALLBACK, LANGUAGES, NOTES_LANGUAGE, from_locale, join, known, language, set_language, t
 from src.ui.portions import LOOKS, manual_ingredient, note_text, nutrition_of, portion_rows, read_food_reference_csv
 from src.portion.card_locator import find_card, load_card_designs, load_card_reference
@@ -41,7 +40,6 @@ from src.detection.claude_vision import RecognitionError
 from src.detection.gemini_vision import gemini_clients, recognize_foods_gemini, recognize_side_view, seal_photo
 
 ROOT = Path(__file__).resolve().parents[2]
-MODE_UPLOAD, MODE_DEMO = 'upload', 'demo'  # worded by mode.upload / mode.demo
 PHOTO_ERRORS = ('invalid_upload_size', 'unsupported_image_signature', 'image_too_large', 'invalid_image_content')
 SESSION_KEYS = ('result', 'image', 'input_key', 'card_box', 'card_source', 'card_auto', 'manual_items', 'photo',
                 'preview', 'side', 'side_photo', 'plate_mode', 'drawn')
@@ -357,22 +355,8 @@ def start_recognition(raw, key):
         analyse_side_photo(staged['image'], found['items'], key)
 
 
-def mode_radio():
-    """Quiet mode switcher (Photo estimate / Try demo); updates session state and reruns on change."""
-    modes = {code: t('mode.' + code) for code in (MODE_UPLOAD, MODE_DEMO)}
-    current = st.session_state.get('mode', MODE_UPLOAD)
-    chosen = st.radio(t('mode.label'), list(modes), index=list(modes).index(current) if current in modes else 0,
-                      format_func=modes.get, key='mode_choice_' + language(), horizontal=True,
-                      label_visibility='collapsed')
-    if st.session_state.get('mode', MODE_UPLOAD) != chosen:
-        clear_session()
-        st.session_state['mode'] = chosen
-        st.rerun()
-    return chosen
-
-
 def home_info_section():
-    """Collapsible FAQ (4 key questions), privacy & estimation principles, and low-profile demo mode."""
+    """Collapsible FAQ (4 key questions), then the privacy and estimation principles."""
     faqs = [(t(f'faq.q{i}'), t(f'faq.a{i}')) for i in range(1, 5)]
     with st.container(key='fc_home_info'):
         with st.expander(t('home.faq_title'), icon=':material/help_outline:'):
@@ -380,9 +364,6 @@ def home_info_section():
         with st.expander(t('home.privacy_title'), icon=':material/shield:'):
             st.markdown(theme.key_rule(), unsafe_allow_html=True)
             st.caption(t('home.privacy_body'))
-        with st.expander(t('home.advanced_title'), icon=':material/tune:'):
-            st.caption(t('home.advanced_hint'))
-            mode_radio()
 
 
 def upload_stage(key):
@@ -858,72 +839,6 @@ def developer_details(result):
         st.caption(t('dev.ingredients') + join(f'{k}={v[0]}' for k, v in INGREDIENTS.items()))
 
 
-def show_developer_details(result):
-    energy = result.get('photo_energy_estimate')
-    with st.expander(t('dev.demo_expander')):
-        st.write(t('dev.status'), result['status'])
-        for issue in result.get('issues', []):
-            st.error(issue['code'] + '：' + issue['message'])
-        if result.get('detection_snapshot'):
-            st.dataframe(result['detection_snapshot']['detections'], hide_index=True)
-        st.markdown(t('dev.recipes'))
-        for obj in result.get('objects', []):
-            st.write(t('dev.object', id=obj['detection_id'], status=obj['retrieval_status'], reason=obj.get('reason') or ''))
-            for candidate in obj['recipe_candidates']:
-                recipe = candidate['recipe']
-                st.write(recipe['name'] + ' · SYNTHETIC / TEST_ONLY')
-                st.json({'source': recipe['source'], 'retrieval_score': recipe['retrieval_score'],
-                         'status': candidate['status'], 'reason': candidate.get('reason'),
-                         'parsing': candidate['parsing_snapshot'], 'mapping': candidate['mapping_snapshot'],
-                         'source_diagnostic': candidate.get('source_diagnostic')}, expanded=False)
-        st.json({'stages': result['stages'], 'review': result['review'], 'trust': result['trust'],
-                 'calorie_estimate': result['calorie_estimate'], 'photo_portion_grams': result['photo_portion_grams']},
-                expanded=False)
-        if energy is not None:
-            st.json({key: energy[key] for key in ('status', 'reasons', 'scope', 'completeness',
-                                                   'nutrition_eligible', 'production_eligible')}, expanded=False)
-        st.json(result, expanded=False)
-
-
-def show_result(result):
-    """Synthetic demo of the strict pipeline (no model, no network)."""
-    summary = summarize(result)
-    st.subheader(t('demo.summary'))
-    {'success': st.success, 'warning': st.warning, 'error': st.error}[summary['level']](summary['headline'])
-    st.markdown('### ' + t('demo.energy', text=summary['energy_text']))
-    image = st.session_state.get('image')
-    has_image = image is not None and bool(result.get('detection_snapshot'))
-    left, right = st.columns([3, 2], gap='large') if has_image else (None, st.container())
-    if has_image:
-        caption = t('demo.caption_synthetic' if summary['synthetic'] else
-                    'demo.caption_boxes' if summary['foods'] else 'demo.caption_empty')
-        left.image(draw_predictions(image, result), caption=caption, width='stretch')
-    with right:
-        if summary['foods']:
-            st.dataframe(summary['foods'], hide_index=True, width='stretch')
-        if summary['reasons']:
-            st.markdown(t('demo.why'))
-            st.markdown('\n'.join('- ' + text for text in summary['reasons']))
-        if summary['next_steps']:
-            st.markdown(t('demo.next'))
-            st.markdown('\n'.join('- ' + text for text in summary['next_steps']))
-    for note in summary['notes']:
-        st.caption(note)
-    energy = result.get('photo_energy_estimate')
-    with st.expander(t('demo.portions_expander')):
-        if energy is None:
-            st.caption(t('demo.no_assessment'))
-        else:
-            st.caption(t('demo.visible_only'))
-            rows = [{t('demo.col_item'): index,
-                     t('demo.col_status'): t('demo.estimated' if item['status'] == 'estimated' else 'demo.not_estimable'),
-                     t('demo.col_reason'): reason_text(item['reason']) if item['reason'] else '—'}
-                    for index, item in enumerate(energy['portion_assessment']['items'], 1)]
-            if rows:
-                st.dataframe(rows, hide_index=True, width='stretch')
-    show_developer_details(result)
-
-
 def photo_bytes():
     """Raw bytes of the chosen photo (uploaded or a sample), or None before one is chosen.
 
@@ -981,33 +896,11 @@ def main():
     st.set_page_config(page_title=t('page.title'), page_icon=':material/restaurant:', layout='wide')
     st.markdown(theme.CSS + theme.lang_css(), unsafe_allow_html=True)
     language_picker()
-    mode = st.session_state.get('mode', MODE_UPLOAD)
-    if mode not in (MODE_UPLOAD, MODE_DEMO):
-        mode = MODE_UPLOAD
-        st.session_state['mode'] = mode
     for kept in ('gemini_consent', OWN_KEY):  # keep consent and the typed key while their boxes are not drawn
         if kept in st.session_state:
             st.session_state[kept] = st.session_state[kept]
     # On by default, and kept while the switch is hidden (the photo is a box picker then).
     st.session_state['show_boxes'] = st.session_state.get('show_boxes', True)
-    if mode == MODE_DEMO:
-        st.markdown(theme.header(), unsafe_allow_html=True)
-        mode = mode_radio()
-        st.markdown(theme.steps(3 if st.session_state.get('result') else 0), unsafe_allow_html=True)
-        st.markdown(theme.key_rule(), unsafe_allow_html=True)
-        st.info(t('demo.info'))
-        if st.button(t('btn.demo_show'), type='primary'):
-            st.session_state['result'], st.session_state['image'] = fixture_demo()
-        if st.button(t('btn.demo_clear')):
-            clear_session()
-            st.rerun()
-        result = st.session_state.get('result')
-        if result:
-            show_result(result)
-        else:
-            st.caption(t('demo.hint'))
-        st.markdown(theme.footer(), unsafe_allow_html=True)
-        return
     key, _ = api_key()
     raw = photo_bytes()
     if raw:

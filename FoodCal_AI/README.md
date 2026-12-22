@@ -77,7 +77,7 @@ python -m venv .venv
 Gemini API 金鑰（沒有共用金鑰時必填），金鑰只放在這次瀏覽的記憶體裡。使用者勾選同意後照片才會送出，學生證會先塗掉。
 免費版條款允許 Google 用送出的內容改進產品。
 
-UI 預設使用合成展示，服務位址以啟動輸出為準。Tk GUI 需要 Python 安裝的 Tk/Tcl 與 Pillow；用法見 `docs/ingredient_pilot_ai_import_v0.md`。沒有核准的本機圖片、manifest 與 workspace 時，先執行合成測試，不要建立假的私人資料以通過驗證。
+網頁只有一種用法：上傳照片估算；服務位址以啟動輸出為準。離線的合成展示改用指令列 `python -m src.pipeline.diagnostic_demo`。Tk GUI 需要 Python 安裝的 Tk/Tcl 與 Pillow；用法見 `docs/ingredient_pilot_ai_import_v0.md`。沒有核准的本機圖片、manifest 與 workspace 時，先執行合成測試，不要建立假的私人資料以通過驗證。
 
 依賴版本沿用既有分享版；本次未下載依賴、未驗證全新環境安裝或跨平台 lock。`requirements-model.txt` 為選用模型環境提示，使用前需確認第三方套件、權重與資料條款。
 

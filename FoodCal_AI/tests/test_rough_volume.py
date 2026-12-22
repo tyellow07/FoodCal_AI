@@ -9,7 +9,6 @@ from PIL import Image
 
 from src.portion.rough_volume import (FOOD_TEMPLATES, GENERIC_TEMPLATES, REFERENCE_COLUMNS, SHAPE_THICKNESS,
                                       cm_per_px, kcal_for_grams, load_food_reference, rough_portion, rough_volume)
-from src.ui.adapter import draw_predictions
 from src.ui.explain import FOOD_NAMES
 from src.ui.portions import LOOKS, manual_ingredient, note_text, portion_rows, range_text, read_food_reference_csv
 
@@ -216,16 +215,6 @@ class PortionRowsTests(unittest.TestCase):
             path.write_text('food,grams\nx,1\n', encoding='utf-8')
             with self.assertRaises(ValueError):
                 read_food_reference_csv(path)
-
-    def test_result_image_shows_card_and_hand_added_boxes(self):
-        image = Image.new('RGB', (400, 300), 'white')
-        result = {'detection_snapshot': {'image': {'width': 400, 'height': 300}, 'detections': []}}
-        plain = draw_predictions(image, result)
-        marked = draw_predictions(image, result, [10, 10, 96, 64],
-                                  [item('M1', 'cooked_rice_region', [150, 100, 300, 250])])
-        self.assertEqual(plain.tobytes(), image.tobytes())
-        self.assertNotEqual(marked.getpixel((10, 40)), (255, 255, 255))
-        self.assertNotEqual(marked.getpixel((150, 200)), (255, 255, 255))
 
 
 if __name__ == '__main__':

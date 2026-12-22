@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from PIL import Image
-from src.ui.adapter import analyze_upload, decode_upload, draw_predictions, fixture_demo, MAX_UPLOAD_BYTES
+from src.ui.adapter import analyze_upload, decode_upload, MAX_UPLOAD_BYTES
 from src.pipeline.diagnostic_demo import DEFAULT_FIXTURES, run_demo
 from src.portion.nutrition_model import INGREDIENTS
 
@@ -19,13 +19,6 @@ def image_bytes():
 
 
 class UIAdapterTests(unittest.TestCase):
-    def test_fixture_matches_cli_and_no_model_load(self):
-        with patch('src.detection.model._load_yolo') as load:
-            result, image = fixture_demo()
-            load.assert_not_called()
-        self.assertEqual(result, run_demo())
-        self.assertEqual(image.size, (640, 480))
-        self.assertIsNone(result['photo_portion_grams'])
 
     def test_explicit_start_required_before_factory(self):
         factory = Mock()
@@ -225,44 +218,6 @@ class UIAdapterTests(unittest.TestCase):
         finally:
             set_language('zh-TW')
 
-    def test_overlay_only_predictions_not_gt(self):
-        result, image = fixture_demo()
-        result['evaluation'] = {'gt': [{'box': [0, 0, 640, 480]}]}
-        before = image.copy()
-        rendered = draw_predictions(image, result)
-        self.assertEqual(image.tobytes(), before.tobytes())
-        self.assertEqual(rendered.getpixel((0, 0)), image.getpixel((0, 0)))
-        self.assertNotEqual(rendered.tobytes(), image.tobytes())
-
-    def test_overlay_rejects_wrong_coordinates(self):
-        result, image = fixture_demo()
-        with self.assertRaises(ValueError):
-            draw_predictions(Image.new('RGB', (10, 10)), result)
-
-    def test_overlapping_boxes_get_separate_labels(self):
-        from PIL import ImageDraw, ImageFont
-        from src.ui.adapter import label_layout
-        result, image = fixture_demo()  # the two synthetic boxes overlap almost completely
-        detections = result['detection_snapshot']['detections']
-        layout = label_layout(ImageDraw.Draw(image.copy()), ImageFont.load_default(size=16), image.size, detections)
-        (first_text, a), (second_text, b) = layout
-        self.assertEqual((first_text, second_text), ('#1 cold_noodle 0.80', '#2 turkey_rice 0.80'))
-        self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3])
-        self.assertTrue(all(0 <= r[1] and r[3] <= image.height for r in (a, b)))
-        draw_predictions(image, result)  # still renders
-
-    def test_label_has_dark_background_white_text_and_stays_at_top_edge(self):
-        result, image = fixture_demo()
-        result['detection_snapshot']['detections'] = result['detection_snapshot']['detections'][:1]
-        result['detection_snapshot']['detections'][0]['bounding_box'].update(
-            x_min=620, y_min=0, x_max=639, y_max=100)
-        before = deepcopy(result)
-        rendered = draw_predictions(Image.new('RGB', image.size, 'white'), result)
-        self.assertEqual(result, before)
-        self.assertEqual(rendered.getpixel((639, 0)), (23, 23, 23))
-        self.assertTrue(any(rendered.getpixel((x, y)) != (23, 23, 23)
-                            for x in range(500, 635) for y in range(4, 20)))
-
     def test_unknown_class_blocked_before_display(self):
         detector = Mock(classes_path=DEFAULT_FIXTURES/'classes.yaml')
         detection = run_demo()['detection_snapshot'];detection['detections'][0]['class_id'] = 99
@@ -273,10 +228,8 @@ class UIAdapterTests(unittest.TestCase):
 
     def test_draw_handles_inverted_box_coordinates(self):
         from src.ui.adapter import draw_items
-        result, image = fixture_demo()
+        image = Image.new('RGB', (640, 480), 'white')
         inverted = {'x_min': 300, 'y_min': 240, 'x_max': 120, 'y_max': 80}
-        result['detection_snapshot']['detections'][0]['bounding_box'] = inverted
-        draw_predictions(image, result, manual_items=[{'detection_id': 'M1', 'bounding_box': inverted}])
         draw_items(image, [{'detection_id': 'G1', 'display_name': '白飯', 'bounding_box': inverted}])
 
 
@@ -297,7 +250,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertTrue(any('平放比例尺卡片拍俯視照' in m.value and '選配 15–35° 側面照' in m.value
                             and '查看熱量與微調重量' in m.value for m in app.markdown))
         labels = [e.label for e in app.expander]
-        self.assertEqual(labels, ['常見問題（FAQ）', '估算原則與隱私保護說明', '進階設定與體驗模式'])
+        self.assertEqual(labels, ['常見問題（FAQ）', '估算原則與隱私保護說明'])
         for q in ('一定要用學生證嗎？', '為什麼使用卡片而不是硬幣？', '卡片位置會影響熱量嗎？', '需要傳到電腦才能用嗎？'):
             self.assertTrue(any(q in m.value for m in app.markdown), q)
 
@@ -305,48 +258,16 @@ class StreamlitOfflineTests(unittest.TestCase):
         with patch('src.detection.model._load_yolo') as load:
             app = self.app()
         self.assertFalse(app.exception)
-        self.assertEqual(app.radio[0].value, 'upload')  # the real-photo flow is the default
-        load.assert_not_called()
-        self.assertNotIn('result', app.session_state)
-
-    def test_fixture_click_renders_diagnostics(self):
-        app = self.app()
-        app.radio[0].set_value('demo').run()
-        next(b for b in app.button if b.label == '顯示展示結果').click().run()
-        self.assertFalse(app.exception)
-        self.assertEqual(app.session_state['result']['mode'], 'fixture_offline')
-        self.assertTrue(app.warning)
-        self.assertTrue(app.json)
-        self.assertIn('各項目的份量狀態', [e.label for e in app.expander])
-        self.assertIn('結果摘要', [s.value for s in app.subheader])
-        self.assertTrue(any('熱量：目前無法估算熱量' in m.value for m in app.markdown))
-        self.assertTrue(any('整道菜' in m.value for m in app.markdown))
-
-    def test_switch_to_yolo_does_not_infer_and_clears_fixture(self):
-        app = self.app()
-        app.radio[0].set_value('demo').run()
-        next(b for b in app.button if b.label == '顯示展示結果').click().run()
-        with patch('src.detection.model._load_yolo') as load:
-            app.radio[0].set_value('upload').run()
-        self.assertFalse(app.exception)
+        self.assertFalse(app.radio)  # one flow: there is no mode to choose
         load.assert_not_called()
         self.assertNotIn('result', app.session_state)
         self.assertFalse(any(b.label == '開始辨識 →' for b in app.button))  # nothing to start before a photo
         self.assertTrue(any('KEY RULE' in m.value for m in app.markdown))
         self.assertTrue(any('class="fc-tips"' in m.value for m in app.markdown))  # the upload step with its photo tips
 
-    def test_clear_discards_session_results(self):
-        app = self.app()
-        app.radio[0].set_value('demo').run()
-        next(b for b in app.button if b.label == '顯示展示結果').click().run()
-        next(b for b in app.button if b.label == '清除本次圖片與結果').click().run()
-        self.assertFalse(app.exception)
-        self.assertNotIn('result', app.session_state)
-
     def photo_app(self):
         """The page with a chosen photo, before recognition (the upload box is gone by then)."""
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1]/'src/ui/app.py'), default_timeout=10)
-        app.session_state['mode'] = 'upload'
         app.session_state['photo'] = {'raw': image_bytes(), 'name': 'lunch.png', 'source': 'upload'}
         return app.run()
 
@@ -651,7 +572,6 @@ class StreamlitOfflineTests(unittest.TestCase):
         secrets of its own, and a developer's computer may have a key there.
         """
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1]/'src/ui/app.py'), default_timeout=10)
-        app.session_state['mode'] = 'upload'
         app.session_state['photo'] = {'raw': image_bytes(), 'name': 'lunch.png', 'source': 'upload'}
         app.secrets['GEMINI_API_KEY'] = shared or ''
         return app.run()

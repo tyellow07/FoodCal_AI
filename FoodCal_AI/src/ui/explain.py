@@ -82,7 +82,7 @@ REASONS = {
 
 NEXT_STEPS = {
     'ingredient_level_semantics_unverified': '要算熱量，需要在照片上標出食材區塊（例如白飯、麵、煎蛋），並用秤重資料校準份量。',
-    'local_model_or_taxonomy_missing': '請先使用「合成展示」，或向組員取得模型權重與類別檔。',
+    'local_model_or_taxonomy_missing': '請向組員取得模型權重與類別檔。',
     'invalid_upload_or_configuration': '請換一張 PNG／JPEG／WEBP 圖片（10 MB 以內）。',
     'explicit_start_required': '選好照片後按「開始辨識」。',
     'no_detections_does_not_establish_ingredient_absence': '請把整個餐盤拍進畫面、光線充足再試一次；模型目前只認得 15 種台灣小吃。',
