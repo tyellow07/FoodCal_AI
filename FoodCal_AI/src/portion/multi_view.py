@@ -1,8 +1,9 @@
 """Food height and volume from a second photo taken from the side, on top of the top-down rough volume.
 
-One top-down photo gives each dish's footprint (student card as the ruler) but not its height, so the single-photo
-method (rough_volume.py) assumes a thickness per food. A second photo from about 20-35 degrees above the table, with
-the card still lying flat beside the plate, measures the height instead (docs/multi_view_volume_v0.md):
+One top-down photo gives each dish's footprint (student card as the ruler) but not how thick it is, so the
+single-photo method (rough_volume.py) assumes a thickness per food. A second photo from about 20-30 degrees above the
+table measures it instead (docs/multi_view_volume_v0.md). Where that camera stood is read off the plate or the rim of
+a bowl (plate_view.py), and only without either off the card, which then has to lie flat on the table:
 
 1. Card -> camera angle and scale. Locally the table projects affinely: a table direction (X across, Y away) lands
    at ((X + k Y) / s, -Y sin t / s) in the photo, with s the cm per pixel at the card, t the camera's elevation and
@@ -11,7 +12,8 @@ the card still lying flat beside the plate, measures the height instead (docs/mu
 2. Plate dishes are modelled as z = h (1 - r^p) over their footprint (p = 2 a paraboloid heap, larger p a
    flatter-topped slab). For a phone 30-55 cm away (perspective included; the focal length cancels with the card's
    scale), the peak height h is searched for that makes the dish span as many pixels as its box in the side photo.
-   Volume = footprint area (top photo: box x fill) x h x p / (p + 2), the mean height for that p.
+   Volume = footprint area (top photo: box x fill) x h x p / (p + 2), the mean height for that p. On a plate a thin
+   food is not much thicker than the photo can tell, so what is usual for it counts too (_with_usual).
 3. Bowl dishes. The bowl's extent in the side photo gives its height, and with it the depth. Looking down into the
    bowl, the far edge of the food surface shows how far below the rim the food sits (or a heap rises above it), so
    the fill level is measured too. The rim, read larger in the top photo because it stands above the table, is
@@ -29,7 +31,7 @@ import math
 
 import numpy as np
 
-from .rough_volume import FOOD_TEMPLATES, GENERIC_TEMPLATES, PLATE_FILL, _box, cm_per_px
+from .rough_volume import FOOD_TEMPLATES, PLATE_FILL, _box, cm_per_px, template_for
 
 D = Decimal
 CARD_LONG_CM, CARD_SHORT_CM = 8.56, 5.398
@@ -300,25 +302,42 @@ def _view_inputs(side_box_px, view):
             (view['depth_cm'][0], _mid(view['depth_cm']), view['depth_cm'][1]), _distances(view)]
 
 
-def view_estimate(side_box_px, view, profile, area_cm2):
+def _with_usual(measured, usual):
+    """(low, nominal, high) average thickness of a thin food, cm: the measured one and what is usual for it, (low, high),
+    each counting by how sure it is, one over the square of half its range.
+
+    The side photo tells a thickness to about half a centimetre, which is much for an egg or a slice of meat, and one
+    that leans on its neighbour looks as high as that. A heap needs no such help and is taken as measured. The range
+    takes in what the photo shows, which is right when the food is not a usual one.
+    """
+    low, high = (float(v) for v in usual)
+    sure = [(max(spread, 1e-6) / 2) ** -2 for spread in (measured[2] - measured[0], high - low)]
+    middle, spread = (sure[0] * measured[1] + sure[1] * math.sqrt(low * high)) / sum(sure), sum(sure) ** -0.5
+    return max(0.0, min(middle - spread, measured[1])), middle, max(middle + spread, measured[1])
+
+
+def view_estimate(side_box_px, view, profile, area_cm2, usual_cm):
     """plate_estimate for a dish whose place on the plate is known (plate_view.py), hidden front edge or not.
 
     Its errors have nothing to do with each other, so they are not all taken at their worst at once.
+    usual_cm: the food's usual average thickness (rough_volume.template_for), for a thin one.
     """
     def height(extent, scale, elevation, depth, distance, power):
         return _mid(peak_height(max(0.0, extent) * scale, depth, elevation, power, distance))
 
-    def volume(*inputs):
-        *measured, power, area, fill = inputs
-        return height(*measured, power) * area * fill * power / (power + 2)
+    def thickness(*inputs):  # on average over the footprint
+        return height(*inputs) * inputs[-1] / (inputs[-1] + 2)
 
     inputs = [*_view_inputs(side_box_px, view), PROFILE_POWER[profile]]
-    heights = _off_one_by_one(height, inputs)
+    heights, average = _off_one_by_one(height, inputs), _off_one_by_one(thickness, inputs)
     if heights[2] <= 0.2:
         raise ValueError('side_height_not_measurable')
+    if profile == 'slab':
+        average, power = _with_usual(average, usual_cm), PROFILE_POWER[profile][1]
+        heights = tuple(v * (power + 2) / power for v in average)
     fill = float(PLATE_FILL[0]), float(_mid(PLATE_FILL)), float(PLATE_FILL[1])
-    area = _around(area_cm2, area_cm2 * AREA_TOLERANCE)
-    return heights, _off_one_by_one(volume, [*inputs, area, fill])
+    return heights, _off_one_by_one(lambda *factors: math.prod(factors),
+                                    [average, _around(area_cm2, area_cm2 * AREA_TOLERANCE), fill])
 
 
 def plate_estimate(side_box_px, geometry, depth_cm, profile, area_cm2):
@@ -498,17 +517,12 @@ def multi_view_volume(food, top_box_px, top_card_px, side_box_px, side_geometry,
     Plate dishes use side_box_px (the food) for the height; bowl dishes and drinks in a cup also need
     side_container_box_px (the whole bowl or cup, rim to base) for the depth, and side_box_px then marks the top of the
     visible food or drink. A whole item (gemini_profile 'whole') is an ellipsoid of the measured height.
-    side_geometry: side_view_geometry of a flat card, or this dish's view from plate_view.plate_views.
+    side_geometry: this dish's view from plate_view.py, or side_view_geometry of a flat card.
     """
-    template = FOOD_TEMPLATES.get(food)
-    if container in GENERIC_TEMPLATES and (template is None or template[0] != container):
-        template = GENERIC_TEMPLATES[container]
-    if template is None:
-        raise ValueError('no_shape_template: ' + str(food))
+    shape, usual = template_for(food, container, gemini_profile)
     scale = float(cm_per_px(top_card_px))
     top_w, top_h = (float(v) * scale for v in _box(top_box_px, 'invalid_food_box'))
     side_w_px, _ = _side_box(side_box_px)
-    shape = template[0]
     elevation, on_plate = round(side_geometry['elevation_deg'], 1), 'front_px' in side_geometry
     if shape == 'plate' and gemini_profile == 'whole':
         shape = 'whole'
@@ -523,10 +537,9 @@ def multi_view_volume(food, top_box_px, top_card_px, side_box_px, side_geometry,
                        'footprint_depth_cm': tuple(round(v, 1) for v in depth), 'elevation_deg': elevation}
     elif shape == 'plate':
         profile = profile_for(food, container, gemini_profile)
-        if on_plate and profile == 'slab':  # it is thinner than the plate's own depth is known
-            raise ValueError('side_dish_flat')
         if on_plate:
-            depth, (h, ml) = side_geometry['depth_cm'], view_estimate(side_box_px, side_geometry, profile, top_w * top_h)
+            depth = side_geometry['depth_cm']
+            h, ml = view_estimate(side_box_px, side_geometry, profile, top_w * top_h, usual)
         else:
             depth = footprint_depth(top_w, top_h, side_w_px * side_geometry['cm_per_px'])
             h, ml = plate_estimate(side_box_px, side_geometry, depth, profile, top_w * top_h)

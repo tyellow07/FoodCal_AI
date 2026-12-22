@@ -1,4 +1,4 @@
-"""The side photo's camera read off the plate: the student card may be anywhere, and dishes may hide each other.
+"""The side photo's camera read off the plate or a bowl: the student card may be anywhere, and dishes may hide each other.
 
 The card gives the camera's angle only when it lies flat on the table, and a height is read up from a dish's front edge,
 which on a plate with several dishes is mostly hidden by the dish before it (multi_view.front_hidden). The plate solves
@@ -13,6 +13,11 @@ photo shows the same plate:
 2. Dishes. With the camera known, so is the place of every dish's front edge in the side photo, hidden or not. Only
    the top edge is still read from the photo; multi_view.py turns the two into a height.
 
+A bowl or a cup needs no plate: its own rim is round too, and the top photo shows how wide it is (bowl_view).
+
+A card held upright in the hand is no ruler for the dishes. Hands tilt it towards the phone (by 7 and 35 degrees in two
+photos of one meal), and it is nearer to the phone than the food, which it would make 8-38 % too thin.
+
 Assumed, because no photo shows it: how deep the plate is (WELL_CM), and the lens when the photo does not say which one
 took it. Checked on simulated plates whose dishes hide each other (src/evaluation/plate_sim.py); no weighed meal has
 confirmed it yet (docs/multi_view_volume_v0.md, section 8).
@@ -22,7 +27,7 @@ import math
 
 import numpy as np
 
-from .multi_view import ELEVATION_LIMITS_DEG, PHONE_FOCAL
+from .multi_view import BOWL_BASE_RATIO, CUP_BASE_RATIO, ELEVATION_LIMITS_DEG, PHONE_FOCAL, TOP_CAMERA_CM
 from .rough_volume import cm_per_px
 
 WELL_CM = 1.5              # from the rim down to where the food lies: dinner and canteen plates are 1-2 cm deep
@@ -209,9 +214,8 @@ def plate_views(top, side):
 
     top: {'plate': the rim's box, 'size': (width, height) of the photo, 'card': the card's outline or box, 'dishes': {id:
     box}}, side: {'plate', 'size', 'lens': focal length / long side or None, 'dishes': {id: box}, 'hidden': ids whose
-    front edge cannot be seen, 'apart': ids in a bowl or a cup, which may stand beside the plate and are so high that
-    the top photo shows them too far out: they are placed, but do not help to find the camera}. Boxes are
-    [x0, y0, x1, y1] in px of their photo.
+    front edge cannot be seen}. The dishes are those that lie on the plate. Boxes are [x0, y0, x1, y1] in px of their
+    photo.
 
     {'elevation_deg', 'plate_cm', 'turn_deg', 'dishes': {id: view}}, for the dishes in both photos. A view is what
     multi_view.side_view_geometry gives, for the place of that dish ('cm_per_px', 'elevation_deg'), and more:
@@ -223,8 +227,7 @@ def plate_views(top, side):
     ids = tuple(key for key in top['dishes'] if key in side['dishes'])
     if not top.get('plate') or not side.get('plate') or not ids:
         raise ValueError('side_plate_missing')
-    rows = tuple((*top['dishes'][key], *side['dishes'][key], key in side.get('hidden', ()), key in side.get('apart', ()))
-                 for key in ids)
+    rows = tuple((*top['dishes'][key], *side['dishes'][key], key in side.get('hidden', ())) for key in ids)
     return _plate_views(tuple(top['plate']), tuple(top['size']), float(cm_per_px(top['card'])), tuple(side['plate']),
                         tuple(side['size']), side.get('lens'), ids, rows)
 
@@ -236,16 +239,15 @@ def _plate_views(plate_top, size_top, scale, plate_side, size_side, lens, ids, r
         raise ValueError('side_plate_cut')
     x, y, half_width, half_height = _rim_from_above(plate_top, size_top)
     rows = np.array(rows, float)
-    above, beside, apart = rows[:, :4], rows[:, 4:8], rows[:, 9] > 0
-    hidden = apart | (rows[:, 8] > 0) | (beside[:, 3] >= size_side[1] * (1 - CUT_MARGIN))
+    above, beside = rows[:, :4], rows[:, 4:8]
+    hidden = (rows[:, 8] > 0) | (beside[:, 3] >= size_side[1] * (1 - CUT_MARGIN))
     dishes = np.stack([((above[:, 0] + above[:, 2]) / 2 - x) * scale, (y - (above[:, 1] + above[:, 3]) / 2) * scale,
                        (above[:, 2] - above[:, 0]) / 2 * scale, (above[:, 3] - above[:, 1]) / 2 * scale,
-                       np.where(apart, np.nan, (beside[:, 0] + beside[:, 2]) / 2),
-                       np.where(hidden, np.nan, beside[:, 3])], 1)
+                       (beside[:, 0] + beside[:, 2]) / 2, np.where(hidden, np.nan, beside[:, 3])], 1)
     focal = (lens or PHONE_FOCAL) * max(size_side)
     camera, misfit, unsure = fit_camera(plate_side, whole, (half_width * scale, half_height * scale), dishes, size_side,
                                         focal, KNOWN_LENS_SD if lens else LENS_SD)
-    if misfit > MISFIT_LIMIT[0] + MISFIT_LIMIT[1] * np.count_nonzero(~apart):  # then the camera means nothing either
+    if misfit > MISFIT_LIMIT[0] + MISFIT_LIMIT[1] * len(ids):  # then the camera means nothing either
         raise ValueError('side_photos_differ')
     elevation = _elevation(camera)
     if not ELEVATION_LIMITS_DEG[0] <= elevation <= ELEVATION_LIMITS_DEG[1]:
@@ -262,3 +264,34 @@ def _plate_views(plate_top, size_top, scale, plate_side, size_side, lens, ids, r
                    'depth_cm': (float(1.8 * half[i]), float(2.2 * half[i]))} for i, key in enumerate(ids)}
     return {'elevation_deg': elevation, 'plate_cm': 2 * max(half_width, half_height) * scale, 'dishes': views,
             'turn_deg': math.degrees(math.remainder(camera[4], 2 * math.pi))}
+
+
+def bowl_view(rim_cm, rim_px, bowl_px, size, lens=None, cup=False):
+    """Where the side camera stood, read off the rim of a bowl or a cup: for multi_view.multi_view_volume, in the place of
+    side_view_geometry of a flat card.
+
+    rim_cm: the rim's diameter in the top photo, at the card's scale. rim_px, bowl_px: the boxes of the rim and of the
+    whole bowl in the side photo, size, lens: as in plate_views. The rim's box gives the distance and the elevation as
+    the plate's does. The top photo shows the rim too large, because it stands above the table by the bowl's height,
+    which the side photo gives; so both are solved for in turn.
+    Raises ValueError: side_container_box_missing when the photo cuts the bowl off, side_bowl_not_measurable.
+    """
+    if not (_whole(rim_px, size).all() and _whole(bowl_px, size).all()):
+        raise ValueError('side_container_box_missing')
+    focal, width = (lens or PHONE_FOCAL) * max(size), rim_px[2] - rim_px[0]
+    sin, height = (rim_px[3] - rim_px[1]) / width, 0.0
+    if sin >= math.sin(math.radians(ELEVATION_LIMITS_DEG[1])):
+        raise ValueError('side_bowl_not_measurable')
+    cos, foot = math.sqrt(1 - sin * sin), sum(CUP_BASE_RATIO if cup else BOWL_BASE_RATIO) / 2
+    for _ in range(4):
+        radius = rim_cm / 2 * max(0.3, 1 - height / TOP_CAMERA_CM[1])
+        distance = 2 * radius * focal / width  # to the middle of the rim
+        below = bowl_px[3] - rim_px[1] - focal * radius * sin / (distance + radius * cos)  # from there to the foot, px
+        height = (below * (distance - radius * foot * cos) - focal * radius * foot * sin) / (focal * cos - below * sin)
+        if height <= 0:
+            raise ValueError('side_bowl_not_measurable')
+    up, away = distance * sin + height, distance * cos  # from the table under the bowl
+    elevation, distance = math.degrees(math.atan2(up, away)), math.hypot(up, away)
+    if not ELEVATION_LIMITS_DEG[0] <= elevation <= ELEVATION_LIMITS_DEG[1]:
+        raise ValueError('side_bowl_not_measurable')
+    return {'cm_per_px': distance / focal, 'elevation_deg': elevation, 'camera_cm': distance}

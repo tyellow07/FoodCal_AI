@@ -35,7 +35,7 @@ from src.ui.adapter import HEAVY_WORK, open_photo, prepare_photo
 from src.ui.explain import dish_name, food_name, ingredient_name, method_name
 from src.ui.i18n import DEFAULT, FALLBACK, LANGUAGES, NOTES_LANGUAGE, from_locale, join, known, language, set_language, t
 from src.ui.portions import (LOOKS, left_out, manual_ingredient, note_text, portion_rows, read_food_reference_csv,
-                             side_from_plate)
+                             served_in, side_views)
 from src.portion.card_locator import find_card, load_card_designs, load_card_features, load_card_reference
 from src.ui.corner_picker import box_picker, corner_picker
 from src.ui.grams_field import STEP_GRAMS, grams_field, typed_grams
@@ -66,7 +66,6 @@ SAMPLES_DIR = ROOT / 'data/samples'  # optional local sample photos (Git-ignored
 OWN_KEY = 'own_api_key'  # session state only: the visitor's own Gemini key is never written anywhere
 KEY_ERRORS = ('gemini_key_invalid', 'gemini_quota_exceeded', 'gemini_model_unavailable')  # another key can help
 RETAKE = ('side_angle', 'side_plate', 'side_differs')  # what only another side photo can mend
-FLAT_CARD_DEG = 10  # a card that lies flat gives the camera's angle this close to the plate's (99.6 % of simulated ones)
 
 
 def clear_session():
@@ -778,8 +777,9 @@ def nutrition_card(rows, total, macros):
 
 
 def side_args():
-    """The side photo for portion_rows, or None before one was analysed: Gemini's boxes in it, 'plate' and 'views' when
-    the plate tells where the camera was, 'geometry' when a card that lies flat does, 'error' when neither."""
+    """The side photo for portion_rows, or None before one was analysed: Gemini's boxes in it, 'views' where the plate or
+    a bowl tells the camera's place ('plate': what the plate says), 'geometry' when a card that lies flat does, 'error'
+    when nothing does."""
     side, result = st.session_state.get('side') or {}, st.session_state.get('result') or {}
     if side.get('boxes') is None:
         return None
@@ -788,16 +788,22 @@ def side_args():
         return args
     everything = result.get('items', []) + st.session_state.get('manual_items', [])  # skipped foods lie there too
     try:
-        plate = side_from_plate(everything, card, result.get('plate'), result.get('size'), side,
-                                st.session_state['side_photo'])
+        views, plate = side_views(everything, card, result.get('plate'), result.get('size'), side,
+                                  st.session_state['side_photo'])
     except ValueError as error:
         problem = str(error).split(':')[0]
         if args['geometry'] is None and problem.startswith('side_'):  # else the card in the top photo is the trouble
             args['error'] = 'side_differs' if problem == 'side_photos_differ' else 'side_plate'
         return args
-    if args['geometry'] and abs(args['geometry']['elevation_deg'] - plate['elevation_deg']) > FLAT_CARD_DEG:
-        args['geometry'] = None  # held in the hand in a way that only looks like lying flat
-    return {**args, 'plate': plate, 'views': plate['dishes']}
+    if not views and args['geometry'] is None:
+        args['error'] = 'side_plate'
+    return {**args, 'plate': plate, 'views': views}
+
+
+def shows_a_rim(items):
+    """Whether the top photo shows the rim of a plate, a bowl or a cup: the side photo's camera is read off these, so the
+    card may be anywhere in it, and is looked for only to be painted over."""
+    return bool(st.session_state['result'].get('plate')) or any(served_in(item) != 'plate' for item in items)
 
 
 def _quad(card):
@@ -810,8 +816,8 @@ def _quad(card):
 def run_side_view(card, source, items, key):
     """Paint the card in the side photo over, ask Gemini where the plate and each dish are; store the outcome.
 
-    side_args reads the camera's angle off the plate. Without a plate in the top photo only a card that lies flat gives
-    it, so nothing is sent when it does not. card: None when the visitor says that no card is in the photo.
+    side_args reads the camera's angle off the plate and the bowls. Without any in the top photo only a card that lies
+    flat gives it, so nothing is sent when it does not. card: None when the visitor says that none is in the photo.
     """
     side, geometry = {'card': card, 'card_source': source}, None
     try:
@@ -820,12 +826,12 @@ def run_side_view(card, source, items, key):
                         side_view_geometry(card))
     except ValueError as error:
         angle = str(error).split(':')[0] == 'side_photo_angle_out_of_range'
-        if not (angle and st.session_state['result'].get('plate')):
+        if not (angle and shows_a_rim(items)):
             side['error'] = 'side_angle' if angle else 'side_bad_box'
             side['need_card'] = source == 'manual' or not angle  # a bad box can be redrawn; a bad angle needs a new photo
             st.session_state['side'] = side
             return
-    dishes = [(i['detection_id'], dish_name(i), i.get('container') or 'plate') for i in items]
+    dishes = [(i['detection_id'], dish_name(i), served_in(i)) for i in items]
     try:
         with st.spinner(t('spin.side')):
             with HEAVY_WORK:
@@ -854,8 +860,8 @@ def analyse_side_photo(items, key):
 def side_section(items, rows, key):
     """Under the recognised photo, always in view: add a side photo, analyse it, or see what it measured.
 
-    The side photo measures dish heights (multi_view.py) instead of assuming them; with no dish found there is
-    nothing to measure.
+    The side photo measures how thick the dishes are (multi_view.py) instead of assuming it; with no dish found there
+    is nothing to measure.
     """
     if not items:
         return
@@ -889,13 +895,14 @@ def side_section(items, rows, key):
         if error.startswith(KEY_ERRORS):  # the start card with the key field is gone by now
             key_field()
     if side.get('need_card'):
-        plate = st.session_state['result'].get('plate')  # then the card is marked only to be painted over
-        st.info(t('side.info_hide_card' if plate else 'side.info_need_card'))
+        only_hide = shows_a_rim(items)
+        st.info(t('side.info_hide_card' if only_hide else 'side.info_need_card'))
         box = corner_picker(staged['shown'], staged['size'], key='side_card_' + tag, labels=corner_labels(), side=True)
         if slow_button(t('btn.side_card_go'), 'side_card_go_' + tag, box is None or not (consent and key)):
             run_side_view(box, 'manual', items, key)
             st.rerun()
-        if plate and slow_button(t('btn.side_no_card'), 'side_no_card_' + tag, not (consent and key), type='secondary'):
+        if only_hide and slow_button(t('btn.side_no_card'), 'side_no_card_' + tag, not (consent and key),
+                                     type='secondary'):
             run_side_view(None, None, items, key)
             st.rerun()
     elif error not in RETAKE:
@@ -973,11 +980,12 @@ def photo_bytes():
 
 def side_caption(args):
     """[one line on the side photo: where the camera was and what says so, the card, the model], or []."""
-    side, plate, seen = st.session_state.get('side') or {}, args.get('plate'), args.get('plate') or args.get('geometry')
+    side, plate, bowls = st.session_state.get('side') or {}, args.get('plate'), list(args.get('views', {}).values())
+    seen = plate or (bowls[0] if bowls else args.get('geometry'))
     if not seen:
         return []
     parts = [t('side.angle', deg=f"{seen['elevation_deg']:.0f}"),
-             t('side.by_plate', cm=f"{plate['plate_cm']:.0f}") if plate else t('side.by_card')]
+             t('side.by_plate', cm=f"{plate['plate_cm']:.0f}") if plate else t('side.by_bowl' if bowls else 'side.by_card')]
     if side.get('card'):
         parts.append(t('side.card_hidden', card=t('side.card_' + side['card_source'])))
     return [' · '.join([*parts, t('side.model', model=side.get('model'), seconds=side.get('latency_s'))])]

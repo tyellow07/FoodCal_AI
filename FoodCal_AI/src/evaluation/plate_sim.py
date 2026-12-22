@@ -1,7 +1,7 @@
 """Synthetic plates with several dishes that hide each other, photographed from above and from the side.
 
 multi_view_sim.py has one dish at a time and nothing in front of it, which is where a height read up from the dish's
-front edge works. Here three to five heaps share a plate with a raised rim, and the boxes hold only what the camera
+front edge works. Here three to five foods share a plate with a raised rim, and the boxes hold only what the camera
 sees (every pixel's ray is followed to the first surface), as Gemini's boxes do. Boxes, card and plate carry
 errors; the lens, the plate's depth, the photographer's distance and the turn between the photos vary and are not told
 to the methods. This checks geometry only: it says nothing about real boxes or real food (docs/multi_view_volume_v0.md,
@@ -131,19 +131,19 @@ def estimates(s):
                                                  look)['volume_ml'] if geometry else row['top'])
             except ValueError:
                 row[method] = row['top']
-        out[key] = {**row, 'measured': key in views and look != 'flat', 'behind': key in behind}
+        out[key] = {**row, 'measured': key in views, 'behind': key in behind}
     return out
 
 
 def benchmark(scenes=100, seed=7, **conditions):
     """Per method the median and mean error of the middle value, its bias and how often the range holds the true
-    volume, over all dishes of random plates and over the heaps alone (flat foods are not measured from the side)."""
+    volume, over all dishes of random plates, over the heaps alone and over the flat foods alone."""
     rng, rows = random.Random(seed), []
     for _ in range(scenes):
         s = scene(rng, **conditions)
         rows += [(s['true_ml'][key], s['looks'][key], row) for key, row in estimates(s).items()]
     report = {}
-    for group, chosen in (('all', rows), ('mound', [r for r in rows if r[1] == 'mound'])):
+    for group, chosen in (('all', rows), *((look, [r for r in rows if r[1] == look]) for look in ('mound', 'flat'))):
         report[group] = {'dishes': len(chosen)}
         for method in METHODS:
             off = np.array([float(row[method]['mid']) / true - 1 for true, _, row in chosen])

@@ -1,4 +1,4 @@
-"""The side photo's camera read off the plate, on simulated plates whose dishes hide each other (no real photo)."""
+"""The side photo's camera read off the plate or a bowl's rim, on simulated plates and bowls (no real photo)."""
 from io import BytesIO
 import math
 import random
@@ -6,11 +6,12 @@ import unittest
 
 from PIL import Image
 
-from src.evaluation import plate_sim
-from src.portion.multi_view import (front_hidden, multi_view_volume, plate_extent, view_estimate, view_whole_heights)
-from src.portion.plate_view import plate_views
+from src.evaluation import multi_view_sim, plate_sim
+from src.portion.multi_view import front_hidden, plate_extent, view_estimate, view_whole_heights
+from src.portion.plate_view import bowl_view, plate_views
+from src.portion.rough_volume import cm_per_px
 from src.ui.adapter import FILM_LONG_MM, lens_of
-from src.ui.portions import portion_rows, side_from_plate
+from src.ui.portions import portion_rows, side_views
 
 EXACT = {'box_error': 0.0, 'card_error': (0.0, 0.0)}
 
@@ -41,7 +42,8 @@ def page_items(scene):
 
 def page_side(scene, **dishes):
     """Gemini's answer on the side photo; dishes: changes to single ones by id."""
-    boxes = {f'G{key}': {'food': box, 'container': None, 'on_food': False} for key, box in scene['side']['dishes'].items()}
+    boxes = {f'G{key}': {'food': box, 'container': None, 'rim': None, 'on_food': False}
+             for key, box in scene['side']['dishes'].items()}
     return {'boxes': {key: {**box, **dishes.get(key, {})} for key, box in boxes.items()}, 'plate': scene['side']['plate']}
 
 
@@ -103,24 +105,53 @@ class PlateViewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'side_photos_differ'):
             view_of(scene, dishes=dict(zip(scene['side']['dishes'], heap)))
 
-    def test_bowl_beside_the_plate_is_placed_but_does_not_move_the_camera(self):
-        scene = self.scenes[1]
-        alone = view_of(scene)
-        left, top, right, bottom = scene['top']['plate']
-        bowl = {'top': [right + 10, top, right + 400, top + 390], 'side': [5, 5, 300, 200]}  # nowhere near each other
-        both = {**scene, **{name: {**scene[name], 'dishes': {**scene[name]['dishes'], 'soup': box}}
-                            for name, box in bowl.items()}}
-        found = view_of(both, apart=['soup'])
-        self.assertAlmostEqual(found['elevation_deg'], alone['elevation_deg'], places=3)
-        self.assertGreater(found['dishes']['soup']['cm_per_px'], min(v['cm_per_px'] for v in alone['dishes'].values()))
-
     def test_volumes_on_plates_whose_dishes_hide_each_other(self):
-        """Middle values clearly closer than from the top photo alone; the stated range holds the true volume."""
-        report = plate_sim.benchmark(scenes=14, seed=3)['mound']
-        self.assertGreater(report['dishes'], 30)
-        self.assertLess(report['plate']['median'], 0.2)
-        self.assertLess(report['plate']['mean'], 0.75 * report['top']['mean'])
-        self.assertGreater(report['plate']['coverage'], 0.85)
+        """Heaps come out clearly closer than from the top photo alone, thin foods somewhat; the ranges hold the truth."""
+        report = plate_sim.benchmark(scenes=14, seed=3)
+        for look, dishes, share in (('mound', 30, 0.75), ('flat', 15, 1.0)):
+            with self.subTest(look=look):
+                found = report[look]
+                self.assertGreater(found['dishes'], dishes)
+                self.assertLess(found['plate']['mean'], share * found['top']['mean'])
+                self.assertGreater(found['plate']['coverage'], 0.85)
+        self.assertLess(report['mound']['plate']['median'], 0.2)
+
+
+class BowlViewTests(unittest.TestCase):
+    """The camera read off a bowl's own rim, so that no card has to lie flat beside it."""
+
+    @classmethod
+    def setUpClass(cls):
+        rng = random.Random(6)
+        cls.bowls = [multi_view_sim.scene('bowl', rng, own_rim=True, box_noise=0, card_scale_noise=0,
+                                          card_angle_noise_deg=0) for _ in range(6)]
+
+    @staticmethod
+    def view(scene, size=multi_view_sim.IMAGE, **changes):
+        boxes = {'rim': scene['side_rim_box'], 'bowl': scene['side_container_box'], **changes}
+        x0, y0, x1, y1 = scene['top_box']
+        rim_cm = (x1 - x0 + y1 - y0) / 2 * float(cm_per_px(scene['top_card']))
+        return bowl_view(rim_cm, boxes['rim'], boxes['bowl'], size)
+
+    def test_camera_is_found_from_the_rim(self):
+        for scene in self.bowls:
+            self.assertAlmostEqual(self.view(scene)['elevation_deg'], scene['elevation_deg'], delta=1.5)
+
+    def test_volumes_are_clearly_better_than_from_the_top_photo_alone(self):
+        report = multi_view_sim.benchmark('bowl', n=20, seed=3, own_rim=True)
+        self.assertEqual(report['two_photo_failed'], 0)
+        self.assertLess(report['multi']['mape'], 0.6 * report['single']['mape'])
+        self.assertGreater(report['multi']['coverage'], 0.9)
+
+    def test_a_bowl_that_is_not_wholly_seen_or_seen_from_above_is_refused(self):
+        scene = self.bowls[0]
+        left, top, right, bottom = scene['side_container_box']
+        half_a_rim = [left, top, right, (scene['side_rim_box'][1] + scene['side_rim_box'][3]) / 2]
+        for changes, code in (({'size': (multi_view_sim.IMAGE[0], bottom)}, 'side_container_box_missing'),
+                              ({'rim': [left, top, right, top + 0.9 * (right - left)]}, 'side_bowl_not_measurable'),
+                              ({'bowl': half_a_rim}, 'side_bowl_not_measurable')):
+            with self.subTest(code=code), self.assertRaisesRegex(ValueError, code):
+                self.view(scene, **changes)
 
 
 class ViewHeightTests(unittest.TestCase):
@@ -135,10 +166,26 @@ class ViewHeightTests(unittest.TestCase):
         for height, depth, elevation in ((2.0, 8.0, 20), (4.5, 7.0, 30), (3.0, 9.0, 40)):
             extent = plate_extent(height, depth / 2, 2.0, math.radians(elevation), 40.0)
             seen = [300, 700 - extent / 0.02, 600, 640]  # its lower part is covered
-            (low, found, high), (_, volume, _) = view_estimate(seen, self.view(elevation, depth), 'mound', 60.0)
+            (low, found, high), (_, volume, _) = view_estimate(seen, self.view(elevation, depth), 'mound', 60.0, None)
             self.assertAlmostEqual(found, height, places=2)
             self.assertTrue(low < height < high)
             self.assertAlmostEqual(volume, height / 2 * 60.0 * 0.725, delta=0.5)  # a paraboloid over 0.725 of its box
+
+    def test_thin_food_is_measured_but_held_to_what_is_usual(self):
+        """A cutlet of the usual 1-2 cm, one twice as thick, and an egg that leans on its neighbour and so looks thick."""
+        def average(height, usual):
+            extent = plate_extent(height, 4.0, 5.0, math.radians(22), 40.0)
+            _, volumes = view_estimate([300, 700 - extent / 0.02, 600, 690], self.view(22, 8.0), 'slab', 60.0, usual)
+            return [v / (60.0 * 0.725) for v in volumes]
+
+        def shown(height):  # what the outline alone would give: a slab's average is 5/7 of its height
+            return height * 5 / 7
+
+        self.assertAlmostEqual(average(2.0, (1, 2))[1], 1.42, delta=0.05)
+        low, found, high = average(4.0, (1, 2))
+        self.assertTrue(1.42 < found < shown(4.0) <= high)  # thicker than usual, and the range allows for all of it
+        low, found, high = average(3.5, (0.8, 1.5))
+        self.assertTrue(1.1 < found < 0.65 * shown(3.5))
 
     def test_whole_item_whose_front_edge_is_hidden(self):
         for height, depth, elevation in ((7.6, 7.6, 20), (4.0, 6.0, 30)):
@@ -150,7 +197,7 @@ class ViewHeightTests(unittest.TestCase):
             self.assertTrue(low < height < high)
 
     def test_nothing_above_the_plate_cannot_be_measured(self):
-        for measure in (lambda box, view: view_estimate(box, view, 'mound', 60.0), view_whole_heights):
+        for measure in (lambda box, view: view_estimate(box, view, 'mound', 60.0, None), view_whole_heights):
             with self.assertRaisesRegex(ValueError, 'side_height_not_measurable'):
                 measure([300, 750, 600, 760], self.view(25, 8.0))
 
@@ -169,40 +216,39 @@ class PlateRowsTests(unittest.TestCase):
             if cls.behind and cls.flat and len(both) == len(scene['looks']):
                 break
 
-    def rows(self, **dishes):
-        scene, items = self.scene, page_items(self.scene)
+    def rows(self, bowl=None, **dishes):
+        """The page's rows; bowl: the id of a dish that both photos show in a bowl, dishes: changes to side boxes by id."""
+        scene = self.scene
+        items = [{**item, 'container': 'bowl'} if item['detection_id'] == bowl else item for item in page_items(scene)]
         side = page_side(scene, **dishes)
-        plate = side_from_plate(items, scene['top']['card'], scene['top']['plate'], scene['top']['size'], side,
-                                {'size': scene['side']['size']})
-        rows, _, _ = portion_rows(items, scene['top']['card'], {}, {}, {**side, 'geometry': None, 'views': plate['dishes']})
+        views, plate = side_views(items, scene['top']['card'], scene['top']['plate'], scene['top']['size'], side,
+                                  {'size': scene['side']['size']})
+        self.assertAlmostEqual(plate['elevation_deg'], scene['elevation_deg'], delta=4)
+        rows, _, _ = portion_rows(items, scene['top']['card'], {}, {}, {**side, 'geometry': None, 'views': views})
         return {row['id']: row for row in rows}
 
-    def test_a_dish_behind_another_is_measured_and_a_flat_one_is_not(self):
+    def test_dishes_behind_others_and_flat_ones_are_measured(self):
         rows = self.rows()
-        for key in self.behind:
+        for key in self.behind + self.flat:
             row, true = rows[f'G{key}'], self.scene['true_ml'][key]
             self.assertEqual((row['volume_method'], row['notes']), ('side', []))
             self.assertTrue(row['volume_ml']['low'] <= true <= row['volume_ml']['high'])
-        for key in self.flat:
-            self.assertEqual((rows[f'G{key}']['volume_method'], rows[f'G{key}']['notes']), ('top', ['side_dish_flat']))
 
     def test_what_the_side_photo_cannot_measure_keeps_the_single_estimate(self):
         dish = f'G{self.behind[0]}'
-        on_food = self.rows(**{dish: {'on_food': True}})[dish]
-        self.assertEqual((on_food['volume_method'], on_food['notes']), ('top', ['side_on_food']))
-        bowl = page_side(self.scene)['boxes'][dish]['food']  # its foot, from which its depth is read, is hidden
-        hidden = self.rows(**{dish: {'container': bowl}})[dish]
-        self.assertEqual((hidden['volume_method'], hidden['notes']), ('top', ['side_front_hidden']))
+        box = page_side(self.scene)['boxes'][dish]['food']
+        rim = [box[0], box[1], box[2], box[1] + 0.3 * (box[2] - box[0])]
+        seen = {'container': [*box[:3], rim[3] + 0.5 * (box[2] - box[0])], 'rim': rim}
+        for note, bowl, changes in (('side_on_food', None, {'on_food': True}),
+                                    ('side_front_hidden', dish, seen),  # the foot, from which its depth is read
+                                    ('side_container_box_missing', dish, {})):
+            with self.subTest(note=note):
+                row = self.rows(bowl, **{dish: changes})[dish]
+                self.assertEqual((row['volume_method'], row['notes']), ('top', [note]))
 
     def test_simulated_boxes_hide_as_the_page_sees_it(self):
         boxes = self.scene['side']['dishes']
         self.assertTrue(all(front_hidden(boxes[key], [b for k, b in boxes.items() if k != key]) for key in self.behind))
-
-    def test_flat_food_needs_a_view_of_its_own_front_edge(self):
-        view = view_of(self.scene)['dishes'][self.flat[0]]
-        with self.assertRaisesRegex(ValueError, 'side_dish_flat'):
-            multi_view_volume('other', self.scene['top']['dishes'][self.flat[0]], self.scene['top']['card'],
-                              self.scene['side']['dishes'][self.flat[0]], view, 'plate', None, 'flat')
 
 
 class LensTests(unittest.TestCase):

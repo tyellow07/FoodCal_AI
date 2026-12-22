@@ -404,9 +404,10 @@ SIDE_SCHEMA = {
                 'number': {'type': 'integer'},
                 'food_box_2d': {'type': 'array', 'items': {'type': 'integer'}, 'minItems': 4, 'maxItems': 4},
                 'container_box_2d': BOX_OR_NONE,
+                'rim_box_2d': BOX_OR_NONE,
                 'rests_on': {'type': 'string', 'enum': ['plate', 'food']},
             },
-            'required': ['number', 'food_box_2d', 'container_box_2d', 'rests_on']}},
+            'required': ['number', 'food_box_2d', 'container_box_2d', 'rim_box_2d', 'rests_on']}},
         'plate_box_2d': BOX_OR_NONE,
         'notes': {'type': 'string'},
     },
@@ -415,9 +416,9 @@ SIDE_SCHEMA = {
 
 def side_instructions(notes_language='Traditional Chinese'):
     """The side photo instructions; Gemini writes its notes in notes_language (the page language)."""
-    return f"""You see a second photo of a meal, taken from the side at a low angle. The foods were already
-identified in a photo taken from above (each one an ingredient of a dish, or a whole bowl or cup); the user lists
-them with their numbers. Below, "dish" means one listed food.
+    return f"""You see a second photo of a meal, taken from the side at a low angle to measure how thick each food is. The
+foods were already identified in a photo taken from above (each one an ingredient of a dish, or a whole bowl or cup);
+the user lists them with their numbers. Below, "dish" means one listed food.
 
 For every listed dish you can see in this side photo, report:
 - number: the dish's number from the list.
@@ -426,8 +427,12 @@ For every listed dish you can see in this side photo, report:
   the food you can see inside it (its surface, and any heap rising above the rim).
 - container_box_2d: for a dish in a bowl or cup, the box around the whole bowl or cup, from the top of its rim down to
   where it stands on the table; an empty list for dishes on a plate.
-- rests_on: "food" when half of the dish or more lies on top of another listed dish (a fried egg on rice, meat laid over
-  rice); "plate" when it only touches its neighbours, and for a bowl or a cup.
+- rim_box_2d: for a dish in a bowl or cup, the tightest box around the round rim of its opening only, from the rim's
+  leftmost to its rightmost point and from its far edge down to its near edge, also where food covers the rim; an empty
+  list for dishes on a plate.
+- rests_on: "food" when another listed dish holds this one up: half of it or more lies on top of that dish (meat laid
+  over rice), or it is a thin piece that leans on it (a fried egg against a heap of rice). "plate" when it only touches
+  its neighbours, and for a bowl or a cup.
 
 Then report once for the whole photo:
 - plate_box_2d: the tightest box around the outer rim of the round or oval plate the dishes lie on, from its leftmost to
@@ -457,8 +462,9 @@ def _pixel_box(box, width, height):
 
 
 def recognize_side_view(image, dishes, *, clients, models=None, notes_language='Traditional Chinese'):
-    """{'boxes': {detection_id: {'food': [x0, y0, x1, y1], 'container': [...] or None, 'on_food': whether it lies on
-    another dish}}, 'plate': the box of the plate's rim or None, 'notes', model meta}.
+    """{'boxes': {detection_id: {'food': [x0, y0, x1, y1], 'container': the whole bowl or cup or None, 'rim': the rim of
+    its opening or None, 'on_food': whether another dish holds it up}}, 'plate': the box of the plate's rim or None,
+    'notes', model meta}.
 
     image: the side photo, already card-masked. dishes: [(detection_id, name, container)] from the top photo, in
     the page's order; Gemini answers with their numbers (1-based).
@@ -481,8 +487,8 @@ def recognize_side_view(image, dishes, *, clients, models=None, notes_language='
         food = _pixel_box(entry.get('food_box_2d'), width, height)
         if food is None:
             continue
-        boxes[dishes[entry['number'] - 1][0]] = {'food': food,
-                                                 'container': _pixel_box(entry.get('container_box_2d'), width, height),
+        container, rim = (_pixel_box(entry.get(key), width, height) for key in ('container_box_2d', 'rim_box_2d'))
+        boxes[dishes[entry['number'] - 1][0]] = {'food': food, 'container': container, 'rim': rim,
                                                  'on_food': entry.get('rests_on') == 'food'}
     notes = answer.get('notes')
     return {'boxes': boxes, 'plate': _pixel_box(answer.get('plate_box_2d'), width, height),
