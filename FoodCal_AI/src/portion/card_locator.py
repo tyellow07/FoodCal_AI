@@ -23,9 +23,11 @@ class year's card back differs a little:
   4. top photos only: a light card-shaped quadrilateral (ID-1, 1.586:1), the least sure, flagged for checking;
   and if all fail, the user marks the card by hand.
 """
+import base64
 import json
 import math
 from pathlib import Path
+import zlib
 
 import cv2
 import numpy as np
@@ -239,6 +241,44 @@ def load_card_designs(folder):
             raise ValueError('card_design_featureless: ' + path.name)
         designs.append({'name': path.stem, 'size': (gray.shape[1], gray.shape[0]),
                         'points': np.float32([k.pt for k in keypoints]), 'descriptors': descriptors})
+    return designs
+
+
+def _pack(array):
+    """An array as lines of text, short enough to paste into a web form."""
+    text = base64.b64encode(zlib.compress(array.tobytes(), 9)).decode('ascii')
+    return [text[i:i + 120] for i in range(0, len(text), 120)]
+
+
+def _unpack(lines, dtype, columns):
+    return np.frombuffer(zlib.decompress(base64.b64decode(''.join(lines))), dtype).reshape(-1, columns)
+
+
+def card_features_text(designs):
+    """The designs of load_card_designs as text, without any picture: about 400 KB each.
+
+    For a server that should find the card but keep no photo of it, such as the public site. The feature points are
+    all find_card needs from a card back (the card number was painted over before they were computed).
+    """
+    return json.dumps({'designs': [{'name': d['name'], 'size': [int(v) for v in d['size']],
+                                    'points': _pack(np.asarray(d['points'], '<f4')),
+                                    'descriptors': _pack(d['descriptors'].astype(np.uint8))}  # SIFT gives 0-255
+                                   for d in designs]}, ensure_ascii=False, indent=0)
+
+
+def load_card_features(path):
+    """The designs in a card_features_text file, as load_card_designs returns them; an empty list without the file."""
+    path = Path(path)
+    if not path.is_file():
+        return []
+    try:
+        designs = [{'name': d['name'], 'size': tuple(d['size']), 'points': _unpack(d['points'], '<f4', 2),
+                    'descriptors': _unpack(d['descriptors'], np.uint8, 128).astype(np.float32)}
+                   for d in json.loads(path.read_text(encoding='utf-8'))['designs']]
+    except (KeyError, TypeError, ValueError, zlib.error) as error:  # cut off while pasting, or another file
+        raise ValueError('card_features_invalid: ' + path.name) from error
+    if any(len(d['points']) != len(d['descriptors']) or len(d['size']) != 2 for d in designs):
+        raise ValueError('card_features_invalid: ' + path.name)
     return designs
 
 

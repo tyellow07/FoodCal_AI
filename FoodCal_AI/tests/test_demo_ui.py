@@ -605,6 +605,20 @@ class StreamlitOfflineTests(unittest.TestCase):
             self.start_button(app).click().run()
         return clients
 
+    def test_card_features_stand_in_for_missing_pictures(self):
+        """The public site has no picture of the card; it finds the card with the features file."""
+        with patch.dict(os.environ, {'GEMINI_API_KEY': ''}):
+            app = self.key_app(shared='shared-key')
+            app.checkbox(key='gemini_consent').check().run()
+            quad = [[20, 20], [180, 20], [180, 121], [20, 121]]
+            with patch('src.portion.card_locator.load_card_features', side_effect=[[], ['features']]) as load, \
+                    patch('src.portion.card_locator.find_card', return_value={'quad': quad, 'method': 'card_back'}) as find:
+                self.recognise_with(app, return_value={'items': [], 'model': 'm', 'latency_s': 1, 'usage': {}})
+        self.assertFalse(app.exception)
+        self.assertEqual([str(c.args[0]) for c in load.call_args_list][0], '/etc/secrets/card_features.txt')
+        self.assertEqual(find.call_args.args[2], ['features'])
+        self.assertEqual(app.session_state['card_box'], quad)
+
     def test_own_key_is_optional_beside_a_shared_key_and_used_first(self):
         with patch.dict(os.environ, {'GEMINI_API_KEY': ''}):
             app = self.key_app(shared='shared-key')

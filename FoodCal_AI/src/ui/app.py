@@ -30,7 +30,7 @@ from src.ui.adapter import HEAVY_WORK, open_photo, prepare_photo
 from src.ui.explain import dish_name, food_name, ingredient_name, method_name
 from src.ui.i18n import DEFAULT, FALLBACK, LANGUAGES, NOTES_LANGUAGE, from_locale, join, known, language, set_language, t
 from src.ui.portions import LOOKS, manual_ingredient, note_text, nutrition_of, portion_rows, read_food_reference_csv
-from src.portion.card_locator import find_card, load_card_designs, load_card_reference
+from src.portion.card_locator import find_card, load_card_designs, load_card_features, load_card_reference
 from src.ui.corner_picker import box_picker, corner_picker
 from src.ui.photo_labels import labelled_photo
 from src.portion.multi_view import side_view_geometry
@@ -49,6 +49,9 @@ PER_PHOTO_KEYS = ('result', 'preview', 'card_box', 'card_source', 'card_auto', '
 SAMPLE_NAMES = ('campus_buffet', 'white_rice')  # sample photo stems with a name in messages.py (sample.<stem>)
 FOOD_REFERENCE_PATH = ROOT / 'data/food_reference/food_reference.csv'
 CARD_REFERENCE_DIR = ROOT / 'data/card_reference'
+# Where a computer without the card's pictures looks for its features (tools/setup_card_reference.py): a secret file
+# of the public site's host (Render puts them there), then a file kept with the code.
+CARD_FEATURES = (Path('/etc/secrets/card_features.txt'), ROOT / 'src/portion/card_features.txt')
 SAMPLES_DIR = ROOT / 'data/samples'  # optional local sample photos (Git-ignored)
 OWN_KEY = 'own_api_key'  # session state only: the visitor's own Gemini key is never written anywhere
 KEY_ERRORS = ('gemini_key_invalid', 'gemini_quota_exceeded', 'gemini_model_unavailable')  # another key can help
@@ -115,6 +118,8 @@ def card_references():
         reference = None
     try:
         designs = load_card_designs(CARD_REFERENCE_DIR)
+        for path in CARD_FEATURES:
+            designs = designs or load_card_features(path)
     except (ValueError, OSError):
         st.warning(t('card.reference_unreadable'))
         designs = []

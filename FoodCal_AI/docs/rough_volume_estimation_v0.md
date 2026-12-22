@@ -142,6 +142,16 @@
 
 **設定**：`python -m tools.setup_card_reference --logo … --card-photo …` 現在也會存 `card_back.png`：灰階、寬 900 px，卡號和檢查碼那一條（卡片高度 88.5% 以下）先塗掉才存。另一屆的卡用 `--card-photo <那張卡背> --design <名稱>` 加成 `card_back_<名稱>.png`。都在 Git 忽略的 `data/` 裡。
 
+**沒有卡背圖片的電腦（2026-12-22）**：線上版和組員的電腦沒有 `data/card_reference/` 的圖片，所以 13 張真實照片只自動找到 1 張卡片（靠外形），
+其餘都要手動點四個角。現在設定工具會另外寫一個 `card_features.txt`：只有特徵點的座標和描述（2995 點，約 430 KB 的文字），沒有圖片，卡號那一條也
+不在裡面。只重寫這個檔用 `python -m tools.setup_card_reference --features`。
+
+- 網頁先找本機的卡背圖片，沒有的話依序讀 `/etc/secrets/card_features.txt`（Render 的 Secret File）和 `src/portion/card_features.txt`（放在
+  Git 裡，目前沒有放）；見 `app.CARD_FEATURES`。檔案損壞會顯示提醒，改用外形或手動標。
+- 只靠這個檔，13 張真實照片全部找得到；60 個較難的情況（卡片變小、轉 25 度、變暗、模糊）找到 55 個，和用圖片差不多。特徵點不能減少：留 1500 點
+  只剩 49 個，1000 點剩 40 個，計算時間幾乎一樣。
+- 和線上相同限制的容器（512 MB、0.1 顆 CPU）：自動找到卡片並算出熱量，找卡片約多 5 秒，記憶體沒有超過。
+
 **實測（四張校園餐照片，2026-11-26）**：
 
 | 照片 | 整張卡背 | 只用上方文字 | 只用悠遊卡那塊 | logo | 外形 |
