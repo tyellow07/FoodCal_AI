@@ -1,4 +1,5 @@
 """The chain of ways to find the student card (card_locator.find_card): synthetic card backs and photos only."""
+import json
 import math
 from pathlib import Path
 import random
@@ -9,7 +10,7 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 
-from src.portion.card_locator import (BAND_OVERLAP, BAND_PIXELS, CARD_H_CM, CARD_W_CM, DESIGN_WIDTH_PX,
+from src.portion.card_locator import (BAND_OVERLAP, BAND_PIXELS, CARD_H_CM, CARD_W_CM, DESCRIPTOR_STEP, DESIGN_WIDTH_PX,
                                       FEATURE_REGIONS, NUMBER_STRIP_TOP, card_features_text, find_card, find_card_shape, load_card_designs,
                                       load_card_features, order_card_corners)
 from src.portion.multi_view import side_view_geometry
@@ -127,15 +128,38 @@ class CardFinderTests(unittest.TestCase):
         designs = load_card_features(path)
         self.assertEqual([(d['name'], d['size']) for d in designs], [('card_back', (DESIGN_WIDTH_PX, DESIGN_H))])
         np.testing.assert_array_equal(designs[0]['points'], self.designs[0]['points'])
-        np.testing.assert_array_equal(designs[0]['descriptors'], self.designs[0]['descriptors'])
+        np.testing.assert_allclose(designs[0]['descriptors'], self.designs[0]['descriptors'], atol=DESCRIPTOR_STEP / 2)
         self.assertLess(max(len(line) for line in path.read_text(encoding='utf-8').splitlines()), 200)  # to paste it
         corners = rotated_corners((1000, 760), 620, 37)
         photo = place(self.card, self.background, corners)
         self.assert_quad(find_card(photo, designs=designs), corners, 'card_back')
-        self.assertEqual(find_card(photo, designs=designs), find_card(photo, designs=self.designs))
         self.assertIs(load_card_features(path)[0], designs[0])  # one copy for all visitors
         path.write_text(card_features_text([{**designs[0], 'name': 'new'}]), encoding='utf-8')
         self.assertEqual(load_card_features(path)[0]['name'], 'new')  # until the file changes
+
+    def test_two_card_backs_with_the_same_text_in_different_places(self):
+        """The green campus card has the rules and the table of the grey one, printed lower. With only the grey one set up,
+        the outline of a green card was a fifth of its height too low, so its top edge stayed uncovered."""
+        other, half, lower = design(5), DESIGN_H // 2, DESIGN_H // 5
+        other[lower:lower + half] = self.card[:half]
+        folder = self.data / 'two_backs'
+        write_design(folder, cv2.cvtColor(self.card, cv2.COLOR_GRAY2BGR), root=self.data)
+        write_design(folder, cv2.cvtColor(other, cv2.COLOR_GRAY2BGR), 'green', root=self.data)
+        path = write_features(folder)
+        self.assertLess(path.stat().st_size, 1_000_000)  # what a Render secret file holds
+        corners = rotated_corners((1000, 760), 620, 12)
+        for card, name in ((self.card, 'card_back'), (other, 'card_back_green')):
+            found = find_card(place(card, self.background, corners), designs=load_card_features(path))
+            self.assertEqual(found['design'], name)
+            self.assert_quad(found, corners, 'card_back')
+
+    def test_a_features_file_written_before_the_steps_still_works(self):
+        text = json.loads(card_features_text(self.designs))
+        for d in text['designs']:
+            d.pop('step')
+        path = self.data / 'old_features.txt'
+        path.write_text(json.dumps(text), encoding='utf-8')
+        self.assertLessEqual(load_card_features(path)[0]['descriptors'].max(), 255 // DESCRIPTOR_STEP + 1)  # taken as they are
 
     def test_side_photos_are_searched_in_bands_that_fit_a_small_server(self):
         """Stretched 3.2 times, a whole side photo needed over 512 MB at once and stopped the public site."""
@@ -180,7 +204,8 @@ class CardFinderTests(unittest.TestCase):
         for pasted in ('\ufeff' + text, '\n ' + text + ' \n\n', text.replace('\n', '\r\n'), text + text,
                        text[:900] + '\n' + text[900:]):
             path.write_bytes(pasted.encode('utf-8'))
-            np.testing.assert_array_equal(load_card_features(path)[0]['descriptors'], self.designs[0]['descriptors'])
+            np.testing.assert_allclose(load_card_features(path)[0]['descriptors'], self.designs[0]['descriptors'],
+                                       atol=DESCRIPTOR_STEP / 2)
 
     def test_whole_back_at_any_turn_and_tilt(self):
         for angle in (0, 37, 90, 180, -120):

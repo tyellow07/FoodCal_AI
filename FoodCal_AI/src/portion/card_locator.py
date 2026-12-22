@@ -46,6 +46,8 @@ QUICK_INLIERS = 40          # this many points put the corners within 1% of the 
 BAND_PIXELS = 500_000       # features are computed on at most this much of a photo at a time (_photo_features)
 BAND_OVERLAP = 60           # rows added above and below a band
 DESIGN_WIDTH_PX = 900       # reference card backs are stored at this width
+DESCRIPTOR_STEP = 16        # card_features.txt keeps SIFT's 0-255 in steps of this: half the text, 4% fewer hard finds.
+                            # Without it two card backs are over the 1 MB of a Render secret file
 NUMBER_STRIP_TOP = 0.885    # card number and check code start here (share of the card height); blanked, never matched
 RATIO_TEST = 0.75           # Lowe's ratio test for SIFT matches
 # Side photos are matched stretched in height, undoing a squash of about 1/stretch. In simulated photos 2.0 found every
@@ -265,14 +267,14 @@ def _unpack(lines, dtype, columns):
 
 
 def card_features_text(designs):
-    """The designs of load_card_designs as text, without any picture: about 400 KB each.
+    """The designs of load_card_designs as text, without any picture: 200-400 KB each.
 
     For a server that should find the card but keep no photo of it, such as the public site. The feature points are
     all find_card needs from a card back (the card number was painted over before they were computed).
     """
     return json.dumps({'designs': [{'name': d['name'], 'size': [int(v) for v in d['size']],
-                                    'points': _pack(np.asarray(d['points'], '<f4')),
-                                    'descriptors': _pack(d['descriptors'].astype(np.uint8))}  # SIFT gives 0-255
+                                    'points': _pack(np.asarray(d['points'], '<f4')), 'step': DESCRIPTOR_STEP,
+                                    'descriptors': _pack(np.round(d['descriptors'] / DESCRIPTOR_STEP).astype(np.uint8))}
                                    for d in designs]}, ensure_ascii=False, indent=0)
 
 
@@ -295,7 +297,7 @@ def _features_file(path, _changed):
         text = path.read_text(encoding='utf-8-sig').strip()
         found, _ = json.JSONDecoder(strict=False).raw_decode(text)
         designs = [{'name': d['name'], 'size': tuple(d['size']), 'points': _unpack(d['points'], '<f4', 2),
-                    'descriptors': _unpack(d['descriptors'], np.uint8, 128).astype(np.float32)}
+                    'descriptors': _unpack(d['descriptors'], np.uint8, 128) * np.float32(d.get('step', 1))}
                    for d in found['designs']]
     except (KeyError, TypeError, ValueError, zlib.error) as error:  # cut off while pasting, or another file
         raise ValueError(f'{broken}{type(error).__name__}: {error}') from error
