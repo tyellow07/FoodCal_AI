@@ -203,6 +203,21 @@ class NutritionModelTests(unittest.TestCase):
         self.assertEqual(MICROS['hairtail'][1], D(0))          # carbohydrate 0 g: sugar counted as 0
         self.assertEqual(DEFAULT_COMPONENTS['fried-spanish_mackerel_thick_soup'][0][1][0], 'spanish_mackerel')
 
+    def test_vegetables(self):
+        """Vegetables, mushrooms and seaweeds by name; the group rows stay for what the photo does not show."""
+        kcal = {key: INGREDIENTS[key][1] for key in ('cauliflower', 'cabbage', 'water_spinach', 'luffa', 'green_peas', 'enoki')}
+        self.assertEqual(list(kcal.values()), [D(23), D(23), D(20), D(19), D(96), D(37)])  # TFDA rows as they are
+        self.assertTrue({'leafy_vegetable', 'gourd_vegetable', 'mushroom'} <= set(INGREDIENTS))
+        self.assertEqual(INGREDIENTS['amaranth'][1], D(20))        # TFDA white 17 and red 22, averaged
+        self.assertEqual(MICROS['cauliflower'][2], D(0))           # fat 0.1 g: saturated fat counted as 0
+        self.assertIsNone(MICROS['chayote_shoots'][1])             # sugar not analysed: left unknown
+        self.assertIsNone(MICROS['gynura'][2])                     # fat 0.4 g: saturated fat left unknown
+        self.assertLess(MICROS['wakame'][4], D(1000))              # soaked, not the salted product (9172 mg sodium)
+        self.assertEqual(DEFAULT_COMPONENTS['loofah'][0], [('luffa', 100)])
+        self.assertEqual(DEFAULT_COMPONENTS['braised_napa_cabbage'][0][0][0], 'napa_cabbage')
+        greens = [food_nutrition([(key, 100)], 'stir_fried') for key in ('leafy_vegetable', 'cabbage', 'bok_choy', 'spinach')]
+        self.assertLess(max(g['visible_kcal_per_100g'] for g in greens) - min(g['visible_kcal_per_100g'] for g in greens), 15)
+
     def test_whole_fish_and_shellfish_in_the_shell_count_the_meat_only(self):
         """Like meat on the bone: the shell or the head and bones stay the same while the meat cooks down."""
         self.assertEqual(BONE_IN_REFUSE['clam'], D('79.4'))  # raw 75.5 % shell, meat x 0.80 when cooked
