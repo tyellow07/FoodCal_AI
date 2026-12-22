@@ -18,10 +18,12 @@ from PIL import Image
 
 from src.evaluation import multi_view_sim as sim
 from src.portion.card_locator import SIDE_SQUASHES, load_card_reference, locate_card
-from src.portion.multi_view import (CARD_LONG_CM, CARD_SHORT_CM, footprint_depth, multi_view_volume, peak_height,
+from src.portion.multi_view import (CARD_LONG_CM, CARD_SHORT_CM, footprint_depth, front_hidden,
+                                    marked_card_geometry, multi_view_volume, peak_height,
                                     plate_extent, side_view_geometry)
 from src.portion.rough_volume import rough_volume
 from src.ui import theme
+from src.ui.corner_picker import corners_in_card_order
 from src.ui.portions import portion_rows
 from tests.test_card_locator import LOGO_W_CM, card_image, photo_with_card, synthetic_logo
 from tests.test_gemini_vision import FakeClient, reply
@@ -43,11 +45,36 @@ def affine_card(scale, elevation_deg, turn_deg=0.0, lean=0.0, origin=(1000.0, 15
 
 class CardGeometryTests(unittest.TestCase):
     def test_scale_and_angle_whatever_the_turn_and_lean(self):
-        for elevation, turn, lean in ((25, 0, 0), (25, 20, 0), (40, -30, 0.2), (18, 10, -0.3)):
+        """Any side of the flat card may face the camera: short sides (90, -90) and the top edge (180) too."""
+        for elevation, turn, lean in ((25, 0, 0), (25, 20, 0), (40, -30, 0.2), (18, 10, -0.3), (25, 90, 0.1),
+                                      (20, 93, -0.4), (30, 135, 0.3), (25, 180, 0.2), (35, -90, -0.1), (22, -150, 0)):
             g = side_view_geometry(affine_card(0.02, elevation, turn, lean))
             self.assertAlmostEqual(g['elevation_deg'], elevation, places=6)
             self.assertAlmostEqual(g['cm_per_px'], 0.02, places=9)
-            self.assertAlmostEqual(g['azimuth_deg'], turn, places=6)
+            self.assertAlmostEqual(math.cos(math.radians(g['azimuth_deg'] - turn)), 1, places=9)
+
+    def test_a_card_held_up_is_refused(self):
+        """Upright in the hand it keeps its shape instead of being squashed: no camera angle can be read off it."""
+        for card in ([[190, 990], [170, 400], [550, 400], [570, 950]], [[200, 300], [1060, 320], [1050, 850], [190, 830]]):
+            with self.assertRaisesRegex(ValueError, 'side_photo_angle_out_of_range'):
+                side_view_geometry(card)
+            for first in range(4):  # clicked corners: any of them can come first
+                with self.assertRaisesRegex(ValueError, 'side_photo_angle_out_of_range'):
+                    marked_card_geometry(card[first:] + card[:first], (2048, 1152))
+
+    def test_corners_marked_by_hand_whichever_way_the_card_lies(self):
+        """Clicked corners do not say which side is the long one; seen from the side, it often looks shorter."""
+        cam = sim.side_camera(25, 42)
+        for x in (-11.0, 9.0):
+            for turn in range(0, 180, 15):
+                corners = sim.project(sim.card_corners((x, 1.0), turn), cam)
+                marked = corners_in_card_order([list(corners[i]) for i in (2, 0, 3, 1)], side=True)
+                g = marked_card_geometry(marked, sim.IMAGE)
+                self.assertAlmostEqual(g['elevation_deg'], 24, delta=3, msg=(x, turn))
+        with self.assertRaisesRegex(ValueError, 'invalid_side_card'):
+            marked_card_geometry([[0, 0], [10, 0]], sim.IMAGE)
+        with self.assertRaisesRegex(ValueError, 'invalid_side_card'):
+            marked_card_geometry([[5, 5]] * 4, sim.IMAGE)
 
     def test_hand_drawn_box_assumes_the_long_side_faces_the_camera(self):
         g = side_view_geometry([100, 200, 100 + 856, 200 + 260])
@@ -185,16 +212,22 @@ class SideCardFinderTests(unittest.TestCase):
 class SideViewWiringTests(unittest.TestCase):
     def test_gemini_side_answer_maps_numbers_to_dishes(self):
         from src.detection.gemini_vision import recognize_side_view
-        answer = {'dishes': [{'number': 1, 'food_box_2d': [400, 100, 600, 500], 'container_box_2d': []},
-                             {'number': 2, 'food_box_2d': [300, 550, 500, 900], 'container_box_2d': [280, 520, 800, 950]},
-                             {'number': 7, 'food_box_2d': [1, 2, 3, 4], 'container_box_2d': []}], 'notes': ''}
+        answer = {'dishes': [{'number': 1, 'food_box_2d': [400, 100, 600, 500], 'container_box_2d': [], 'rests_on': 'food'},
+                             {'number': 2, 'food_box_2d': [300, 550, 500, 900], 'container_box_2d': [280, 520, 800, 950],
+                              'rim_box_2d': [280, 520, 420, 950]},
+                             {'number': 7, 'food_box_2d': [1, 2, 3, 4], 'container_box_2d': []}],
+                  'plate_box_2d': [350, 50, 1000, 950], 'notes': ''}
         client = FakeClient(reply(text=json.dumps(answer)))
         out = recognize_side_view(Image.new('RGB', (1000, 800), 'white'),
                                   [('G1', '白飯', 'plate'), ('G2', '牛肉麵', 'bowl')],
                                   clients=[('gemini_api', client)], models=('gemini-3.5-flash-lite',))
-        self.assertEqual(out['boxes']['G1'], {'food': [100.0, 320.0, 500.0, 480.0], 'container': None})
+        self.assertEqual(out['boxes']['G1'],
+                         {'food': [100.0, 320.0, 500.0, 480.0], 'container': None, 'rim': None, 'on_food': True})
         self.assertEqual(out['boxes']['G2']['container'], [520.0, 224.0, 950.0, 640.0])
+        self.assertEqual(out['boxes']['G2']['rim'], [520.0, 224.0, 950.0, 336.0])
+        self.assertFalse(out['boxes']['G2']['on_food'])  # an answer without the field
         self.assertNotIn('G7', out['boxes'])
+        self.assertEqual(out['plate'], [50.0, 280.0, 950.0, 800.0])
         self.assertIn('02 牛肉麵 (bowl)', client.calls[0]['contents'][1])
 
     def test_portion_rows_use_the_side_photo_and_keep_the_single_estimate(self):
@@ -218,6 +251,28 @@ class SideViewWiringTests(unittest.TestCase):
         fallback = portion_rows([item], s['top_card'], {}, {}, bad)[0][0]
         self.assertEqual(fallback['volume_method'], 'top')
         self.assertIn('invalid_side_box', fallback['notes'])
+
+    def test_dish_behind_another_keeps_the_single_estimate(self):
+        """Only the top of the dish at the back shows above the one in front: its height would come out far too low."""
+        s = sim.scene('heap', random.Random(4), **NO_NOISE)
+        x0, y0, x1, y1 = s['top_box']
+        item = {'class_name': 'cooked_rice_region', 'display_name': '白飯', 'container': 'plate',
+                'components': [('cooked_rice', 100)], 'cooking_method': 'none',
+                'bounding_box': {'x_min': x0, 'y_min': y0, 'x_max': x1, 'y_max': y1}}
+        left, top, right, bottom = s['side_box']
+        middle, width = (top + bottom) / 2, right - left
+        behind, beside = [left, top, right, middle], [right + 5, middle, right + 5 + width, bottom + 40]
+        for nearer, hidden in ((s['side_box'], True), (beside, False), ([right - 0.2 * width, *beside[1:]], False)):
+            side = {'geometry': side_view_geometry(s['side_card']),
+                    'boxes': {'G1': {'food': behind, 'container': None}, 'G2': {'food': nearer, 'container': None}}}
+            rows, _, _ = portion_rows([{**item, 'detection_id': 'G1'}, {**item, 'detection_id': 'G2'}], s['top_card'],
+                                      {}, {}, side)
+            self.assertEqual(rows[0]['volume_method'], 'top' if hidden else 'side')
+            self.assertEqual('side_front_hidden' in rows[0]['notes'], hidden)
+            self.assertEqual(rows[1]['volume_method'], 'side')  # nothing stands in front of the nearest dish
+        bowl = [left, top, right, bottom + 60]  # the bowl reaches lower than the food in it, and hides what is behind
+        self.assertTrue(front_hidden(behind, [bowl]))
+        self.assertFalse(front_hidden(bowl, [behind]))
 
     def test_side_table_keeps_top_only_grams_for_reference_table_dishes(self):
         rng = random.Random(4)

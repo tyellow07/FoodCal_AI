@@ -16,7 +16,8 @@ import math
 import random
 
 from src.portion.multi_view import CARD_LONG_CM, CARD_SHORT_CM, multi_view_volume, side_view_geometry
-from src.portion.rough_volume import rough_volume
+from src.portion.plate_view import bowl_view
+from src.portion.rough_volume import cm_per_px, rough_volume
 
 IMAGE = (4032, 3024)
 FOCAL_PX = 3000.0
@@ -158,8 +159,9 @@ def measured_card(centre, azimuth_deg, cam, rng, scale_noise=0.0, angle_noise_de
     return out
 
 
-def scene(kind, rng, *, box_noise=0.02, card_scale_noise=0.02, card_angle_noise_deg=1.0):
-    """One random scene -> {'kind', 'food', 'container', 'true_ml', boxes and card outlines for both photos}."""
+def scene(kind, rng, *, box_noise=0.02, card_scale_noise=0.02, card_angle_noise_deg=1.0, own_rim=False):
+    """One random scene -> {'kind', 'food', 'container', 'true_ml', boxes and card outlines for both photos}. own_rim:
+    also box a bowl's rim in the side photo, which then gives the camera in the place of the flat card."""
     elevation, distance = rng.uniform(18, 35), rng.uniform(30, 55)
     if kind in ('heap', 'slab'):
         a, b = rng.uniform(4, 7.5), rng.uniform(3, 6)
@@ -186,6 +188,8 @@ def scene(kind, rng, *, box_noise=0.02, card_scale_noise=0.02, card_angle_noise_
                                       card_angle_noise_deg),
            'side_box': _noisy(bbox(project(side_food, side_cam)), rng, box_noise),
            'side_container_box': _noisy(bbox(project(side_bowl, side_cam)), rng, box_noise) if side_bowl else None}
+    if own_rim and side_bowl:
+        out['side_rim_box'] = _noisy(bbox(project(top_food, side_cam)), rng, box_noise)
     return out
 
 
@@ -193,7 +197,12 @@ def estimate(s):
     """(single-photo volume, two-photo volume) intervals for one scene; the two-photo one is None when it fails."""
     single = rough_volume(s['food'], s['top_box'], s['top_card'], s['container'])['volume_ml']
     try:
-        geometry = side_view_geometry(s['side_card'])
+        if s.get('side_rim_box'):
+            x0, y0, x1, y1 = s['top_box']
+            geometry = bowl_view((x1 - x0 + y1 - y0) / 2 * float(cm_per_px(s['top_card'])), s['side_rim_box'],
+                                 s['side_container_box'], IMAGE)
+        else:
+            geometry = side_view_geometry(s['side_card'])
         multi = multi_view_volume(s['food'], s['top_box'], s['top_card'], s['side_box'], geometry, s['container'],
                                   s['side_container_box'])['volume_ml']
     except ValueError:

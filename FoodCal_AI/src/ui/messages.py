@@ -62,14 +62,14 @@ MESSAGES = {
                    '식판 옆에 85.6 × 54 mm 표준 카드(학생증·교통카드 등)를 평평하게 두고 바로 위에서 찍으세요.',
                    'Letakkan kartu standar 85,6 × 54 mm (kartu mahasiswa/EasyCard) datar di samping piring, lalu potret dari atas.',
                    'Đặt thẻ chuẩn 85,6 × 54 mm (thẻ sinh viên/thẻ xe buýt…) phẳng cạnh khay rồi chụp thẳng từ trên xuống.'),
-    'step3.2.t': _('選配 15–35° 側面照', 'Optional 15–35° side photo', '任意：15〜35° の側面写真',
-                   '선택: 15–35° 측면 사진', 'Opsional: foto samping 15–35°', 'Tùy chọn: ảnh nghiêng 15–35°'),
-    'step3.2.d': _('蹲低斜拍可量測菜餚高度與碗深，讓立體份量與湯碗估算更準確。',
-                   'Crouch and shoot at 15–35° to measure dish heights and bowl depth for better portions.',
-                   'しゃがんで斜めから撮ると、料理の高さやお椀の深さを測って分量の精度を上げられます。',
-                   '몸을 낮춰 15–35°로 찍으면 음식 높이와 그릇 깊이를 재어 양을 더 정확히 추정합니다.',
-                   'Rendahkan badan dan potret miring 15–35° untuk mengukur tinggi lauk serta kedalaman mangkuk.',
-                   'Hạ thấp máy chụp góc 15–35° để đo độ cao món ăn và độ sâu bát cho kết quả chính xác hơn.'),
+    'step3.2.t': _('選配：側面照量厚度', 'Optional: side photo for thickness', '任意：側面写真で厚みを測る',
+                   '선택: 측면 사진으로 두께 재기', 'Opsional: foto samping untuk ketebalan', 'Tùy chọn: ảnh nghiêng để đo độ dày'),
+    'step3.2.d': _('手機放低斜拍（約 25 度），量出菜的厚度和碗深；整個盤子或碗要入鏡，卡片可以拿在手上。',
+                   'Hold the phone low (about 25°) to measure how thick the food is and how deep the bowls are. Whole plate or bowl in the frame; the card may be in your hand.',
+                   'スマホを低くして斜め（約 25 度）から撮り、料理の厚みやお椀の深さを測ります。お皿やお椀の全体を入れ、カードは手に持っていてもかまいません。',
+                   '휴대폰을 낮춰 비스듬히(약 25도) 찍어 음식 두께와 그릇 깊이를 잽니다. 접시나 그릇 전체가 나오게 하고, 카드는 손에 들어도 됩니다.',
+                   'Pegang ponsel rendah (sekitar 25°) untuk mengukur ketebalan makanan dan kedalaman mangkuk. Seluruh piring atau mangkuk masuk bingkai; kartu boleh dipegang.',
+                   'Hạ thấp điện thoại (khoảng 25°) để đo độ dày món ăn và độ sâu bát. Cả đĩa hoặc bát phải lọt khung; có thể cầm thẻ trên tay.'),
     'step3.3.t': _('查看熱量與微調重量', 'Review calories & adjust grams', 'カロリー確認と重さの微調整',
                    '칼로리 확인 및 무게 미세 조정', 'Lihat kalori & sesuaikan berat', 'Xem calo & điều chỉnh khối lượng'),
     'step3.3.d': _('先看總熱量與三大營養素，再檢視菜色標示圖，可直接修改克數或增刪品項。',
@@ -118,12 +118,12 @@ MESSAGES = {
                 'Thẻ có bốn góc rõ ràng và kích thước cố định lớn hơn nên hiệu chỉnh phối cảnh ít sai số hơn nhiều so với đồng xu và không bị nhầm mệnh giá.'),
     'faq.q3': _('卡片位置會影響熱量嗎？', 'Does card placement affect the calorie estimate?', 'カードの置き方でカロリー推定は変わりますか？',
                 '카드 위치가 칼로리 추정에 영향을 주나요?', 'Apakah posisi kartu memengaruhi perkiraan kalori?', 'Vị trí đặt thẻ có ảnh hưởng đến lượng calo không?'),
-    'faq.a3': _('會。請將卡片平放在桌面、緊鄰餐盤或碗旁，不要手持懸空或墊在碗上；若菜餚有明顯堆疊或裝在深碗裡，搭配 15–35° 側面照可大幅校正高度誤差。',
-                'Yes. Lay the card flat on the table right next to the plate or bowl—never hold it in the air or rest it on top of a bowl. For heaped dishes or deep bowls, adding a 15–35° side photo improves height accuracy.',
-                'はい。カードはテーブル面に平らに、お皿やお椀のすぐ横に置いてください（手で浮かせたり器の上に乗せたりしないでください）。山盛りや深いお椀は 15〜35° の側面写真を添えると高さ補正の精度が上がります。',
-                '네. 카드는 식탁 위에 평평하게, 식판이나 그릇 바로 옆에 두세요(손에 들고 띄우거나 그릇 위에 올리지 마세요). 음식이 수북하거나 깊은 그릇은 15–35° 측면 사진을 추가하면 높이 오차가 줄어듭니다.',
-                'Ya. Letakkan kartu datar di meja tepat di samping piring/mangkuk—jangan dipegang melayang atau ditaruh di atas mangkuk. Tambahkan foto samping 15–35° untuk mengoreksi tinggi makanan.',
-                'Có. Hãy đặt thẻ phẳng trên mặt bàn sát đĩa hoặc bát, không cầm lơ lửng hay đặt lên miệng bát; chụp thêm ảnh nghiêng 15–35° sẽ giúp hiệu chỉnh chiều cao chính xác hơn.'),
+    'faq.a3': _('會。俯視照裡的卡片請平放在桌面、緊鄰餐盤或碗旁，不要手持懸空或墊在碗上。側面照是用來量菜的厚度，卡片放哪裡都可以（便當盒例外，也要平放）；菜堆得高或裝在深碗裡時，加一張會準很多。',
+                'Yes. In the top-down photo, lay the card flat on the table right next to the plate or bowl—never hold it in the air or rest it on top of a bowl. The side photo measures how thick the food is, and the card may be anywhere in it (only for a lunch box it must lie flat again); it helps most with heaped dishes and deep bowls.',
+                'はい。真上からの写真では、カードをテーブル面に平らに、お皿やお椀のすぐ横に置いてください（手で浮かせたり器の上に乗せたりしないでください）。側面写真は料理の厚みを測るためのもので、カードはどこにあってもかまいません（弁当箱の場合だけは平らに置いてください）。山盛りの料理や深いお椀で特に役立ちます。',
+                '네. 위에서 찍는 사진에서는 카드를 식탁 위에 평평하게, 식판이나 그릇 바로 옆에 두세요(손에 들고 띄우거나 그릇 위에 올리지 마세요). 측면 사진은 음식 두께를 재는 사진이라 카드는 어디에 있어도 됩니다(도시락통일 때만 평평하게 두세요). 수북한 음식이나 깊은 그릇에서 특히 도움이 됩니다.',
+                'Ya. Di foto dari atas, letakkan kartu datar di meja tepat di samping piring/mangkuk—jangan dipegang melayang atau ditaruh di atas mangkuk. Foto samping mengukur ketebalan makanan dan kartunya boleh di mana saja (hanya untuk kotak bekal harus rata lagi); paling berguna untuk makanan yang menumpuk dan mangkuk dalam.',
+                'Có. Trong ảnh chụp từ trên, hãy đặt thẻ phẳng trên mặt bàn sát đĩa hoặc bát, không cầm lơ lửng hay đặt lên miệng bát. Ảnh chụp nghiêng dùng để đo độ dày món ăn và thẻ để đâu cũng được (riêng hộp cơm vẫn phải đặt phẳng); hữu ích nhất với món chất cao và bát sâu.'),
     'faq.q4': _('需要傳到電腦才能用嗎？', 'Do I need to transfer photos to a computer first?', 'パソコンに転送しないと使えませんか？',
                 '컴퓨터로 사진을 옮겨야 사용할 수 있나요?', 'Apakah foto harus dipindahkan ke komputer dulu?', 'Có cần chuyển ảnh sang máy tính mới dùng được không?'),
     'faq.a4': _('不用。直接用手機瀏覽器開啟網頁即可現場拍照或從相簿上傳（iPhone HEIC 與各種常見格式都會自動轉成 JPEG 判斷）。',
@@ -236,10 +236,12 @@ MESSAGES = {
     'css.choose': _('選擇照片', 'Choose a photo', '写真を選ぶ', '사진 선택', 'Pilih foto', 'Chọn ảnh'),
     'css.side_title': _('＋ 加一張側面照（選填）', '+ Add a side photo (optional)', '＋ 側面写真を追加（任意）',
                         '+ 측면 사진 추가(선택)', '+ Tambah foto samping (opsional)', '+ Thêm ảnh chụp nghiêng (không bắt buộc)'),
-    'css.side_note': _('蹲低斜拍，份量會更準', 'Crouch and shoot at an angle for better portions',
-                       'しゃがんで斜めから撮ると分量がより正確に', '몸을 낮춰 비스듬히 찍으면 양이 더 정확해요',
-                       'Rendahkan badan dan potret miring agar porsi lebih akurat',
-                       'Hạ thấp và chụp nghiêng để khẩu phần chính xác hơn'),
+    'css.side_note': _('量菜有多厚：手機放低斜拍（約 25 度），整個盤子或碗入鏡',
+                       'To measure thickness: from low down (about 25°), whole plate in the frame',
+                       '厚みを測る写真：低い位置から（約 25 度）お皿全体を入れて',
+                       '음식 두께를 재는 사진: 휴대폰을 낮춰 비스듬히(약 25도), 접시나 그릇 전체가 나오게',
+                       'Untuk mengukur ketebalan: dari posisi rendah (sekitar 25°), seluruh piring masuk',
+                       'Để đo độ dày: chụp từ thấp (khoảng 25°), cả đĩa lọt khung'),
     'css.drop_title_phone': _('拍一張或選一張餐點照片', 'Take or choose a meal photo', '食事の写真を撮るか選ぶ',
                               '식사 사진을 찍거나 고르세요', 'Potret atau pilih foto makanan', 'Chụp hoặc chọn ảnh bữa ăn'),
     'css.drop_note_phone': _(
@@ -392,14 +394,14 @@ MESSAGES = {
                             'Centang persetujuan di atas untuk mulai.', 'Hãy đánh dấu đồng ý ở trên để bắt đầu.'),
     'btn.start': _('開始辨識 →', 'Start recognition →', '認識を開始 →', '인식 시작 →', 'Mulai kenali →', 'Bắt đầu nhận diện →'),
     'start.side_caption': _(
-        '會先辨識俯視照，再看側面照量高度（多一次 Gemini，約多 5–30 秒）。',
-        'The top-down photo is recognised first, then the side photo measures heights (one more Gemini call, about '
-        '5–30 s extra).',
-        'まず真上からの写真を認識し、次に側面写真で高さを測ります（Gemini をもう1回使うので 5〜30 秒ほど長くかかります）。',
-        '먼저 위에서 찍은 사진을 인식한 뒤 측면 사진으로 높이를 잽니다(Gemini를 한 번 더 써서 5–30초 정도 더 걸립니다).',
-        'Foto dari atas dikenali dulu, lalu foto samping dipakai untuk mengukur tinggi (satu panggilan Gemini lagi, '
+        '會先辨識俯視照，再看側面照量厚度（多一次 Gemini，約多 5–30 秒）。',
+        'The top-down photo is recognised first, then the side photo measures how thick the food is (one more Gemini '
+        'call, about 5–30 s extra).',
+        'まず真上からの写真を認識し、次に側面写真で厚みを測ります（Gemini をもう1回使うので 5〜30 秒ほど長くかかります）。',
+        '먼저 위에서 찍은 사진을 인식한 뒤 측면 사진으로 두께를 잽니다(Gemini를 한 번 더 써서 5–30초 정도 더 걸립니다).',
+        'Foto dari atas dikenali dulu, lalu foto samping dipakai untuk mengukur ketebalan (satu panggilan Gemini lagi, '
         'sekitar 5–30 detik lebih lama).',
-        'Ảnh chụp từ trên xuống được nhận diện trước, sau đó ảnh chụp nghiêng dùng để đo chiều cao (gọi Gemini thêm '
+        'Ảnh chụp từ trên xuống được nhận diện trước, sau đó ảnh chụp nghiêng dùng để đo độ dày (gọi Gemini thêm '
         'một lần, lâu hơn khoảng 5–30 giây).'),
     'btn.change_photo': _('換照片', 'Change', '写真変更', '사진 변경', 'Ganti', 'Đổi ảnh'),
     'btn.cancel': _('取消', 'Cancel', 'キャンセル', '취소', 'Batal', 'Hủy'),
@@ -585,9 +587,9 @@ MESSAGES = {
                           'sekitar {low}–{high} g', 'khoảng {low}–{high} g'),
     'meta.visible_kcal': _('看得到的約 {kcal} kcal', 'visible about {kcal} kcal', '見える分 約 {kcal} kcal',
                            '보이는 부분 약 {kcal} kcal', 'yang terlihat sekitar {kcal} kcal', 'phần nhìn thấy khoảng {kcal} kcal'),
-    'meta.side_height': _('側面照：高度約 {low}–{high} cm', 'side photo: height about {low}–{high} cm',
-                          '側面写真：高さ 約 {low}〜{high} cm', '측면 사진: 높이 약 {low}–{high} cm',
-                          'foto samping: tinggi sekitar {low}–{high} cm', 'ảnh chụp nghiêng: cao khoảng {low}–{high} cm'),
+    'meta.side_height': _('側面照：厚度約 {low}–{high} cm', 'side photo: about {low}–{high} cm thick',
+                          '側面写真：厚み 約 {low}〜{high} cm', '측면 사진: 두께 약 {low}–{high} cm',
+                          'foto samping: tebal sekitar {low}–{high} cm', 'ảnh chụp nghiêng: dày khoảng {low}–{high} cm'),
     'meta.side_bowl': _('側面照：碗深約 {low}–{high} cm', 'side photo: bowl depth about {low}–{high} cm',
                         '側面写真：お椀の深さ 約 {low}〜{high} cm', '측면 사진: 그릇 깊이 약 {low}–{high} cm',
                         'foto samping: kedalaman mangkuk sekitar {low}–{high} cm',
@@ -716,21 +718,31 @@ MESSAGES = {
     'side.upload_label': _('側面照（選填）', 'Side photo (optional)', '側面写真（任意）', '측면 사진(선택)',
                            'Foto samping (opsional)', 'Ảnh chụp nghiêng (không bắt buộc)'),
     'side.help': _(
-        '怎麼拍：比例尺卡片不要動（背面朝上、長邊朝向你，放在菜的旁邊），蹲低從桌面上方 15–35 度拍，整盤菜和卡片都要入鏡；'
-        '碗裝的菜低一點（15–25 度）更準。',
-        'How to take it: leave the reference card where it is (back up, long side facing you, next to the food), crouch '
-        'and shoot from 15–35° above the table with the whole meal and the card in the frame; for bowls, a little lower '
-        '(15–25°) is more accurate.',
-        '撮り方：基準カードは動かさず（裏面を上、長い辺を自分に向けて料理の横に置く）、しゃがんでテーブル面から 15〜35 度の角度で、料理全体とカードが'
-        '入るように撮ります。お椀の料理はもう少し低く（15〜25 度）撮るとより正確です。',
-        '촬영 방법: 기준 카드는 그대로 두고(뒷면이 위로, 긴 변이 나를 향하게, 음식 옆에), 몸을 낮춰 테이블 위 15–35도 각도에서 음식 전체와 '
-        '카드가 다 나오게 찍으세요. 그릇에 담긴 음식은 조금 더 낮게(15–25도) 찍으면 더 정확합니다.',
-        'Cara memotret: biarkan kartu acuan di tempatnya (sisi belakang di atas, sisi panjang menghadap Anda, di '
-        'samping makanan), rendahkan badan dan potret dari sudut 15–35° di atas meja dengan seluruh makanan dan kartu '
-        'masuk bingkai; untuk makanan dalam mangkuk, sedikit lebih rendah (15–25°) lebih akurat.',
-        'Cách chụp: để nguyên thẻ chuẩn (mặt sau lên trên, cạnh dài hướng về bạn, đặt cạnh món ăn), hạ thấp người '
-        'và chụp ở góc 15–35° so với mặt bàn sao cho cả khay đồ ăn và thẻ đều lọt khung; món đựng trong bát thì chụp '
-        'thấp hơn một chút (15–25°) sẽ chính xác hơn.'),
+        '側面照用來量菜有多厚。拍完俯視照後菜先不要動，把手機放低再拍一張：鏡頭離桌面約 20 公分（比手機立在桌上高一點）、離盤子約 '
+        '40 公分，大約就是 25 度；整個盤子或碗都要入鏡。卡片放哪裡都可以，拿在手上也行。便當盒沒有圓邊可以當尺，要把卡片平放在旁邊的'
+        '桌上一起拍。',
+        'The side photo measures how thick the food is. Leave the food as it was in the top-down photo and take another one '
+        'from low down: the lens about 20 cm above the table (a little higher than a phone standing on it) and about 40 cm '
+        'from the plate, which makes about 25°. The whole plate or bowl must be in the frame. The card may be anywhere, '
+        'even in your hand. A lunch box has no round rim to measure by, so lay the card flat on the table next to it and '
+        'keep it in the photo.',
+        '側面写真は料理の厚みを測るためのものです。真上から撮ったあと料理を動かさず、スマホを低くしてもう1枚撮ります。レンズは'
+        'テーブルから約 20 cm（立てたスマホより少し高いくらい）、お皿から約 40 cm、角度にして約 25 度です。お皿やお椀の全体が入るように'
+        'してください。カードはどこにあっても、手に持っていてもかまいません。弁当箱には目安になる丸い縁がないので、カードを横のテーブルに'
+        '平らに置いて一緒に撮ってください。',
+        '측면 사진은 음식이 얼마나 두꺼운지 재는 데 씁니다. 위에서 찍은 뒤 음식을 움직이지 말고 휴대폰을 낮춰 한 장 더 찍으세요. 렌즈는 '
+        '테이블에서 약 20 cm(세워 둔 휴대폰보다 조금 높게), 접시에서 약 40 cm, 각도로는 약 25도입니다. 접시나 그릇 전체가 나와야 합니다. '
+        '카드는 어디에 있어도, 손에 들고 있어도 됩니다. 도시락통에는 기준이 될 둥근 테두리가 없으니 카드를 옆 테이블 위에 평평하게 두고 '
+        '함께 찍으세요.',
+        'Foto samping dipakai untuk mengukur ketebalan makanan. Biarkan makanan seperti pada foto dari atas, lalu potret '
+        'sekali lagi dari posisi rendah: lensa sekitar 20 cm di atas meja (sedikit lebih tinggi dari ponsel yang berdiri) '
+        'dan sekitar 40 cm dari piring, kira-kira 25°. Seluruh piring atau mangkuk harus masuk bingkai. Kartu boleh di mana '
+        'saja, juga dipegang. Kotak bekal tidak punya tepi bundar sebagai acuan, jadi letakkan kartu rata di meja di '
+        'sampingnya dan ikut potret.',
+        'Ảnh chụp nghiêng dùng để đo độ dày của món ăn. Giữ nguyên món ăn như trong ảnh chụp từ trên, rồi hạ thấp điện thoại '
+        'chụp thêm một tấm: ống kính cách mặt bàn khoảng 20 cm (cao hơn chiếc điện thoại dựng đứng một chút) và cách đĩa '
+        'khoảng 40 cm, tức góc khoảng 25°. Cả đĩa hoặc bát phải lọt khung. Thẻ để đâu cũng được, kể cả cầm trên tay. Hộp cơm '
+        'không có vành tròn để làm chuẩn, nên hãy đặt thẻ nằm phẳng trên bàn bên cạnh và chụp cùng.'),
     'side.unusable': _('這張不能用', 'This one cannot be used', 'この写真は使えません', '이 사진은 쓸 수 없습니다',
                        'Foto ini tidak bisa dipakai', 'Ảnh này không dùng được'),
     'side.note_with_top': _('會和俯視照一起分析', 'analysed together with the top-down photo', '真上からの写真と一緒に解析します',
@@ -741,14 +753,14 @@ MESSAGES = {
                              '先に側面写真の基準カードを指定してください', '먼저 측면 사진의 기준 카드를 표시하세요',
                              'tandai dulu kartu acuan di foto samping',
                              'cần đánh dấu thẻ chuẩn trong ảnh chụp nghiêng trước'),
-    'side.note_unmeasured': _('沒有量到高度', 'no height measured', '高さを測れませんでした', '높이를 재지 못함',
-                              'tinggi tidak terukur', 'không đo được chiều cao'),
+    'side.note_unmeasured': _('沒有量到厚度', 'thickness not measured', '厚みを測れませんでした', '두께를 재지 못함',
+                              'ketebalan tidak terukur', 'không đo được độ dày'),
     'btn.side_retake': _('刪除並換一張側面照', 'Delete it and choose another side photo', '削除して別の側面写真を選ぶ',
                          '삭제하고 다른 측면 사진 선택', 'Hapus dan pilih foto samping lain',
                          'Xóa và chọn ảnh chụp nghiêng khác'),
     'btn.side_remove': _('刪除側面照', 'Delete the side photo', '側面写真を削除', '측면 사진 삭제', 'Hapus foto samping',
                          'Xóa ảnh chụp nghiêng'),
-    'chip.measured': _('已量高度', 'Heights measured', '高さ測定済み', '높이 측정됨', 'Tinggi terukur', 'Đã đo chiều cao'),
+    'chip.measured': _('已量厚度', 'Thickness measured', '厚み測定済み', '두께 측정됨', 'Ketebalan terukur', 'Đã đo độ dày'),
     'chip.optional': _('選填', 'Optional', '任意', '선택', 'Opsional', 'Không bắt buộc'),
     'side.info_need_card': _(
         '沒有自動找到側面照裡的比例尺卡片：在側面照上點卡片的四個角，再按「用這四個角繼續」。',
@@ -760,8 +772,26 @@ MESSAGES = {
         '"Lanjut dengan sudut ini".',
         'Không tự tìm thấy thẻ chuẩn trong ảnh chụp nghiêng: bấm vào bốn góc thẻ trên ảnh chụp nghiêng, rồi bấm '
         '"Tiếp tục với các góc này".'),
+    'side.info_hide_card': _(
+        '沒有自動找到側面照裡的比例尺卡片。卡片上可能有個資，送出前要先塗掉：在側面照上點卡片的四個角，再按「用這四個角繼續」；'
+        '照片裡沒有卡片就按「照片裡沒有卡片」。',
+        'The reference card in the side photo was not found automatically. It may show personal data, so it is painted '
+        'over before sending: click its four corners on the side photo, then press "Continue with these corners". If no '
+        'card is in the photo, press "No card in this photo".',
+        '側面写真の基準カードを自動で見つけられませんでした。個人情報が写ることがあるので、送信前に塗りつぶします。側面写真の上でカードの四隅を'
+        'クリックし、「この四隅で続ける」を押してください。カードが写っていなければ「カードは写っていない」を押してください。',
+        '측면 사진에서 기준 카드를 자동으로 찾지 못했습니다. 개인정보가 보일 수 있어 보내기 전에 가립니다. 측면 사진에서 카드의 네 모서리를 '
+        '클릭한 뒤 "이 네 모서리로 계속"을 누르세요. 사진에 카드가 없으면 "사진에 카드 없음"을 누르세요.',
+        'Kartu acuan di foto samping tidak ditemukan otomatis. Kartu bisa memuat data pribadi, jadi ditutup sebelum '
+        'dikirim: klik keempat sudutnya di foto samping, lalu tekan "Lanjut dengan sudut ini". Jika tidak ada kartu di '
+        'foto, tekan "Tidak ada kartu di foto".',
+        'Không tự tìm thấy thẻ chuẩn trong ảnh chụp nghiêng. Thẻ có thể có thông tin cá nhân nên được che trước khi gửi: '
+        'bấm vào bốn góc thẻ trên ảnh chụp nghiêng, rồi bấm "Tiếp tục với các góc này". Nếu trong ảnh không có thẻ, bấm '
+        '"Ảnh không có thẻ".'),
     'btn.side_card_go': _('用這四個角繼續 →', 'Continue with these corners →', 'この四隅で続ける →', '이 네 모서리로 계속 →',
                           'Lanjut dengan sudut ini →', 'Tiếp tục với các góc này →'),
+    'btn.side_no_card': _('照片裡沒有卡片 →', 'No card in this photo →', 'カードは写っていない →', '사진에 카드 없음 →',
+                          'Tidak ada kartu di foto →', 'Ảnh không có thẻ →'),
     'btn.side_retry': _('再分析一次 →', 'Analyse again →', 'もう一度解析 →', '다시 분석 →', 'Analisis lagi →', 'Phân tích lại →'),
     'btn.side_go': _('分析側面照 →', 'Analyse the side photo →', '側面写真を解析 →', '측면 사진 분석 →', 'Analisis foto samping →',
                      'Phân tích ảnh chụp nghiêng →'),
@@ -771,27 +801,57 @@ MESSAGES = {
                         '측면 사진에서 기준 카드를 찾는 중…', 'Mencari kartu acuan di foto samping…',
                         'Đang tìm thẻ chuẩn trong ảnh chụp nghiêng…'),
     'err.side_angle': _(
-        '側面照的角度不對：請蹲低，從桌面上方約 15–35 度拍；比例尺卡片要平放、背面朝上、長邊朝向你。',
-        'The side photo has the wrong angle: crouch and shoot from about 15–35° above the table; the reference card must '
-        'lie flat, back up, long side facing you.',
-        '側面写真の角度が合っていません。しゃがんでテーブル面から約 15〜35 度で撮ってください。基準カードは平らに置き、裏面を上、長い辺を自分に向けます。',
-        '측면 사진의 각도가 맞지 않습니다. 몸을 낮춰 테이블 위 약 15–35도에서 찍으세요. 기준 카드는 평평하게, 뒷면이 위로, 긴 변이 나를 향하게 두세요.',
-        'Sudut foto samping tidak tepat: rendahkan badan dan potret dari sekitar 15–35° di atas meja; kartu acuan '
-        'harus datar, sisi belakang di atas, sisi panjang menghadap Anda.',
-        'Góc chụp ảnh nghiêng chưa đúng: hạ thấp người và chụp ở khoảng 15–35° so với mặt bàn; thẻ chuẩn phải '
-        'nằm phẳng, mặt sau lên trên, cạnh dài hướng về bạn.'),
+        '這餐沒有圓盤或碗可以當尺，所以側面照裡的比例尺卡片要平放在桌上（不要拿在手上或立起來），手機從桌面上方約 20–30 度拍。',
+        'This meal has no round plate or bowl to measure by, so the reference card in the side photo must lie flat on the '
+        'table (not in your hand and not standing up), with the phone about 20–30° above the table.',
+        'この食事には目安になる丸いお皿やお椀がありません。側面写真の基準カードはテーブルに平らに置き（手に持ったり立てたりしない）、'
+        'テーブル面から約 20〜30 度で撮ってください。',
+        '이 식사에는 기준이 될 둥근 접시나 그릇이 없습니다. 측면 사진의 기준 카드를 테이블 위에 평평하게 두고(손에 들거나 세우지 마세요), '
+        '테이블 위 약 20–30도에서 찍으세요.',
+        'Makanan ini tidak punya piring atau mangkuk bundar sebagai acuan, jadi kartu acuan di foto samping harus rata di '
+        'meja (jangan dipegang atau diberdirikan), dengan ponsel sekitar 20–30° di atas meja.',
+        'Bữa ăn này không có đĩa hoặc bát tròn để làm chuẩn, nên thẻ chuẩn trong ảnh chụp nghiêng phải nằm phẳng trên bàn '
+        '(không cầm trên tay hay dựng đứng), điện thoại ở khoảng 20–30° so với mặt bàn.'),
+    'err.side_plate': _(
+        '從側面照算不出拍攝角度：整個盤子或碗都要入鏡，手機放低，從桌面上方約 20–30 度拍。',
+        'The camera angle could not be worked out from the side photo: the whole plate or bowl must be in the frame, with '
+        'the phone held low, about 20–30° above the table.',
+        '側面写真から撮影角度を計算できません。お皿やお椀の全体が入るように、スマホを低くしてテーブル面から約 20〜30 度で撮ってください。',
+        '측면 사진에서 촬영 각도를 계산할 수 없습니다. 접시나 그릇 전체가 나오게, 휴대폰을 낮춰 테이블 위 약 20–30도에서 찍으세요.',
+        'Sudut pemotretan tidak bisa dihitung dari foto samping: seluruh piring atau mangkuk harus masuk bingkai, dengan '
+        'ponsel rendah, sekitar 20–30° di atas meja.',
+        'Không tính được góc chụp từ ảnh chụp nghiêng: cả đĩa hoặc bát phải lọt khung, hạ thấp điện thoại, ở khoảng 20–30° '
+        'so với mặt bàn.'),
+    'err.side_differs': _(
+        '側面照和俯視照對不起來：請確認是同一盤菜，而且兩張照片之間菜沒有動過。',
+        'The side photo does not match the top-down photo: make sure it shows the same plate, with the food not moved '
+        'between the two photos.',
+        '側面写真と真上からの写真が一致しません。同じお皿で、2枚の間に料理を動かしていないか確認してください。',
+        '측면 사진이 위에서 찍은 사진과 맞지 않습니다. 같은 접시인지, 두 사진 사이에 음식을 옮기지 않았는지 확인하세요.',
+        'Foto samping tidak cocok dengan foto dari atas: pastikan piringnya sama dan makanannya tidak dipindahkan di '
+        'antara kedua foto.',
+        'Ảnh chụp nghiêng không khớp với ảnh chụp từ trên: hãy chắc rằng đó là cùng một đĩa và thức ăn không bị xê dịch '
+        'giữa hai lần chụp.'),
     'err.side_bad_box': _('比例尺卡片的位置不正確，請重新標記。', 'The reference card marking is not right; please mark it again.',
                       '基準カードの指定が正しくありません。指定し直してください。', '기준 카드 표시가 올바르지 않습니다. 다시 표시하세요.',
                       'Tanda kartu acuan tidak tepat; tandai ulang.', 'Đánh dấu thẻ chuẩn chưa đúng; hãy đánh dấu lại.'),
-    'side.caption': _(
-        '相機仰角約 {deg}°（建議 15–35°）· 比例尺卡片{card}，已在送出前塗掉 · 模型 {model} · {seconds} 秒',
-        'Camera angle about {deg}° (15–35° recommended) · reference card {card}, painted over before sending · model '
-        '{model} · {seconds} s',
-        'カメラの仰角 約 {deg}°（推奨 15〜35°）· 基準カード：{card}、送信前に塗りつぶし済み · モデル {model} · {seconds} 秒',
-        '카메라 각도 약 {deg}°(권장 15–35°) · 기준 카드 {card}, 전송 전에 가림 · 모델 {model} · {seconds}초',
-        'Sudut kamera sekitar {deg}° (disarankan 15–35°) · kartu acuan {card}, ditutup sebelum dikirim · model '
-        '{model} · {seconds} dtk',
-        'Góc máy khoảng {deg}° (nên 15–35°) · thẻ chuẩn {card}, đã che trước khi gửi · mô hình {model} · {seconds} giây'),
+    'side.angle': _('側面照：相機仰角約 {deg}°（建議 20–30°）', 'Side photo: camera angle about {deg}° (20–30° recommended)',
+                    '側面写真：カメラの仰角 約 {deg}°（推奨 20〜30°）', '측면 사진: 카메라 각도 약 {deg}°(권장 20–30°)',
+                    'Foto samping: sudut kamera sekitar {deg}° (disarankan 20–30°)',
+                    'Ảnh chụp nghiêng: góc máy khoảng {deg}° (nên 20–30°)'),
+    'side.by_plate': _('角度從盤子算出（直徑約 {cm} cm）', 'angle read off the plate (about {cm} cm across)',
+                       '角度はお皿から計算（直径 約 {cm} cm）', '각도는 접시로 계산(지름 약 {cm} cm)',
+                       'sudut dihitung dari piring (diameter sekitar {cm} cm)',
+                       'góc tính từ chiếc đĩa (đường kính khoảng {cm} cm)'),
+    'side.by_bowl': _('角度從碗口算出', 'angle read off the rim of the bowl', '角度はお椀の縁から計算',
+                      '각도는 그릇 테두리로 계산', 'sudut dihitung dari bibir mangkuk', 'góc tính từ miệng bát'),
+    'side.by_card': _('角度從平放的卡片算出', 'angle read off the flat card', '角度は平らに置いたカードから計算',
+                      '각도는 평평하게 놓인 카드로 계산', 'sudut dihitung dari kartu yang rata', 'góc tính từ thẻ nằm phẳng'),
+    'side.card_hidden': _('比例尺卡片{card}，已在送出前塗掉', 'reference card {card}, painted over before sending',
+                          '基準カード：{card}、送信前に塗りつぶし済み', '기준 카드 {card}, 전송 전에 가림',
+                          'kartu acuan {card}, ditutup sebelum dikirim', 'thẻ chuẩn {card}, đã che trước khi gửi'),
+    'side.model': _('模型 {model} · {seconds} 秒', 'model {model} · {seconds} s', 'モデル {model} · {seconds} 秒',
+                    '모델 {model} · {seconds}초', 'model {model} · {seconds} dtk', 'mô hình {model} · {seconds} giây'),
     'side.card_auto': _('已自動偵測', 'detected automatically', '自動で検出', '자동 감지',
                         'terdeteksi otomatis', 'tự động phát hiện'),
     'side.card_manual': _('已手動標記', 'marked manually', '手動で指定', '수동 표시',
@@ -812,19 +872,23 @@ MESSAGES = {
                          'Thêm ảnh nghiêng'),
     'table.measured': _('量到（cm）', 'Measured (cm)', '測定値（cm）', '측정값(cm)', 'Terukur (cm)', 'Đo được (cm)'),
     'table.bowl_depth': _('碗深', 'bowl', '深さ', '그릇 깊이', 'mangkuk', 'bát sâu'),
-    'table.height': _('高', 'height', '高さ', '높이', 'tinggi', 'cao'),
+    'table.height': _('厚', 'thick', '厚み', '두께', 'tebal', 'dày'),
     'side.table_note': _(
-        '有側面照的菜，用量到的高度（碗是深度和裝多滿）取代預設厚度。仍是粗估：只在模擬場景驗證過，還沒有用秤重的真實餐點驗證。',
-        'For dishes in the side photo, the measured height (for bowls, depth and fill) replaces the default thickness. '
-        'Still a rough estimate: checked only on simulated scenes, not yet on weighed real meals.',
-        '側面写真に写った料理は、測った高さ（お椀は深さと入っている量）を既定の厚みの代わりに使います。まだ概算で、検証はシミュレーションだけ、'
-        '重さを量った実際の食事ではまだ検証していません。',
-        '측면 사진에 나온 요리는 잰 높이(그릇은 깊이와 담긴 정도)로 기본 두께를 대신합니다. 여전히 대략 추정이며, 시뮬레이션 장면에서만 '
-        '검증했고 무게를 잰 실제 식사로는 아직 검증하지 않았습니다.',
-        'Untuk hidangan di foto samping, tinggi terukur (untuk mangkuk: kedalaman dan isinya) menggantikan ketebalan '
-        'bawaan. Tetap perkiraan kasar: baru diuji pada adegan simulasi, belum pada makanan nyata yang ditimbang.',
-        'Với món có trong ảnh chụp nghiêng, chiều cao đo được (với bát là độ sâu và mức đầy) thay cho độ dày mặc định. '
-        'Vẫn là ước tính sơ bộ: mới kiểm chứng trên cảnh mô phỏng, chưa kiểm chứng bằng bữa ăn thật có cân.'),
+        '有側面照的菜，用量到的厚度（碗是深度和裝多滿）取代預設厚度；薄的菜會再參考一般厚度。仍是粗估：只在模擬場景驗證過，還沒有用'
+        '秤重的真實餐點驗證。',
+        'For dishes in the side photo, the measured thickness (for bowls, depth and fill) replaces the default one; for thin '
+        'foods the usual thickness counts too. Still a rough estimate: checked only on simulated scenes, not yet on weighed '
+        'real meals.',
+        '側面写真に写った料理は、測った厚み（お椀は深さと入っている量）を既定の厚みの代わりに使います。薄い料理は一般的な厚みも参考に'
+        'します。まだ概算で、検証はシミュレーションだけ、重さを量った実際の食事ではまだ検証していません。',
+        '측면 사진에 나온 요리는 잰 두께(그릇은 깊이와 담긴 정도)로 기본 두께를 대신합니다. 얇은 음식은 일반적인 두께도 함께 참고합니다. '
+        '여전히 대략 추정이며, 시뮬레이션 장면에서만 검증했고 무게를 잰 실제 식사로는 아직 검증하지 않았습니다.',
+        'Untuk hidangan di foto samping, ketebalan terukur (untuk mangkuk: kedalaman dan isinya) menggantikan ketebalan '
+        'bawaan; untuk makanan tipis, ketebalan yang lazim ikut diperhitungkan. Tetap perkiraan kasar: baru diuji pada '
+        'adegan simulasi, belum pada makanan nyata yang ditimbang.',
+        'Với món có trong ảnh chụp nghiêng, độ dày đo được (với bát là độ sâu và mức đầy) thay cho độ dày mặc định; món mỏng '
+        'còn tham khảo độ dày thường gặp. Vẫn là ước tính sơ bộ: mới kiểm chứng trên cảnh mô phỏng, chưa kiểm chứng bằng bữa '
+        'ăn thật có cân.'),
 
     # ---- Errors ----------------------------------------------------------------------------------------------
     'err.gemini_key_invalid': _(
@@ -1624,12 +1688,6 @@ MESSAGES = {
         '食材表にない成分があり、カロリーは分かる部分だけで計算しています', '재료 표에 없는 성분이 있어 칼로리는 아는 부분만 계산합니다',
         'Sebagian komponen tidak ada di tabel bahan; kalori hanya menghitung bagian yang dikenal',
         'Một số thành phần không có trong bảng nguyên liệu; calo chỉ tính phần đã biết'),
-    'note.side_photo_angle_out_of_range': _o(
-        'The side photo angle is off (shoot from about 15–35° above the table); this dish is still estimated from one photo',
-        '側面写真の角度が合っていません（テーブル面から約 15〜35 度で撮影）。この料理は1枚の写真で推定します',
-        '측면 사진 각도가 맞지 않습니다(테이블 위 약 15–35도에서 촬영). 이 요리는 사진 한 장으로 추정합니다',
-        'Sudut foto samping tidak tepat (potret dari sekitar 15–35° di atas meja); hidangan ini tetap diperkirakan dari satu foto',
-        'Góc ảnh chụp nghiêng chưa đúng (chụp ở khoảng 15–35° so với mặt bàn); món này vẫn ước tính từ một ảnh'),
     'note.side_container_box_missing': _o(
         'The side photo did not box the whole bowl or cup; this dish is still estimated from one photo',
         '側面写真でお椀やカップ全体を囲めていません。この料理は1枚の写真で推定します',
@@ -1637,10 +1695,32 @@ MESSAGES = {
         'Foto samping tidak menandai seluruh mangkuk atau gelas; hidangan ini tetap diperkirakan dari satu foto',
         'Ảnh chụp nghiêng không khoanh được cả cái bát hoặc cốc; món này vẫn ước tính từ một ảnh'),
     'note.side_height_not_measurable': _o(
-        'The side photo cannot measure the height of this dish; still estimated from one photo',
-        '側面写真ではこの料理の高さを測れません。1枚の写真で推定します', '측면 사진으로 이 요리의 높이를 잴 수 없습니다. 사진 한 장으로 추정합니다',
-        'Foto samping tidak bisa mengukur tinggi hidangan ini; tetap diperkirakan dari satu foto',
-        'Ảnh chụp nghiêng không đo được chiều cao món này; vẫn ước tính từ một ảnh'),
+        'The side photo cannot measure how thick this dish is; still estimated from one photo',
+        '側面写真ではこの料理の厚みを測れません。1枚の写真で推定します', '측면 사진으로 이 요리의 두께를 잴 수 없습니다. 사진 한 장으로 추정합니다',
+        'Foto samping tidak bisa mengukur ketebalan hidangan ini; tetap diperkirakan dari satu foto',
+        'Ảnh chụp nghiêng không đo được độ dày món này; vẫn ước tính từ một ảnh'),
+    'note.side_front_hidden': _o(
+        'Another dish hides the front edge of this one in the side photo; still estimated from one photo',
+        '側面写真では手前の料理に隠れて前の縁が見えません。1枚の写真で推定します',
+        '측면 사진에서 앞쪽 가장자리가 다른 음식에 가려져 있습니다. 사진 한 장으로 추정합니다',
+        'Di foto samping, tepi depan hidangan ini tertutup hidangan lain; tetap diperkirakan dari satu foto',
+        'Trong ảnh chụp nghiêng, mép trước của món này bị món khác che; vẫn ước tính từ một ảnh'),
+    'note.side_mixed': _o(
+        'In the side photo this dish cannot be told apart from the one behind it; still estimated from one photo',
+        '側面写真では後ろの料理と見分けられません。1枚の写真で推定します',
+        '측면 사진에서 뒤에 있는 음식과 구분되지 않습니다. 사진 한 장으로 추정합니다',
+        'Di foto samping, hidangan ini tidak bisa dibedakan dari yang di belakangnya; '
+        'tetap diperkirakan dari satu foto',
+        'Trong ảnh chụp nghiêng không tách được món này với món phía sau; vẫn ước tính từ một ảnh'),
+    'note.side_on_food': _o(
+        'This dish lies on or leans against another one, so the side photo cannot tell its own thickness; still estimated '
+        'from one photo',
+        '別の料理にのっているか寄りかかっていて、側面写真ではこの料理自体の厚みが分かりません。1枚の写真で推定します',
+        '다른 음식 위에 놓여 있거나 기대어 있어 측면 사진으로 이 요리만의 두께를 알 수 없습니다. 사진 한 장으로 추정합니다',
+        'Hidangan ini terletak di atas atau bersandar pada hidangan lain, jadi ketebalannya sendiri tidak terbaca dari foto '
+        'samping; tetap diperkirakan dari satu foto',
+        'Món này nằm trên hoặc tựa vào món khác nên ảnh chụp nghiêng không cho biết độ dày riêng của nó; vẫn ước tính từ một '
+        'ảnh'),
     'note.side_bowl_not_measurable': _o(
         'The side photo cannot measure the depth of the bowl or cup; still estimated from one photo',
         '側面写真ではお椀やカップの深さを測れません。1枚の写真で推定します',

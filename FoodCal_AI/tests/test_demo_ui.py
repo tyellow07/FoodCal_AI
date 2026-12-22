@@ -255,7 +255,7 @@ class StreamlitOfflineTests(unittest.TestCase):
     def test_homepage_has_three_steps_and_collapsible_faq_and_privacy(self):
         app = self.app()
         self.assertFalse(app.exception)
-        self.assertTrue(any('平放比例尺卡片拍俯視照' in m.value and '選配 15–35° 側面照' in m.value
+        self.assertTrue(any('平放比例尺卡片拍俯視照' in m.value and '選配：側面照量厚度' in m.value
                             and '查看熱量與微調重量' in m.value for m in app.markdown))
         labels = [e.label for e in app.expander]
         self.assertEqual(labels, ['常見問題（FAQ）', '估算原則與隱私保護說明'])
@@ -393,7 +393,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         app = self.photo_app()
         self.assertFalse(app.expander)  # nothing a user needs is folded away
         self.assertEqual(len(self.side_box(app)), 1)
-        self.assertTrue(any('15–35 度' in m.value for m in app.markdown))  # tucked cleanly in compact side tip
+        self.assertTrue(any('側面照用來量菜有多厚' in m.value and '整個盤子或碗都要入鏡' in m.value for m in app.markdown))
         self.side_box(app)[0].set_value(('side.png', image_bytes(), 'image/png')).run()
         self.assertFalse(app.exception)
         self.assertEqual(app.session_state['side_photo']['name'], 'side.png')
@@ -428,6 +428,144 @@ class StreamlitOfflineTests(unittest.TestCase):
         app.session_state['side_card_' + tag] = {'corners': [[60, 300], [420, 290], [470, 360], [20, 370]]}
         app.run()
         self.assertFalse(next(b for b in app.button if b.label == '用這四個角繼續 →').disabled)
+
+    HELD_UP = [[60, 420], [50, 100], [250, 100], [260, 410]]  # a card upright in the hand
+    FLAT = [[100, 400], [100, 310], [235, 310], [235, 400]]  # one lying on the table, seen from 25 degrees up
+
+    def analysed_side(self, card, press='分析側面照 →', result=None, card_box=None, **answer):
+        """The page after 分析側面照 (or the button press names, after that) on a side photo where the finder sees card;
+        (app, the request to Gemini). result, card_box: what the top photo gave, instead of one rice dish."""
+        app = self.photo_app()
+        app.secrets['GEMINI_API_KEY'] = 'test-key'
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app)
+        if result:
+            app.session_state['result'] = {**app.session_state['result'], **result}
+            app.session_state['card_box'] = card_box
+        app.run()
+        self.side_box(app)[0].set_value(('side.png', image_bytes(), 'image/png')).run()
+        found = {'quad': card, 'method': 'card_back', 'inliers': 99} if card else None
+        with patch('src.portion.card_locator.find_card', return_value=found), \
+                patch('src.detection.gemini_vision.gemini_clients', return_value=[]), \
+                patch('src.detection.gemini_vision.recognize_side_view', return_value=answer) as request:
+            for label in dict.fromkeys(['分析側面照 →', press]):
+                next(b for b in app.button if b.label == label).click().run()
+        self.assertFalse(app.exception)
+        return app, request
+
+    @staticmethod
+    def plate_photos():
+        """A simulated plate in 640 x 480 px photos, a flat food in front and heaps partly behind others: (what the top
+        photo gives analysed_side, Gemini's side answer)."""
+        import random
+        from src.evaluation import plate_sim
+        from tests.test_plate_view import EXACT, page_items, page_side
+        scene, small = plate_sim.scene(random.Random(2), dishes=4, elevation=25, **EXACT), 640 / plate_sim.SIZE[0]
+
+        def shrunk(values):
+            return [shrunk(v) if isinstance(v, list) else v * small for v in values]
+
+        for photo in (scene['top'], scene['side']):
+            photo.update(plate=shrunk(photo['plate']), dishes={k: shrunk(b) for k, b in photo['dishes'].items()})
+        top = {'result': {'items': page_items(scene), 'plate': scene['top']['plate'], 'size': (640, 480)},
+               'card_box': shrunk([list(corner) for corner in scene['top']['card']])}
+        return top, {**page_side(scene), 'notes': '', 'model': 'test-model', 'latency_s': 1}
+
+    def test_card_held_up_does_not_matter_when_the_plate_shows(self):
+        top, answer = self.plate_photos()
+        app, request = self.analysed_side(self.HELD_UP, **top, **answer)
+        [(photo, *_), _] = request.call_args
+        self.assertEqual(photo.size, (640, 480))
+        with Image.open(BytesIO(photo.jpeg)) as sent:  # the photo is white, so the grey is what covers the card
+            self.assertLess(max(sent.getpixel((150, 250))), 200)
+        self.assertFalse(app.error)
+        page = self.page_text(app)
+        self.assertIn('已量厚度', page)
+        self.assertRegex(page, r'側面照：相機仰角約 2\d°.*角度從盤子算出（直徑約 2\d cm） · 比例尺卡片已自動偵測，已在送出前塗掉')
+        self.assertIn('只用俯視照', page)  # the table of what was measured, thin foods too
+        self.assertIn('flat', [i['shape'] for i in top['result']['items']])
+        self.assertEqual(len(re.findall(r'<td>厚 <b', page)), len(top['result']['items']))
+        self.assertTrue([b for b in app.button if b.label == '刪除側面照'])
+
+    def test_a_dish_that_leans_on_another_says_why_it_is_not_measured(self):
+        top, answer = self.plate_photos()
+        thin = next(i['detection_id'] for i in top['result']['items'] if i['shape'] == 'flat')
+        answer['boxes'][thin]['on_food'] = True
+        page = self.page_text(self.analysed_side(self.HELD_UP, **top, **answer)[0])
+        self.assertEqual(page.count('白飯 · 這道菜疊在或靠在別的菜上，側面照量不出它自己的厚度，仍用單張照片估'), 1)
+        self.assertEqual(len(re.findall(r'<td>厚 <b', page)), len(top['result']['items']) - 1)
+
+    def test_a_bowl_is_measured_by_its_own_rim(self):
+        """No plate, and the card upright in the hand: a bowl's round rim gives the camera's angle as well."""
+        import random
+        from src.evaluation import multi_view_sim as sim
+        scene, small = sim.scene('bowl', random.Random(6), own_rim=True, box_noise=0), 640 / sim.IMAGE[0]
+        top_box, food, bowl, rim = ([v * small for v in scene[key]] for key in ('top_box', 'side_box', 'side_container_box',
+                                                                               'side_rim_box'))
+        soup = {'detection_id': 'G1', 'class_name': 'beef_noodles', 'display_name': '牛肉麵', 'container': 'bowl',
+                'bounding_box': dict(zip(('x_min', 'y_min', 'x_max', 'y_max'), top_box))}
+        top = {'result': {'items': [soup], 'plate': None, 'size': (640, 480)},
+               'card_box': [[v * small for v in corner] for corner in scene['top_card']]}
+        seen = {'food': food, 'container': bowl, 'rim': rim, 'on_food': False}
+        answer = {'plate': None, 'notes': '', 'model': 'test-model', 'latency_s': 1}
+        app, request = self.analysed_side(self.HELD_UP, **top, boxes={'G1': seen}, **answer)
+        request.assert_called_once()
+        self.assertFalse(app.error)
+        page = self.page_text(app)
+        self.assertIn('角度從碗口算出', page)
+        self.assertRegex(page, r'<td>碗深 <b')
+        app, _ = self.analysed_side(self.HELD_UP, **top, boxes={'G1': {**seen, 'rim': None}}, **answer)
+        self.assertTrue(any('整個盤子或碗都要入鏡' in e.value for e in app.error))
+        self.assertTrue([b for b in app.button if b.label == '刪除並換一張側面照'])
+
+    def test_side_photo_without_a_card_is_sent_only_when_said_so(self):
+        top, answer = self.plate_photos()
+        app, request = self.analysed_side(None, **top, **answer)
+        request.assert_not_called()
+        self.assertTrue(any('送出前要先塗掉' in i.value for i in app.info))
+        app, request = self.analysed_side(None, press='照片裡沒有卡片 →', **top, **answer)
+        request.assert_called_once()
+        self.assertFalse(app.error)
+        page = self.page_text(app)
+        self.assertRegex(page, r'角度從盤子算出（直徑約 2\d cm） · 模型 test-model')  # and nothing about a card
+        app, _ = self.analysed_side(None)  # no plate and no bowl in the top photo: only a card could give the angle
+        self.assertFalse([b for b in app.button if b.label == '照片裡沒有卡片 →'])
+
+    def test_side_photo_that_does_not_show_the_plate_or_another_one(self):
+        top, answer = self.plate_photos()
+        x0, y0, x1, y1 = answer['plate']
+        middle, tenth = (x0 + x1) / 2, (x1 - x0) / 10
+        elsewhere = {key: {**box, 'food': [middle + 3 * tenth * side, y0, middle + 4 * tenth * side, y1]}
+                     for (key, box), side in zip(answer['boxes'].items(), (1, 1, 1, 1))}
+        for changed, words in (({'plate': None}, '整個盤子或碗都要入鏡'), ({'plate': [0, y0, x1, y1]}, '整個盤子或碗都要入鏡'),
+                               ({'boxes': elsewhere}, '同一盤菜')):
+            with self.subTest(words=words):
+                app, _ = self.analysed_side(self.HELD_UP, **top, **{**answer, **changed})
+                self.assertTrue(any(words in e.value for e in app.error))
+                self.assertTrue([b for b in app.button if b.label == '刪除並換一張側面照'])
+                self.assertFalse([b for b in app.button if b.label == '再分析一次 →'])  # it would answer the same
+                self.assertNotIn('已量厚度', self.page_text(app))
+        app, _ = self.analysed_side(self.FLAT, **top, **{**answer, 'plate': None})  # then a flat card has to do
+        self.assertFalse(app.error)
+        self.assertIn('角度從平放的卡片算出', self.page_text(app))
+
+    def test_card_held_up_without_a_plate_is_said_so(self):
+        """Found, but upright in the hand: say what is wrong with it, not that it was not found; nothing is sent."""
+        app, request = self.analysed_side(self.HELD_UP)
+        request.assert_not_called()
+        self.assertTrue(any('平放在桌上' in e.value and '拿在手上' in e.value for e in app.error))
+        self.assertFalse(any('沒有自動找到' in i.value for i in app.info))
+        self.assertFalse([b for b in app.button if b.label == '用這四個角繼續 →'])
+        self.assertTrue([b for b in app.button if b.label == '刪除並換一張側面照'])
+
+    def test_flat_card_with_its_short_side_to_the_camera_is_measured(self):
+        """Seen from 25 degrees up, the card lying lengthwise away from the camera."""
+        app, request = self.analysed_side(self.FLAT, notes='', model='test-model', latency_s=1,
+                                          boxes={'G1': {'food': [250, 200, 450, 330], 'container': None}})
+        request.assert_called_once()
+        self.assertFalse(app.error)
+        self.assertAlmostEqual(app.session_state['side']['geometry']['elevation_deg'], 25, delta=1)
+        self.assertTrue([b for b in app.button if b.label == '刪除側面照'])
 
     def test_tools_are_buttons_under_the_photo(self):
         app = self.photo_app()

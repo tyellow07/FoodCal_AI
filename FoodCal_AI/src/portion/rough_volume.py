@@ -175,12 +175,11 @@ def whole_volume(width_cm, depth_cm):
     return min(volumes), max(volumes)
 
 
-def rough_volume(food, box_px, card_box_px, container=None, shape=None):
-    """Volume interval in mL for one food box, using the card in the same photo for scale.
+def template_for(food, container=None, shape=None):
+    """(kind, usual average thickness in cm or None) of a food.
 
-    Foods without their own template use the generic plate, bowl or cup template for the container given.
-    shape (from the vision model): 'whole' measures a plate food as a whole item, an ellipsoid in its box; 'flat' and
-    'mound' pick the thickness of a plate food that has no template of its own (SHAPE_THICKNESS).
+    Foods without their own template use the generic plate, bowl or cup template for the container given. shape (from
+    the vision model): 'flat' and 'mound' pick the thickness of a plate food that has no template of its own.
     """
     template = FOOD_TEMPLATES.get(food)
     if container in GENERIC_TEMPLATES and (template is None or template[0] != container):
@@ -189,9 +188,17 @@ def rough_volume(food, box_px, card_box_px, container=None, shape=None):
         raise ValueError('no_shape_template: ' + str(food))
     if template is GENERIC_TEMPLATES['plate'] and shape in SHAPE_THICKNESS:
         template = ('plate', SHAPE_THICKNESS[shape])  # a food's own template stays: it knows that food better
+    return template
+
+
+def rough_volume(food, box_px, card_box_px, container=None, shape=None):
+    """Volume interval in mL for one food box, using the card in the same photo for scale (shapes: template_for).
+
+    shape 'whole' (from the vision model) measures a plate food as a whole item, an ellipsoid in its box.
+    """
+    kind, thickness = template_for(food, container, shape)
     scale = cm_per_px(card_box_px)
     width, height = (v * scale for v in _box(box_px, 'invalid_food_box'))
-    kind, thickness = template
     if kind == 'plate' and shape == 'whole':
         kind = 'whole'
         volume = _interval(*whole_volume(width, height))

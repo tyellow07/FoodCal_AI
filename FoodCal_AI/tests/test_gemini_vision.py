@@ -237,7 +237,7 @@ class GeminiVisionTests(unittest.TestCase):
         prompt = gv.instructions()
         for text in ('照燒雞', '白切雞', 'recipe', 'dish_number', 'Traditional Chinese characters'):
             self.assertIn(text, prompt)
-        self.assertEqual(SCHEMA['required'], ['dishes', 'foods', 'notes'])
+        self.assertEqual(SCHEMA['required'], ['dishes', 'foods', 'notes', 'plate_box_2d'])
 
     def test_malformed_boxes_are_skipped_not_fatal(self):
         bad = dict(food(), box_2d=[1, 2, 3])

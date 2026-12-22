@@ -505,8 +505,9 @@ def nutrient_list(nutrients, *, include_footnote=True):
     return f'<div class="fc-nut-head">{escape(t("nut.other_head"))}</div>' + ''.join(rows) + footnote
 
 
-def side_table(rows):
-    """Per dish with a side photo: grams from the top photo alone vs with the side photo, and what was measured."""
+def side_table(rows, unmeasured=()):
+    """Per dish with a side photo: grams from the top photo alone vs with the side photo, and what was measured.
+    unmeasured: (name, why) of the dishes it shows but cannot measure."""
     from decimal import Decimal
     body = []
     for row in rows:
@@ -527,12 +528,14 @@ def side_table(rows):
         body.append(f'<tr><td>{escape(row["name"])}</td><td><b class="fc-range">{one}</b></td>'
                     f'<td><b class="fc-range">{escape(two)}</b></td>'
                     f'<td>{escape(measured)} <b class="fc-range">{h["low"]}–{h["high"]}</b></td></tr>')
+    reasons = ''.join(f'<div class="fc-meta" style="margin-top:.5rem">{escape(name)} · {escape(why)}</div>'
+                      for name, why in unmeasured)
     if not body:
-        return f'<div class="fc-meta">{escape(t("side.none_measurable"))}</div>'
+        return f'<div class="fc-meta">{escape(t("side.none_measurable"))}</div>' + reasons
     head = ''.join(f'<th>{escape(t(key))}</th>' for key in ('table.dish', 'table.top_only', 'table.with_side',
                                                             'table.measured'))
     return (f'<table class="fc-table fc-side-table"><tr>{head}</tr>' + ''.join(body) +
-            f'</table><div class="fc-meta" style="margin-top:.5rem">{escape(t("side.table_note"))}</div>')
+            f'</table>{reasons}<div class="fc-meta" style="margin-top:.5rem">{escape(t("side.table_note"))}</div>')
 
 
 def mobile_summary(total, macros, nutrients=None):

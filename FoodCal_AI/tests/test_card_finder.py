@@ -282,6 +282,15 @@ class CardFinderTests(unittest.TestCase):
         self.assertAlmostEqual(geometry['elevation_deg'], 30, delta=2)
         self.assertAlmostEqual(geometry['cm_per_px'], CARD_W_CM / 760, delta=0.02 * CARD_W_CM / 760)
 
+    def test_side_photo_angle_whichever_way_the_card_lies(self):
+        for turn in (90, 180, -45):  # a short side, the top edge or a corner towards the camera
+            corners = rotated_corners((1000, 900), 760, turn, squash=0.5)
+            found = find_card(place(self.card, self.background, corners), designs=self.designs, side=True)
+            self.assert_quad(found, corners, 'card_back')
+            geometry = side_view_geometry(found['quad'])
+            self.assertAlmostEqual(geometry['elevation_deg'], 30, delta=2, msg=turn)
+            self.assertAlmostEqual(geometry['cm_per_px'], CARD_W_CM / 760, delta=0.03 * CARD_W_CM / 760, msg=turn)
+
     def test_corners_in_card_order_from_any_click_order(self):
         for angle in (0, 25, 90, -60, 160):
             corners = rotated_corners((500, 400), 300, angle)

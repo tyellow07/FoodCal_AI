@@ -44,6 +44,7 @@ OTHER_FORMATS = ('AVIF', 'GIF', 'BMP', 'TIFF', 'JPEG2000', 'PSD', 'PPM')
 NORMALIZED_JPEG_QUALITY = 92
 DISPLAY_SIDE = 1280  # photos are shown at this long side: sharp on a phone or in half a laptop screen
 DISPLAY_JPEG_QUALITY = 85
+FILM_LONG_MM = 34.6  # long side of a 4:3 photo whose diagonal is that of 35 mm film, which phones state lenses against
 # Decoding and card finding need the most memory; one visitor at a time, so a full class cannot exhaust it.
 HEAVY_WORK = threading.BoundedSemaphore(1)
 
@@ -213,14 +214,32 @@ def open_photo(jpeg):
     return image
 
 
+def lens_of(raw):
+    """Focal length / long side of a photo as its camera noted it (EXIF), or None. Only this number is read, for
+    plate_view.py: people zoom in, and without it the side photo's distance would come out wrong."""
+    decoder = _pillow_decoder_for(raw)
+    try:
+        if decoder is not None:
+            with decoder(BytesIO(raw)) as source:
+                camera = source.getexif().get_ifd(0x8769)
+        else:
+            notes = Image.Exif()
+            notes.load(pillow_heif.open_heif(BytesIO(raw)).info['exif'])
+            camera = notes.get_ifd(0x8769)
+        film_mm = float(camera[0xA405])  # FocalLengthIn35mmFilm
+    except Exception:  # none there, or damaged: no reason to refuse the photo
+        return None
+    return film_mm / FILM_LONG_MM if 10 <= film_mm <= 300 else None
+
+
 def prepare_photo(raw):
     """An upload as the page keeps it, about 0.7 MB instead of 12 MB decoded, so that a class of visitors fits in the
     public site's memory: {'image': normalized JPEG bytes, 'shown': smaller JPEG bytes to display, 'size': (width,
-    height) of image, which every box and corner is measured in}. Errors as in normalize_to_jpeg."""
+    height) of image, which every box and corner is measured in, 'lens': lens_of}. Errors as in normalize_to_jpeg."""
     jpeg = normalize_to_jpeg(raw)
     with HEAVY_WORK:
         photo = open_photo(jpeg)
-        return {'image': jpeg, 'shown': display_jpeg(photo), 'size': photo.size}
+        return {'image': jpeg, 'shown': display_jpeg(photo), 'size': photo.size, 'lens': lens_of(raw)}
 
 
 def decode_upload(raw):
