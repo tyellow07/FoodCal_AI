@@ -398,7 +398,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertTrue(any('再看側面照' in c.value for c in app.caption))
         app.run()  # the upload box is gone; the photo stays
         self.assertEqual(app.session_state['side_photo']['name'], 'side.png')
-        next(b for b in app.button if b.label == '移除側面照').click().run()
+        next(b for b in app.button if b.label == '刪除側面照').click().run()
         self.assertNotIn('side_photo', app.session_state)
         self.assertEqual(len(self.side_box(app)), 1)
 
@@ -445,6 +445,82 @@ class StreamlitOfflineTests(unittest.TestCase):
         next(b for b in app.button if b.label == '取消').click().run()
         self.assertFalse(app.exception)
         self.assertTrue(any(b.label == '重標卡片' for b in app.button))
+
+    def grams_app(self, *extra):
+        """The result page without a card: a rice dish and the extra items."""
+        app = self.photo_app()
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app)
+        app.session_state['card_box'], app.session_state['card_source'] = None, None
+        rice = app.session_state['result']['items'][0]
+        app.session_state['result'] = {**app.session_state['result'], 'items': [rice] + [{**rice, **i} for i in extra]}
+        app.run()
+        self.assertFalse(app.exception)
+        return app
+
+    @staticmethod
+    def type_grams(app, **grams):
+        """Run the page with what stands in the grams fields; the browser sends a component's state with every run."""
+        tag = str(app.session_state['input_key'][0])[:12]
+        for dish, value in grams.items():
+            app.session_state[f'grams_{tag}_{dish}'] = {'grams': value}
+        app.run()
+
+    @staticmethod
+    def page_text(app):
+        return ' '.join(m.value for m in app.markdown if '<style' not in m.value)
+
+    def test_typed_grams_count_at_once_without_a_card(self):
+        egg = {'detection_id': 'G2', 'class_name': 'visible_fried_egg', 'display_name': '荷包蛋',
+               'components': [('egg', 100)]}
+        app = self.grams_app(egg)
+        self.assertNotIn('fc-hero-kcal', self.page_text(app))
+        self.assertIn('請標記比例尺卡片，或直接填克數', self.page_text(app))
+        self.type_grams(app, G1=150)
+        page = self.page_text(app)
+        self.assertFalse(app.exception)
+        for text in ('目前算到的熱量', '274<small>kcal</small>', '150 g · 274 kcal', '還沒算進去：荷包蛋。填上克數就會一起算。',
+                     '<td>荷包蛋</td><td>—</td>'):
+            self.assertIn(text, page)
+        self.type_grams(app, G1=150, G2=50)
+        page = self.page_text(app)
+        self.assertIn('這餐總熱量', page)
+        self.assertNotIn('還沒算進去', page)
+        self.type_grams(app, G1=None, G2=50)  # an emptied field
+        self.assertIn('還沒算進去：白飯', self.page_text(app))
+
+    def test_a_food_without_calorie_data_is_named_and_does_not_block_the_total(self):
+        unknown = {'detection_id': 'G2', 'class_name': 'other', 'display_name': '仙草凍', 'components': [('other', 100)]}
+        with patch('src.ui.grams_field.grams_field') as field_drawn:
+            app = self.grams_app(unknown)
+        self.assertEqual([c.args[0][-3:] for c in field_drawn.call_args_list], ['_G1'])  # a weight would not help it
+        self.assertIn('食材表裡還沒有，沒算進合計', self.page_text(app))
+        self.type_grams(app, G1=150)
+        page = self.page_text(app)
+        for text in ('274<small>kcal</small>', '目前算到的熱量', '算不出熱量：仙草凍（食材表裡還沒有）。'):
+            self.assertIn(text, page)
+        self.assertNotIn('還沒算進去', page)
+
+    def test_grams_field_starts_from_the_estimate(self):
+        with patch('src.ui.grams_field.grams_field') as field_drawn:
+            app = self.photo_app()
+            app.checkbox(key='gemini_consent').check().run()
+            self.recognised(app).run()
+        self.assertFalse(app.exception)
+        estimate, words = field_drawn.call_args.args[1], field_drawn.call_args.kwargs
+        self.assertGreater(estimate, 0)
+        self.assertEqual((words['hint'], words['label'], words['less'], words['more']),
+                         (f'約 {estimate}', '白飯 · 克', '減 10 克', '加 10 克'))
+
+    def test_only_a_sensible_weight_is_taken_from_the_browser(self):
+        from src.ui import grams_field
+        for sent, kept in ((150, 150), (0, 0), (5000, 5000), (62.5, 62), (None, None), (-1, None), (5001, None),
+                           (float('nan'), None), (float('inf'), None), ('150', None), (True, None), ([150], None)):
+            with patch.object(grams_field.st, 'session_state', {'k': {'grams': sent}}):
+                self.assertEqual(grams_field.typed_grams('k'), kept, sent)
+        for state in ({}, {'k': None}, {'k': {}}):
+            with patch.object(grams_field.st, 'session_state', state):
+                self.assertIsNone(grams_field.typed_grams('k'))
 
     def test_card_marked_by_its_four_corners(self):
         """The card picker takes four clicked corners (any order, any angle); a shape unlike a card is refused."""
@@ -683,8 +759,31 @@ class StreamlitOfflineTests(unittest.TestCase):
                 self.recognise_with(app, return_value={'items': [], 'model': 'm', 'latency_s': 1, 'usage': {}})
         self.assertFalse(app.exception)
         self.assertEqual([str(c.args[0]) for c in load.call_args_list][0], '/etc/secrets/card_features.txt')
+        self.assertEqual(load.call_count, 2)  # and stops at the first place that has them
         self.assertEqual(find.call_args.args[2], ['features'])
         self.assertEqual(app.session_state['card_box'], quad)
+
+    def test_an_unreadable_card_file_is_for_the_log_and_the_team_not_for_a_diner(self):
+        from src.ui import app as page
+        broken = ValueError('card_features_invalid: card_features.txt, 12 bytes, JSONDecodeError: cut off')
+        places = [broken, PermissionError(13, 'Permission denied'), []]
+        with patch.object(page, 'load_card_reference', return_value=None), \
+                patch.object(page, 'load_card_designs', return_value=[]), \
+                patch.object(page, 'load_card_features', side_effect=places), \
+                patch.object(page.st, 'warning') as shown, self.assertLogs('foodcal', 'WARNING') as log:
+            self.assertEqual(page.card_references(), (None, []))
+        shown.assert_not_called()
+        self.assertIn('12 bytes', log.output[0])
+        self.assertIn('Permission denied', log.output[1])
+        with patch('src.portion.card_locator.load_card_reference', return_value=None), \
+                patch('src.portion.card_locator.load_card_designs', return_value=[]), \
+                patch('src.portion.card_locator.load_card_features', side_effect=lambda path: (_ for _ in ()).throw(broken)):
+            app = self.app()
+            self.assertNotIn('12 bytes', str([c.value for c in app.caption]))
+            app.query_params['dev'] = '1'
+            app.run()  # before any photo, so the team sees at once whether the server has the file
+        self.assertFalse(app.exception)
+        self.assertTrue(any('讀不到' in c.value and '12 bytes' in c.value for c in app.caption))
 
     def test_own_key_is_optional_beside_a_shared_key_and_used_first(self):
         with patch.dict(os.environ, {'GEMINI_API_KEY': ''}):

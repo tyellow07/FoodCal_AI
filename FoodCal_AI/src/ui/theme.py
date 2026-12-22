@@ -127,6 +127,7 @@ CSS = """
 .st-key-fc_side_staged [data-testid="stColumn"]:last-child { flex:1 1 auto !important; width:auto !important;
   min-width:0 !important; }
 .st-key-fc_side_staged [data-testid="stImage"] img { height:84px; object-fit:cover; border-radius:8px; }
+.st-key-fc_side_staged .stButton { margin-top:.35rem; }
 .st-key-fc_side_staged .stButton button p { white-space:normal; line-height:1.3; }
 
 /* Language menu pinned top right */
@@ -191,6 +192,7 @@ CSS = """
                  font-size:14px; font-weight:650; line-height:1.3; }
 .fc-split-vis { background:var(--fc-green-soft); color:var(--fc-green); border:1px solid var(--fc-green-line); }
 .fc-split-rec { background:var(--fc-warm-soft); color:var(--fc-warm-ink); border:1px solid var(--fc-warm-line); }
+.fc-left-out { margin-top:.75rem; font-size:15px; line-height:1.5; color:var(--fc-ink); }
 .fc-hero-macros { background:var(--fc-surface); border:1px solid var(--fc-line); border-radius:14px; padding:1rem 1.15rem; }
 .fc-macro-cards { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.6rem; margin-top:.75rem; }
 .fc-macro-card { background:var(--fc-card); border:1px solid var(--fc-line); border-radius:12px; padding:.65rem .75rem; }
@@ -269,10 +271,10 @@ table.fc-side-table th { white-space:normal; line-height:1.3; vertical-align:bot
 
 /* Portion rows: the grams box and its tick keep one width, the name takes the rest */
 .st-key-fc_recognition [data-testid="stHorizontalBlock"] { flex-wrap:nowrap !important; gap:.6rem !important; }
-.st-key-fc_recognition [data-testid="stColumn"]:first-child { flex:1 1 0 !important; width:auto !important; min-width:0 !important; }
+.st-key-fc_recognition [data-testid="stColumn"]:first-child { flex:1 1 0 !important; width:auto !important; min-width:0 !important;
+  padding-bottom:1rem; }  /* a long note is taller than the grams beside it */
 .st-key-fc_recognition [data-testid="stColumn"]:last-child { flex:0 0 152px !important; width:152px !important;
   min-width:152px !important; }
-.st-key-fc_recognition input[type="number"] { padding-left:10px; padding-right:2px; }  /* room for "約 1250" */
 
 /* Tablets and phones: one column, the photo first */
 @media (max-width: 900px) {
@@ -302,7 +304,7 @@ table.fc-side-table th { white-space:normal; line-height:1.3; vertical-align:bot
   .fc-macro-cards { gap:.45rem; }
   .fc-macro-card { padding:.55rem .55rem; display:flex; flex-direction:column; justify-content:space-between; }
   .fc-macro-card .lbl { font-size:13px; white-space:normal; line-height:1.3; }
-  .fc-macro-card .val { font-size:22px; }
+  .fc-macro-card .val { font-size:clamp(20px, 5.7vw, 22px); }  /* room for "512.5 g" on a 360 px phone */
   .st-key-fc_plate, .st-key-fc_recognition, .st-key-fc_start, .st-key-fc_samples { padding:1rem 1rem !important; }
   .st-key-fc_upload { padding:1.15rem 1.05rem 1rem !important; }
   .st-key-fc_plate [data-testid="stImage"] img { max-height:32vh; }  /* the start button comes after it */
@@ -555,12 +557,16 @@ def _macro_bar_html(macros):
                    for k in ('protein', 'carb', 'fat'))
 
 
-def result_summary(total, macros, weight_text, empty_reason=None):
-    """Top full-width summary card: clean prominent kcal, concise weight, visible vs oil/sugar badges, and 3 macros."""
+def result_summary(total, macros, weight_text, empty_reason=None, left_out=''):
+    """Top full-width summary card: clean prominent kcal, concise weight, visible vs oil/sugar badges, and 3 macros.
+
+    left_out names the dishes the total does not hold; the card is then headed "so far".
+    """
     if total is None:
         return (f'<div class="fc-hero-empty"><div class="fc-label" style="margin-bottom:.35rem">'
                 f'{escape(t("head.estimate"))}</div>{escape(empty_reason or t("nut.reason_wait"))}</div>')
     v, h = total['visible']['mid'], total['hidden']['mid']
+    note = f'<div class="fc-left-out">{escape(left_out)}</div>' if left_out else ''
     macro_cards = ''.join(
         f'<div class="fc-macro-card"><div class="lbl"><span class="fc-dot" style="background:{MACRO_COLORS[k]}"></span>'
         f'{escape(t("macro." + k))}</div><div class="val">{macros[k]}<small>g</small></div></div>'
@@ -568,13 +574,14 @@ def result_summary(total, macros, weight_text, empty_reason=None):
     )
     return (
         f'<div class="fc-hero"><div class="fc-hero-grid">'
-        f'<div><div class="fc-hero-top"><span class="fc-label">{escape(t("head.estimate"))}</span>'
+        f'<div><div class="fc-hero-top"><span class="fc-label">'
+        f'{escape(t("head.estimate_so_far" if left_out else "head.estimate"))}</span>'
         f'<span class="fc-chip">{escape(weight_text)}</span></div>'
         f'<div class="fc-hero-kcal fc-kcal">{total["mid"]}<small>kcal</small></div>'
         f'<div class="fc-split-badges">'
         f'<span class="fc-split-pill fc-split-vis">{escape(t("summary.visible_pill", kcal=v))}</span>'
         f'<span class="fc-split-pill fc-split-rec">{escape(t("summary.recipe_pill", kcal=h))}</span>'
-        f'</div></div>'
+        f'</div>{note}</div>'
         f'<div class="fc-hero-macros"><div class="fc-sublabel">{escape(t("summary.macros_head"))}</div>'
         f'<div class="fc-bar">{_macro_bar_html(macros)}</div>'
         f'<div class="fc-macro-cards">{macro_cards}</div></div>'
@@ -583,11 +590,16 @@ def result_summary(total, macros, weight_text, empty_reason=None):
 
 
 def nutrition_details_panel(total, rows, nutrients=None):
-    """Clean right-column breakdown: per-dish table + other nutrients (disclaimers live in bottom expander)."""
+    """Clean right-column breakdown: per-dish table + other nutrients (disclaimers live in bottom expander).
+
+    rows: (name, visible kcal, cooking kcal); visible is None for a dish that is not counted, which gets dashes.
+    """
     if total is None:
         return ''
     table_rows = ''.join(
-        f'<tr><td>{escape(name)}</td><td>{visible}</td><td class="fc-col-rec">{hidden}</td><td>{visible + hidden}</td></tr>'
+        f'<tr><td>{escape(name)}</td><td>{"—" if visible is None else visible}</td>'
+        f'<td class="fc-col-rec">{"—" if visible is None else hidden}</td>'
+        f'<td>{"—" if visible is None else visible + hidden}</td></tr>'
         for name, visible, hidden in rows
     )
     v, h = total['visible']['mid'], total['hidden']['mid']
