@@ -478,22 +478,25 @@ def nutrient_name(key):
     return t('nutrient.' + key, {k: name for k, name, _, _ in NUTRIENTS}.get(key))
 
 
+def nutrient_amount(key, value):
+    """'≥ 480 mg': the food's own part and the recipe's together; ≥ when an ingredient has no value for it."""
+    unit = {k: unit for k, _, unit, _ in NUTRIENTS}[key]
+    return f'{"≥ " if value["partial"] else ""}{value["visible"] + value["hidden"]} {unit}'
+
+
 def nutrient_list(nutrients, *, include_footnote=True):
     """Other nutrients (saturated fat, sugar, fibre, sodium, ...); footnotes can live in the bottom source expander."""
     if not nutrients:
         return ''
-    info = {key: (name, unit) for key, name, unit, _ in NUTRIENTS}
     rows = []
     for key in NUTRIENT_ORDER:
         value = nutrients[key]
-        name, unit = info[key]
-        amount = value['visible'] + value['hidden']
         recipe = ''
         if key in RECIPE_PART and value['hidden_high'] > 0:
             recipe = t('recipe.' + key, hidden=value['hidden'], low=value['hidden_low'], high=value['hidden_high'])
             recipe = f'<div class="fc-hidden">{escape(recipe)}</div>'
         rows.append(f'<div class="fc-nut"><div>{escape(nutrient_name(key))}{recipe}</div>'
-                    f'<b>{"≥ " if value["partial"] else ""}{amount} {unit}</b></div>')
+                    f'<b>{nutrient_amount(key, value)}</b></div>')
     footnote = ''
     if include_footnote:
         partial = any(nutrients[k]['partial'] for k in NUTRIENT_ORDER)
