@@ -8,7 +8,7 @@ import csv
 from decimal import Decimal
 from pathlib import Path
 
-from src.portion.multi_view import multi_view_volume
+from src.portion.multi_view import front_hidden, multi_view_volume
 from src.portion.nutrition_model import COOKING_METHODS, DEFAULT_COMPONENTS, INGREDIENTS, energy_for_grams, food_nutrition
 from src.portion.rough_volume import REFERENCE_COLUMNS, kcal_for_grams, load_food_reference, rough_portion
 from .explain import dish_name
@@ -25,6 +25,7 @@ NOTES = {
     'side_photo_angle_out_of_range': '從側面照算不出拍攝角度（卡片要平放，從桌面上方約 20–35 度拍），這道菜仍用單張照片估',
     'side_container_box_missing': '側面照沒有框到整個碗或杯子，這道菜仍用單張照片估',
     'side_height_not_measurable': '側面照量不出這道菜的高度，仍用單張照片估',
+    'side_front_hidden': '側面照裡這道菜的前緣被別的菜擋住，仍用單張照片估',
     'side_bowl_not_measurable': '側面照量不出碗或杯子的深度，仍用單張照片估',
     'invalid_side_box': '側面照的框不正確，這道菜仍用單張照片估',
 }
@@ -92,8 +93,13 @@ def _sum(intervals):
 
 def _with_side(row, rough, detection, box, card_box, side):
     """Replace the single-photo volume with the two-photo one when the side photo has this dish; keep both."""
-    seen = (side or {}).get('boxes', {}).get(detection['detection_id'])
+    boxes = (side or {}).get('boxes', {})
+    seen = boxes.get(detection['detection_id'])
     if not seen or not side.get('geometry'):
+        return rough
+    outline = lambda dish: dish.get('container') or dish['food']  # a bowl's own front edge counts, not its food's
+    if front_hidden(outline(seen), [outline(b) for key, b in boxes.items() if key != detection['detection_id']]):
+        row['notes'].append('side_front_hidden')
         return rough
     try:
         both = multi_view_volume(detection['class_name'], box, card_box, seen['food'], side['geometry'],

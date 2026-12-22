@@ -18,8 +18,8 @@ from PIL import Image
 
 from src.evaluation import multi_view_sim as sim
 from src.portion.card_locator import SIDE_SQUASHES, load_card_reference, locate_card
-from src.portion.multi_view import (CARD_LONG_CM, CARD_SHORT_CM, footprint_depth, marked_card_geometry,
-                                    multi_view_volume, peak_height,
+from src.portion.multi_view import (CARD_LONG_CM, CARD_SHORT_CM, footprint_depth, front_hidden,
+                                    marked_card_geometry, multi_view_volume, peak_height,
                                     plate_extent, side_view_geometry)
 from src.portion.rough_volume import rough_volume
 from src.ui import theme
@@ -245,6 +245,28 @@ class SideViewWiringTests(unittest.TestCase):
         fallback = portion_rows([item], s['top_card'], {}, {}, bad)[0][0]
         self.assertEqual(fallback['volume_method'], 'top')
         self.assertIn('invalid_side_box', fallback['notes'])
+
+    def test_dish_behind_another_keeps_the_single_estimate(self):
+        """Only the top of the dish at the back shows above the one in front: its height would come out far too low."""
+        s = sim.scene('heap', random.Random(4), **NO_NOISE)
+        x0, y0, x1, y1 = s['top_box']
+        item = {'class_name': 'cooked_rice_region', 'display_name': '白飯', 'container': 'plate',
+                'components': [('cooked_rice', 100)], 'cooking_method': 'none',
+                'bounding_box': {'x_min': x0, 'y_min': y0, 'x_max': x1, 'y_max': y1}}
+        left, top, right, bottom = s['side_box']
+        middle, width = (top + bottom) / 2, right - left
+        behind, beside = [left, top, right, middle], [right + 5, middle, right + 5 + width, bottom + 40]
+        for nearer, hidden in ((s['side_box'], True), (beside, False), ([right - 0.2 * width, *beside[1:]], False)):
+            side = {'geometry': side_view_geometry(s['side_card']),
+                    'boxes': {'G1': {'food': behind, 'container': None}, 'G2': {'food': nearer, 'container': None}}}
+            rows, _, _ = portion_rows([{**item, 'detection_id': 'G1'}, {**item, 'detection_id': 'G2'}], s['top_card'],
+                                      {}, {}, side)
+            self.assertEqual(rows[0]['volume_method'], 'top' if hidden else 'side')
+            self.assertEqual('side_front_hidden' in rows[0]['notes'], hidden)
+            self.assertEqual(rows[1]['volume_method'], 'side')  # nothing stands in front of the nearest dish
+        bowl = [left, top, right, bottom + 60]  # the bowl reaches lower than the food in it, and hides what is behind
+        self.assertTrue(front_hidden(behind, [bowl]))
+        self.assertFalse(front_hidden(bowl, [behind]))
 
     def test_side_table_keeps_top_only_grams_for_reference_table_dishes(self):
         rng = random.Random(4)

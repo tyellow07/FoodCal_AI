@@ -39,6 +39,7 @@ PHONE_FOCAL = 0.75                   # focal length / long side of the photo: a 
 ANGLE_MISFIT = 0.15                  # what an impossible camera angle costs a reading in marked_card_geometry
 SCALE_TOLERANCE = 0.04               # the card and the dish are not exactly the same distance from the camera
 BOX_TOLERANCE = (0.03, 4.0)          # side-photo box edges: +-3% of the box height, at least +-4 px
+HIDDEN_SHARE = 0.3                   # of a dish's width: more than this behind nearer dishes hides its front edge
 # Plate dishes are modelled as z = h (1 - r^p) over their footprint: p = 2 is a paraboloid heap (mean height h / 2),
 # larger p a flatter-topped slab with rounded edges (mean height h p / (p + 2)). (low, nominal, high) per profile.
 PROFILE_POWER = {'mound': (1.6, 2.0, 2.6), 'slab': (3.0, 5.0, 10.0), 'generic': (1.6, 3.0, 10.0)}
@@ -166,6 +167,17 @@ def _side_box(box):
     except ValueError:
         raise ValueError('invalid_side_box') from None
     return width, height
+
+
+def front_hidden(box, others):
+    """True when nearer dishes hide the front edge of this one in the side photo.
+
+    Heights are measured up from the front edge. Behind another dish only the top shows, and what is left would pass
+    for a much lower dish. The nearer a dish is, the lower it reaches in the photo. box, others: [x0, y0, x1, y1].
+    """
+    nearer = [o for o in others if o[3] > box[3] > o[1]]
+    covered = sum(max(0.0, min(box[2], o[2]) - max(box[0], o[0])) for o in nearer)
+    return covered > HIDDEN_SHARE * max(0.0, box[2] - box[0])
 
 
 def _spread_px(value):

@@ -1646,6 +1646,12 @@ MESSAGES = {
         '側面写真ではこの料理の高さを測れません。1枚の写真で推定します', '측면 사진으로 이 요리의 높이를 잴 수 없습니다. 사진 한 장으로 추정합니다',
         'Foto samping tidak bisa mengukur tinggi hidangan ini; tetap diperkirakan dari satu foto',
         'Ảnh chụp nghiêng không đo được chiều cao món này; vẫn ước tính từ một ảnh'),
+    'note.side_front_hidden': _o(
+        'Another dish hides the front edge of this one in the side photo; still estimated from one photo',
+        '側面写真では手前の料理に隠れて前の縁が見えません。1枚の写真で推定します',
+        '측면 사진에서 앞쪽 가장자리가 다른 음식에 가려져 있습니다. 사진 한 장으로 추정합니다',
+        'Di foto samping, tepi depan hidangan ini tertutup hidangan lain; tetap diperkirakan dari satu foto',
+        'Trong ảnh chụp nghiêng, mép trước của món này bị món khác che; vẫn ước tính từ một ảnh'),
     'note.side_bowl_not_measurable': _o(
         'The side photo cannot measure the depth of the bowl or cup; still estimated from one photo',
         '側面写真ではお椀やカップの深さを測れません。1枚の写真で推定します',
