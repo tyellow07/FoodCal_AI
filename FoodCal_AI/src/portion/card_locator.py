@@ -15,17 +15,21 @@ is clean (refine_outline); multi_view.py reads the camera angle and scale from t
 
 find_card runs every way of finding the card, one after another, and stops at the first that works, because each
 class year's card back differs a little:
-  1. features of the whole card back (SIFT, matched to card_back*.png reference images, several designs allowed)
-     give the outline through a perspective map, at any rotation and in side photos too;
+  1. features of the whole card back (SIFT, matched to card_back*.png reference images or to card_features.txt, which
+     has their features without the pictures; several designs allowed) give the outline through a perspective map, at
+     any rotation and in side photos too;
   2. features of parts that tend to stay when the rest changes: the printed rules at the top, the 悠遊卡 text and
      logo block, the emergency contact lines (the card outline then follows from that part's place on the card);
   3. the logo template above, turned 0, 90, 270 and 180 degrees;
   4. top photos only: a light card-shaped quadrilateral (ID-1, 1.586:1), the least sure, flagged for checking;
   and if all fail, the user marks the card by hand.
 """
+import base64
+from functools import lru_cache
 import json
 import math
 from pathlib import Path
+import zlib
 
 import cv2
 import numpy as np
@@ -35,11 +39,18 @@ MIN_SCORE = 0.75          # true matches on campus photos scored 0.94; rice text
 MIN_GREEN_FRACTION = 0.15  # the logo area is about 35% green on real matches, 0% on false ones
 SIDE_SQUASHES = (0.3, 0.37, 0.45, 0.54, 0.64, 0.75, 0.87)  # sin(elevation) for side photos, about 17-60 degrees
 
-FEATURE_SIZE_PX = 1600      # photos are matched at this size (longest side); a card is then about 400-700 px wide
+FEATURE_SIZE_PX = 1000      # photos are matched at this size (longest side); a card is then about 250-440 px wide.
+                            # 1600 px found as many cards (56 of 60 hard cases each) but took 400 MB, not 100 MB
+QUICK_SIZE_PX = 640         # tried first, in 40% of the time: finds the card in all 13 real photos. Hits on at least
+QUICK_INLIERS = 40          # this many points put the corners within 1% of the card; weaker ones are searched again
+BAND_PIXELS = 500_000       # features are computed on at most this much of a photo at a time (_photo_features)
+BAND_OVERLAP = 60           # rows added above and below a band
 DESIGN_WIDTH_PX = 900       # reference card backs are stored at this width
 NUMBER_STRIP_TOP = 0.885    # card number and check code start here (share of the card height); blanked, never matched
 RATIO_TEST = 0.75           # Lowe's ratio test for SIFT matches
-SIDE_STRETCHES = (1.0, 2.0, 3.2)  # side photos: also matched stretched in height, undoing a squash of about 1/stretch
+# Side photos are matched stretched in height, undoing a squash of about 1/stretch. In simulated photos 2.0 found every
+# card seen from 20-45 degrees above the table, 3.2 those from 15, and 1.0 only those from 35 up.
+SIDE_STRETCHES = (2.0, 3.2, 1.0)
 # Parts of the card back tried one after another: (method, (x0, y0, x1, y1) as shares of the card from its top left,
 # model, fewest inliers). Wide parts fit a perspective map; small ones an affine map, which extrapolates more calmly.
 FEATURE_REGIONS = (
@@ -224,20 +235,66 @@ def load_card_designs(folder):
     """Reference card backs for feature matching: every card_back*.png in folder (one per class-year design).
 
     Each is a photo of the card back cropped to its edges, card number blanked (tools/setup_card_reference.py). The
-    SIFT features are computed here, once. An empty list when none is set up.
+    SIFT features are computed once per file and shared by all visitors. An empty list when none is set up.
     """
-    sift, designs = cv2.SIFT_create(), []
-    for path in sorted(Path(folder).glob('card_back*.png')):
-        gray = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
-        if gray is None or abs(gray.shape[1] / gray.shape[0] / (CARD_W_CM / CARD_H_CM) - 1) > 0.04:
-            raise ValueError('card_design_invalid: ' + path.name)
-        mask = np.full(gray.shape, 255, np.uint8)
-        mask[int(NUMBER_STRIP_TOP * gray.shape[0]):] = 0
-        keypoints, descriptors = sift.detectAndCompute(gray, mask)
-        if descriptors is None or len(keypoints) < 50:
-            raise ValueError('card_design_featureless: ' + path.name)
-        designs.append({'name': path.stem, 'size': (gray.shape[1], gray.shape[0]),
-                        'points': np.float32([k.pt for k in keypoints]), 'descriptors': descriptors})
+    return [_design(path, path.stat().st_mtime_ns) for path in sorted(Path(folder).glob('card_back*.png'))]
+
+
+@lru_cache(maxsize=8)
+def _design(path, _changed):
+    gray = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+    if gray is None or abs(gray.shape[1] / gray.shape[0] / (CARD_W_CM / CARD_H_CM) - 1) > 0.04:
+        raise ValueError('card_design_invalid: ' + path.name)
+    mask = np.full(gray.shape, 255, np.uint8)
+    mask[int(NUMBER_STRIP_TOP * gray.shape[0]):] = 0
+    keypoints, descriptors = cv2.SIFT_create().detectAndCompute(gray, mask)
+    if descriptors is None or len(keypoints) < 50:
+        raise ValueError('card_design_featureless: ' + path.name)
+    return {'name': path.stem, 'size': (gray.shape[1], gray.shape[0]), 'points': np.float32([k.pt for k in keypoints]),
+            'descriptors': descriptors}
+
+
+def _pack(array):
+    """An array as lines of text, short enough to paste into a web form."""
+    text = base64.b64encode(zlib.compress(array.tobytes(), 9)).decode('ascii')
+    return [text[i:i + 120] for i in range(0, len(text), 120)]
+
+
+def _unpack(lines, dtype, columns):
+    return np.frombuffer(zlib.decompress(base64.b64decode(''.join(lines))), dtype).reshape(-1, columns)
+
+
+def card_features_text(designs):
+    """The designs of load_card_designs as text, without any picture: about 400 KB each.
+
+    For a server that should find the card but keep no photo of it, such as the public site. The feature points are
+    all find_card needs from a card back (the card number was painted over before they were computed).
+    """
+    return json.dumps({'designs': [{'name': d['name'], 'size': [int(v) for v in d['size']],
+                                    'points': _pack(np.asarray(d['points'], '<f4')),
+                                    'descriptors': _pack(d['descriptors'].astype(np.uint8))}  # SIFT gives 0-255
+                                   for d in designs]}, ensure_ascii=False, indent=0)
+
+
+def load_card_features(path):
+    """The designs in a card_features_text file, as load_card_designs returns them; an empty list without the file.
+
+    Read once and shared: a copy for every visitor took 80 MB with 40 of them on the public site.
+    """
+    path = Path(path)
+    return list(_features_file(path, path.stat().st_mtime_ns)) if path.is_file() else []
+
+
+@lru_cache(maxsize=2)
+def _features_file(path, _changed):
+    try:
+        designs = [{'name': d['name'], 'size': tuple(d['size']), 'points': _unpack(d['points'], '<f4', 2),
+                    'descriptors': _unpack(d['descriptors'], np.uint8, 128).astype(np.float32)}
+                   for d in json.loads(path.read_text(encoding='utf-8'))['designs']]
+    except (KeyError, TypeError, ValueError, zlib.error) as error:  # cut off while pasting, or another file
+        raise ValueError('card_features_invalid: ' + path.name) from error
+    if any(len(d['points']) != len(d['descriptors']) or len(d['size']) != 2 for d in designs):
+        raise ValueError('card_features_invalid: ' + path.name)
     return designs
 
 
@@ -260,22 +317,43 @@ def _match_features(gray, designs, side, regions=FEATURE_REGIONS):
     """First card-back part that maps cleanly onto the photo: {'quad', 'method', 'inliers', 'design'} or None.
 
     SIFT copes with turns and scale but not with the strong squash of a side photo (sin of 15-35 degrees, 0.26-0.57).
-    That squash is always along the photo's height, so side photos are also matched stretched back by SIDE_STRETCHES.
+    That squash is always along the photo's height, so side photos are matched stretched back by SIDE_STRETCHES.
     """
-    f = min(1.0, FEATURE_SIZE_PX / max(gray.shape))
-    for stretch in SIDE_STRETCHES if side else (1.0,):
+    stretches = SIDE_STRETCHES if side else (1.0,)
+    quick = (QUICK_SIZE_PX, stretches[0], regions[:1], QUICK_INLIERS)
+    for size, stretch, parts, fewest in (quick, *((FEATURE_SIZE_PX, stretch, regions, 0) for stretch in stretches)):
+        f = min(1.0, size / max(gray.shape))
         small = cv2.resize(gray, None, fx=f, fy=f * stretch, interpolation=cv2.INTER_AREA)
-        found = _match_scaled(small, designs, side, (f, f * stretch), gray.shape[::-1], regions)
-        if found:
+        found = _match_scaled(small, designs, side, (f, f * stretch), gray.shape[::-1], parts)
+        if found and found['inliers'] >= fewest:
             return found
     return None
 
 
+def _photo_features(gray):
+    """SIFT points (N x 2) and descriptors (N x 128) of a photo, computed in bands from top to bottom.
+
+    SIFT works on a copy of twice the size in many layers, over 200 bytes per pixel: a side photo stretched 3.2 times
+    would need more than the 512 MB of the public site at once. Bands overlap, so nothing on a border is missed.
+    """
+    sift, points, descriptors = cv2.SIFT_create(), [np.zeros((0, 2), np.float32)], [np.zeros((0, 128), np.float32)]
+    rows = math.ceil(gray.shape[0] / math.ceil(gray.size / BAND_PIXELS))
+    for top in range(0, gray.shape[0], rows):
+        start = max(0, top - BAND_OVERLAP)
+        keypoints, found = sift.detectAndCompute(gray[start:top + rows + BAND_OVERLAP], None)
+        if found is None:
+            continue
+        at = np.float32([k.pt for k in keypoints]) + np.float32([0, start])
+        own = (at[:, 1] >= top) & (at[:, 1] < top + rows)  # the overlap is counted in the band it belongs to
+        points.append(at[own])
+        descriptors.append(found[own])
+    return np.concatenate(points), np.concatenate(descriptors)
+
+
 def _match_scaled(small, designs, side, scale, image_size, regions):
-    keypoints, descriptors = cv2.SIFT_create().detectAndCompute(small, None)
-    if descriptors is None or len(keypoints) < 10:
+    photo_points, descriptors = _photo_features(small)
+    if len(photo_points) < 10:
         return None
-    photo_points = np.float32([k.pt for k in keypoints])
     matcher = cv2.BFMatcher(cv2.NORM_L2)
     matched = []
     for design in designs:

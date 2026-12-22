@@ -4,17 +4,19 @@ from pathlib import Path
 import random
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import cv2
 import numpy as np
 
-from src.portion.card_locator import (CARD_H_CM, CARD_W_CM, DESIGN_WIDTH_PX, FEATURE_REGIONS, NUMBER_STRIP_TOP, find_card,
-                                      find_card_shape, load_card_designs, order_card_corners)
+from src.portion.card_locator import (BAND_OVERLAP, BAND_PIXELS, CARD_H_CM, CARD_W_CM, DESIGN_WIDTH_PX,
+                                      FEATURE_REGIONS, NUMBER_STRIP_TOP, card_features_text, find_card, find_card_shape, load_card_designs,
+                                      load_card_features, order_card_corners)
 from src.portion.multi_view import side_view_geometry
 from src.portion.rough_volume import cm_per_px
 from src.ui.corner_picker import corners_in_card_order
 from tests.test_card_locator import card_image, synthetic_logo
-from tools.setup_card_reference import measure_reference, write_design, write_reference
+from tools.setup_card_reference import measure_reference, write_design, write_features, write_reference
 from src.portion.card_locator import load_card_reference
 
 DESIGN_H = round(DESIGN_WIDTH_PX * CARD_H_CM / CARD_W_CM)
@@ -118,6 +120,54 @@ class CardFinderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             write_design(self.data / 'x', np.full((500, 500, 3), 200, np.uint8), root=self.data)  # not a card crop
         self.assertEqual(load_card_designs(Path(self.folder.name) / 'nothing'), [])
+
+    def test_features_file_finds_the_card_without_its_pictures(self):
+        """The public site has no photo of the card, only this text file (a secret file or one kept with the code)."""
+        path = write_features(self.data / 'card_reference')
+        designs = load_card_features(path)
+        self.assertEqual([(d['name'], d['size']) for d in designs], [('card_back', (DESIGN_WIDTH_PX, DESIGN_H))])
+        np.testing.assert_array_equal(designs[0]['points'], self.designs[0]['points'])
+        np.testing.assert_array_equal(designs[0]['descriptors'], self.designs[0]['descriptors'])
+        self.assertLess(max(len(line) for line in path.read_text(encoding='utf-8').splitlines()), 200)  # to paste it
+        corners = rotated_corners((1000, 760), 620, 37)
+        photo = place(self.card, self.background, corners)
+        self.assert_quad(find_card(photo, designs=designs), corners, 'card_back')
+        self.assertEqual(find_card(photo, designs=designs), find_card(photo, designs=self.designs))
+        self.assertIs(load_card_features(path)[0], designs[0])  # one copy for all visitors
+        path.write_text(card_features_text([{**designs[0], 'name': 'new'}]), encoding='utf-8')
+        self.assertEqual(load_card_features(path)[0]['name'], 'new')  # until the file changes
+
+    def test_side_photos_are_searched_in_bands_that_fit_a_small_server(self):
+        """Stretched 3.2 times, a whole side photo needed over 512 MB at once and stopped the public site."""
+        sizes, make = [], cv2.SIFT_create
+
+        class Counting:
+            def __init__(self):
+                self.sift = make()
+
+            def detectAndCompute(self, image, mask):
+                sizes.append(image.shape)
+                return self.sift.detectAndCompute(image, mask)
+
+        with patch('src.portion.card_locator.cv2.SIFT_create', Counting):
+            for middle in (500, 760, 1010):  # wherever the borders between bands fall on the card
+                corners = rotated_corners((1000, middle), 620, 10, squash=0.45)
+                photo = place(self.card, self.background, corners)
+                self.assert_quad(find_card(photo, designs=self.designs, side=True), corners, 'card_back')
+            self.assertIsNone(find_card(self.background, designs=self.designs, side=True))
+        self.assertGreater(len(sizes), 9)
+        self.assertLessEqual(max(h * w - 2 * BAND_OVERLAP * w for h, w in sizes), BAND_PIXELS + 1000)  # a row at most
+
+    def test_unusable_features_file_is_refused(self):
+        self.assertEqual(load_card_features(self.data / 'nothing.txt'), [])
+        text = card_features_text(self.designs)
+        for broken in ('', 'hello', '{}', '{"designs": [{}]}', text[:len(text) // 2], text.replace('"points"', '"p"')):
+            path = Path(self.folder.name) / 'broken.txt'
+            path.write_text(broken, encoding='utf-8')
+            with self.assertRaises(ValueError, msg=broken[:40]):
+                load_card_features(path)
+        with self.assertRaises(ValueError):
+            write_features(Path(self.folder.name))  # no card back there yet
 
     def test_whole_back_at_any_turn_and_tilt(self):
         for angle in (0, 37, 90, 180, -120):

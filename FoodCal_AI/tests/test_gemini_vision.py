@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from google.genai import errors
 from PIL import Image
@@ -156,6 +157,15 @@ class GeminiVisionTests(unittest.TestCase):
         with self.assertRaises(RecognitionError) as caught:
             run(FakeClient(reply(food())), self.image)
         self.assertEqual(str(caught.exception), 'gemini_too_slow')
+
+    def test_the_pages_own_key_has_one_client_for_all_visitors(self):
+        gv.shared_gemini_clients.cache_clear()
+        self.addCleanup(gv.shared_gemini_clients.cache_clear)
+        with patch.object(gv, 'gemini_clients', side_effect=lambda key: [(key, object())]) as make:
+            first = gv.shared_gemini_clients('page-key')
+            self.assertIs(gv.shared_gemini_clients('page-key'), first)
+            self.assertEqual(make.call_count, 1)
+            self.assertEqual(gv.shared_gemini_clients('new-page-key')[0][0], 'new-page-key')  # a replaced key counts
 
     def test_components_and_cooking_method_pass_through(self):
         bowl = dict(food(name_zh='滷肉飯', name_en='Braised pork rice', key='braised_pork_over_rice', container='bowl'),

@@ -11,7 +11,6 @@ from PIL import Image
 
 from src.portion.card_locator import CARD_H_CM, CARD_W_CM, load_card_reference, locate_card
 from src.portion.rough_volume import cm_per_px
-from src.ui.adapter import draw_predictions
 from tools.setup_card_reference import measure_reference, write_reference
 
 RIGHT_CM, UP_CM, LOGO_W_CM = 0.97, 1.14, 0.72
@@ -113,16 +112,12 @@ class CardLocatorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             load_card_reference(broken)
 
-    def test_outline_sets_scale_and_is_drawn(self):
+    def test_outline_sets_scale(self):
         rgb, corners = photo_with_card(card_image(self.logo, 100), 10)
         quad = corners.tolist()
         self.assertAlmostEqual(float(cm_per_px(quad)), 0.01, delta=0.0002)
         with self.assertRaises(ValueError):
             cm_per_px([[0, 0], [100, 0], [100, 100], [0, 100]])  # a square is not a card
-        image = Image.fromarray(rgb)
-        result = {'detection_snapshot': {'image': {'width': image.width, 'height': image.height}, 'detections': []}}
-        drawn = np.asarray(draw_predictions(image, result, quad))
-        self.assertTrue((drawn != np.asarray(image)).any())
 
 
 if __name__ == '__main__':

@@ -1,13 +1,15 @@
 """Pure offline UI adapter tests; optional Streamlit AppTest in UI environment."""
 import os
 from copy import deepcopy
+from importlib import import_module
 from io import BytesIO
 from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
 from PIL import Image
-from src.ui.adapter import analyze_upload, decode_upload, draw_predictions, fixture_demo, MAX_UPLOAD_BYTES
+from src.detection.gemini_vision import shared_gemini_clients
+from src.ui.adapter import analyze_upload, decode_upload, MAX_UPLOAD_BYTES
 from src.pipeline.diagnostic_demo import DEFAULT_FIXTURES, run_demo
 from src.portion.nutrition_model import INGREDIENTS
 
@@ -19,13 +21,6 @@ def image_bytes():
 
 
 class UIAdapterTests(unittest.TestCase):
-    def test_fixture_matches_cli_and_no_model_load(self):
-        with patch('src.detection.model._load_yolo') as load:
-            result, image = fixture_demo()
-            load.assert_not_called()
-        self.assertEqual(result, run_demo())
-        self.assertEqual(image.size, (640, 480))
-        self.assertIsNone(result['photo_portion_grams'])
 
     def test_explicit_start_required_before_factory(self):
         factory = Mock()
@@ -100,7 +95,7 @@ class UIAdapterTests(unittest.TestCase):
 
     def test_any_supported_image_format_is_normalized_to_jpeg(self):
         from src.ui.adapter import normalize_to_jpeg
-        for fmt in ('PNG', 'WEBP', 'BMP', 'GIF', 'TIFF'):
+        for fmt in ('PNG', 'WEBP', 'BMP', 'GIF', 'TIFF', 'AVIF', 'JPEG2000', 'PPM'):
             buf = BytesIO()
             Image.new('RGB', (160, 120), (30, 120, 210)).save(buf, format=fmt)
             jpeg_bytes = normalize_to_jpeg(buf.getvalue())
@@ -113,11 +108,8 @@ class UIAdapterTests(unittest.TestCase):
         flat = decode_upload(rgba_buf.getvalue())
         self.assertEqual(flat.format, 'JPEG')
         self.assertGreater(flat.getpixel((32, 32))[0], 240)
-        # HEIC / HEIF converts cleanly to JPEG in memory when pillow_heif is installed.
-        try:
-            import pillow_heif
-        except ImportError:
-            return
+        # HEIC / HEIF (iPhone photos) converts cleanly to JPEG in memory; pillow_heif is in requirements.txt.
+        import pillow_heif
         heif_buf = BytesIO()
         pillow_heif.from_pillow(Image.new('RGB', (160, 120), (200, 90, 40))).save(heif_buf)
         heif_decoded = decode_upload(heif_buf.getvalue())
@@ -146,16 +138,81 @@ class UIAdapterTests(unittest.TestCase):
         exif[0x0112] = 6  # stored sideways, like many phone photos
         buffer = BytesIO()
         source.save(buffer, format='JPEG', exif=exif.tobytes(), quality=90)
-        # Scaled-down stand-in for a 48 MP photo (8064 x 6048) against the 20 MP limit and 4032 px long side.
-        with patch.object(adapter, 'MAX_PIXELS', 1_000_000), patch.object(adapter, 'MAX_LONG_SIDE', 800):
+        # Scaled-down stand-in for a phone photo (4032 x 3024 or 8064 x 6048) against the 2048 px long side.
+        with patch.object(adapter, 'MAX_LONG_SIDE', 800):
             decoded = decode_upload(buffer.getvalue())
         self.assertEqual(decoded.size, (600, 800))  # upright and shrunk to the long-side limit
         self.assertGreater(decoded.getpixel((decoded.width - 10, 10))[0], 200)  # orientation still applied
         self.assertEqual(len(decoded.getexif()), 0)
-        with patch.object(adapter, 'HARD_MAX_PIXELS', 1_000_000):
+        with patch.dict(adapter.MAX_PIXELS, JPEG=1_000_000):
             with self.assertRaisesRegex(ValueError, 'image_too_large'):
                 decode_upload(buffer.getvalue())
         self.assertEqual(decode_upload(image_bytes()).size, (640, 480))  # small photos keep their size
+
+    def test_large_photos_of_every_format_are_kept_small_and_upright(self):
+        # The public site has 512 MB for all visitors: no format may leave a full-size photo in memory.
+        import pillow_heif
+        from src.ui import adapter
+        source = Image.new('RGB', (3000, 2000), 'white')
+        source.paste((255, 0, 0), (0, 0, 300, 300))  # red marker at stored top-left
+        exif = Image.Exif()
+        exif[0x0112] = 6  # stored sideways, like many phone photos
+        photos = {}
+        for fmt in ('JPEG', 'PNG', 'WEBP', 'TIFF'):
+            buffer = BytesIO()
+            source.save(buffer, format=fmt, exif=exif)
+            photos[fmt] = buffer.getvalue()
+        buffer = BytesIO()
+        pillow_heif.from_pillow(source).save(buffer, exif=exif.tobytes(), quality=90)
+        photos['HEIC'] = buffer.getvalue()
+        for name, raw in photos.items():
+            with self.subTest(format=name):
+                decoded = decode_upload(raw)
+                self.assertLessEqual(max(decoded.size), adapter.MAX_LONG_SIDE)
+                self.assertGreater(decoded.height, decoded.width)
+                red = decoded.getpixel((decoded.width - 20, 20))  # top-left moves to top-right
+                self.assertGreater(red[0], 200)
+                self.assertLess(red[1], 80)
+        buffer = BytesIO()
+        source.save(buffer, format='JPEG', progressive=True)
+        photos['progressive JPEG'] = buffer.getvalue()
+        limits = {name: 1_000_000 for name in ('PNG', 'WEBP', 'HEIF')}  # these decode at full size first
+        with patch.dict(adapter.MAX_PIXELS, limits), patch.object(adapter, 'MAX_PIXELS_OTHER', 1_000_000):
+            for name in ('PNG', 'WEBP', 'HEIC', 'TIFF', 'progressive JPEG'):
+                with self.subTest(too_large=name), self.assertRaisesRegex(ValueError, 'image_too_large'):
+                    decode_upload(photos[name])
+            self.assertEqual(max(decode_upload(photos['JPEG']).size), adapter.MAX_LONG_SIDE)  # baseline is cheap
+
+    def test_formats_that_start_other_programs_are_refused(self):
+        with patch('src.ui.adapter._decode_via_sips', return_value=None), patch('subprocess.Popen') as program:
+            with self.assertRaisesRegex(ValueError, 'unsupported_image_signature'):
+                decode_upload(b'%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n%%EndComments\nshowpage\n')
+        program.assert_not_called()
+
+    def test_broken_iphone_photo_is_reported_not_raised(self):
+        import pillow_heif
+        buffer = BytesIO()
+        pillow_heif.from_pillow(Image.new('RGB', (640, 480), 'white')).save(buffer)
+        with self.assertRaisesRegex(ValueError, 'invalid_image_content'):
+            decode_upload(buffer.getvalue()[:-200])
+
+    def test_label_boxes_are_ordered_and_cut_to_the_photo(self):
+        from src.ui.photo_labels import COLORS, label_items
+        inverted = {'x_min': 300, 'y_min': 240, 'x_max': 120, 'y_max': 80}
+        outside = {'x_min': -20, 'y_min': 400, 'x_max': 900, 'y_max': 700}
+        shown = label_items([{'detection_id': 'G1', 'display_name': '<b>白飯</b>', 'bounding_box': inverted},
+                             {'detection_id': 'G2', 'bounding_box': outside, 'number': 8}], (640, 480))
+        self.assertEqual([i['box'] for i in shown], [[120, 80, 300, 240], [0, 400, 640, 480]])
+        self.assertEqual([i['name'] for i in shown], ['<b>白飯</b>', 'G2'])  # the browser adds it as text, never as HTML
+        self.assertEqual([i['number'] for i in shown], [1, 8])
+        self.assertEqual([i['color'] for i in shown], [COLORS[0], COLORS[1]])  # the colour of its number in the list
+
+    def test_food_box_from_two_corners(self):
+        from src.ui.corner_picker import box_from_corners
+        self.assertEqual(box_from_corners([[120.6, 80.7], [10.4, 20.2]], (640, 480)), [10, 20, 121, 81])
+        self.assertEqual(box_from_corners([[-5, 500], [700, -2]], (640, 480)), [0, 0, 640, 480])
+        for bad in (None, [], [[1, 2]], [[5, 5], [5, 90]], [[5, 5], [90, 5]], [[1, 1], [2, 2], [3, 3]]):
+            self.assertIsNone(box_from_corners(bad, (640, 480)), bad)
 
     def test_every_decode_error_has_a_message(self):
         from src.ui.app import PHOTO_ERRORS, error_text, photo_error
@@ -172,44 +229,6 @@ class UIAdapterTests(unittest.TestCase):
         finally:
             set_language('zh-TW')
 
-    def test_overlay_only_predictions_not_gt(self):
-        result, image = fixture_demo()
-        result['evaluation'] = {'gt': [{'box': [0, 0, 640, 480]}]}
-        before = image.copy()
-        rendered = draw_predictions(image, result)
-        self.assertEqual(image.tobytes(), before.tobytes())
-        self.assertEqual(rendered.getpixel((0, 0)), image.getpixel((0, 0)))
-        self.assertNotEqual(rendered.tobytes(), image.tobytes())
-
-    def test_overlay_rejects_wrong_coordinates(self):
-        result, image = fixture_demo()
-        with self.assertRaises(ValueError):
-            draw_predictions(Image.new('RGB', (10, 10)), result)
-
-    def test_overlapping_boxes_get_separate_labels(self):
-        from PIL import ImageDraw, ImageFont
-        from src.ui.adapter import label_layout
-        result, image = fixture_demo()  # the two synthetic boxes overlap almost completely
-        detections = result['detection_snapshot']['detections']
-        layout = label_layout(ImageDraw.Draw(image.copy()), ImageFont.load_default(size=16), image.size, detections)
-        (first_text, a), (second_text, b) = layout
-        self.assertEqual((first_text, second_text), ('#1 cold_noodle 0.80', '#2 turkey_rice 0.80'))
-        self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3])
-        self.assertTrue(all(0 <= r[1] and r[3] <= image.height for r in (a, b)))
-        draw_predictions(image, result)  # still renders
-
-    def test_label_has_dark_background_white_text_and_stays_at_top_edge(self):
-        result, image = fixture_demo()
-        result['detection_snapshot']['detections'] = result['detection_snapshot']['detections'][:1]
-        result['detection_snapshot']['detections'][0]['bounding_box'].update(
-            x_min=620, y_min=0, x_max=639, y_max=100)
-        before = deepcopy(result)
-        rendered = draw_predictions(Image.new('RGB', image.size, 'white'), result)
-        self.assertEqual(result, before)
-        self.assertEqual(rendered.getpixel((639, 0)), (23, 23, 23))
-        self.assertTrue(any(rendered.getpixel((x, y)) != (23, 23, 23)
-                            for x in range(500, 635) for y in range(4, 20)))
-
     def test_unknown_class_blocked_before_display(self):
         detector = Mock(classes_path=DEFAULT_FIXTURES/'classes.yaml')
         detection = run_demo()['detection_snapshot'];detection['detections'][0]['class_id'] = 99
@@ -217,14 +236,6 @@ class UIAdapterTests(unittest.TestCase):
         result, _ = analyze_upload(image_bytes(), enabled=True, detector_factory=lambda: detector)
         self.assertEqual(result['status'], 'blocked')
         self.assertIsNone(result['detection_snapshot'])
-
-    def test_draw_handles_inverted_box_coordinates(self):
-        from src.ui.adapter import draw_items
-        result, image = fixture_demo()
-        inverted = {'x_min': 300, 'y_min': 240, 'x_max': 120, 'y_max': 80}
-        result['detection_snapshot']['detections'][0]['bounding_box'] = inverted
-        draw_predictions(image, result, manual_items=[{'detection_id': 'M1', 'bounding_box': inverted}])
-        draw_items(image, [{'detection_id': 'G1', 'display_name': '白飯', 'bounding_box': inverted}])
 
 
 try:
@@ -244,7 +255,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertTrue(any('平放比例尺卡片拍俯視照' in m.value and '選配 15–35° 側面照' in m.value
                             and '查看熱量與微調重量' in m.value for m in app.markdown))
         labels = [e.label for e in app.expander]
-        self.assertEqual(labels, ['常見問題（FAQ）', '估算原則與隱私保護說明', '進階設定與體驗模式'])
+        self.assertEqual(labels, ['常見問題（FAQ）', '估算原則與隱私保護說明'])
         for q in ('一定要用學生證嗎？', '為什麼使用卡片而不是硬幣？', '卡片位置會影響熱量嗎？', '需要傳到電腦才能用嗎？'):
             self.assertTrue(any(q in m.value for m in app.markdown), q)
 
@@ -252,55 +263,22 @@ class StreamlitOfflineTests(unittest.TestCase):
         with patch('src.detection.model._load_yolo') as load:
             app = self.app()
         self.assertFalse(app.exception)
-        self.assertEqual(app.radio[0].value, 'upload')  # the real-photo flow is the default
-        load.assert_not_called()
-        self.assertNotIn('result', app.session_state)
-
-    def test_fixture_click_renders_diagnostics(self):
-        app = self.app()
-        app.radio[0].set_value('demo').run()
-        next(b for b in app.button if b.label == '顯示展示結果').click().run()
-        self.assertFalse(app.exception)
-        self.assertEqual(app.session_state['result']['mode'], 'fixture_offline')
-        self.assertTrue(app.warning)
-        self.assertTrue(app.json)
-        self.assertIn('各項目的份量狀態', [e.label for e in app.expander])
-        self.assertIn('結果摘要', [s.value for s in app.subheader])
-        self.assertTrue(any('熱量：目前無法估算熱量' in m.value for m in app.markdown))
-        self.assertTrue(any('整道菜' in m.value for m in app.markdown))
-
-    def test_switch_to_yolo_does_not_infer_and_clears_fixture(self):
-        app = self.app()
-        app.radio[0].set_value('demo').run()
-        next(b for b in app.button if b.label == '顯示展示結果').click().run()
-        with patch('src.detection.model._load_yolo') as load:
-            app.radio[0].set_value('upload').run()
-        self.assertFalse(app.exception)
+        self.assertFalse(app.radio)  # one flow: there is no mode to choose
         load.assert_not_called()
         self.assertNotIn('result', app.session_state)
         self.assertFalse(any(b.label == '開始辨識 →' for b in app.button))  # nothing to start before a photo
         self.assertTrue(any('KEY RULE' in m.value for m in app.markdown))
         self.assertTrue(any('class="fc-tips"' in m.value for m in app.markdown))  # the upload step with its photo tips
 
-    def test_clear_discards_session_results(self):
-        app = self.app()
-        app.radio[0].set_value('demo').run()
-        next(b for b in app.button if b.label == '顯示展示結果').click().run()
-        next(b for b in app.button if b.label == '清除本次圖片與結果').click().run()
-        self.assertFalse(app.exception)
-        self.assertNotIn('result', app.session_state)
-
     def photo_app(self):
         """The page with a chosen photo, before recognition (the upload box is gone by then)."""
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1]/'src/ui/app.py'), default_timeout=10)
-        app.session_state['mode'] = 'upload'
         app.session_state['photo'] = {'raw': image_bytes(), 'name': 'lunch.png', 'source': 'upload'}
         return app.run()
 
     @staticmethod
     def recognised(app):
         """Session state as a recognition of the chosen photo leaves it: one rice dish and a card box."""
-        app.session_state['image'] = decode_upload(app.session_state['photo']['raw'])
         app.session_state['card_box'], app.session_state['card_source'] = [20, 20, 180, 120], 'manual'
         app.session_state['result'] = {
             'engine': 'gemini', 'card_masked': False, 'model': 'test-model', 'latency_s': 1, 'usage': {}, 'notes': '',
@@ -339,9 +317,74 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertTrue(app.session_state['gemini_consent'])
         self.assertFalse(any(c.key == 'gemini_consent' for c in app.checkbox))
 
+    def test_photos_are_kept_as_jpeg_bytes(self):
+        """The public site shares 512 MB between all visitors: no decoded photo may stay in session state."""
+        app = self.photo_app()
+        self.side_box(app)[0].set_value(('side.png', image_bytes(), 'image/png')).run()
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app).run()
+        self.assertFalse(app.exception)
+        for kept in ('preview', 'side_photo'):
+            photo = app.session_state[kept]
+            self.assertEqual(photo['size'], (640, 480))
+            self.assertTrue(photo['image'].startswith(b'\xff\xd8\xff') and photo['shown'].startswith(b'\xff\xd8\xff'))
+        from src.ui.app import SESSION_KEYS
+        self.assertFalse([k for k in SESSION_KEYS if k in app.session_state and isinstance(app.session_state[k], Image.Image)])
+
+    def test_labels_are_drawn_by_the_browser(self):
+        """The public site's server has no Chinese font, so the page sends names and boxes, not a drawn picture."""
+        from src.ui import photo_labels
+        app = self.photo_app()
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app)
+        drawn = []
+        with patch('src.ui.photo_labels.labelled_photo', side_effect=lambda *a, **k: drawn.append((a, k))):
+            app.run()
+            app.toggle(key='show_boxes').set_value(False).run()
+        self.assertFalse(app.exception)
+        (jpeg, size, items), options = drawn[0]
+        self.assertEqual((jpeg, size), (app.session_state['preview']['shown'], (640, 480)))
+        self.assertEqual(photo_labels.label_items(items, size),
+                         [{'name': '白飯', 'number': 1, 'box': [240, 120, 480, 360], 'color': photo_labels.COLORS[0]}])
+        self.assertEqual(options['key'], 'top_labels')
+        self.assertEqual(drawn[-1][0][2], [])  # labels off: the photo alone
+
     @staticmethod
     def side_box(app):
         return [u for u in app.file_uploader if u.label == '側面照（選填）']
+
+    def test_original_files_leave_the_server_once_prepared(self):
+        """Streamlit keeps uploads until the tab is closed; 40 visitors' phone photos would not fit the public site."""
+        from streamlit.runtime.memory_uploaded_file_manager import MemoryUploadedFileManager
+        from streamlit.testing.v1 import AppTest
+        removed, remove = [], MemoryUploadedFileManager.remove_file
+
+        def removing(store, session_id, file_id):
+            removed.append([len(f.data) for f in store.get_files(session_id, [file_id])])
+            remove(store, session_id, file_id)
+            self.assertEqual(store.get_files(session_id, [file_id]), [])
+
+        original = image_bytes() + bytes(300_000)  # like a phone photo: much larger than what the page keeps
+        with patch.object(MemoryUploadedFileManager, 'remove_file', removing):
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1]/'src/ui/app.py'), default_timeout=10).run()
+            app.file_uploader[0].set_value(('lunch.png', original, 'image/png')).run()
+            self.assertEqual(removed, [[len(original)]])
+            self.side_box(app)[0].set_value(('side.png', original, 'image/png')).run()
+            self.assertEqual(removed, [[len(original)]] * 2)
+            app.run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state['photo']['name'], 'lunch.png')
+        for kept in (app.session_state['photo']['raw'], app.session_state['side_photo']['image']):
+            self.assertLess(len(kept), 50_000)
+
+    def test_an_upload_already_taken_is_not_read_again(self):
+        """A quick second event sends the same upload once more, after its file has left the server."""
+        from streamlit.runtime.uploaded_file_manager import DeletedFile
+        app = self.photo_app()
+        app.session_state['upload_0'] = DeletedFile('gone')
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state['photo']['name'], 'lunch.png')
 
     def test_side_photo_can_join_before_the_start_without_opening_anything(self):
         app = self.photo_app()
@@ -580,7 +623,6 @@ class StreamlitOfflineTests(unittest.TestCase):
         secrets of its own, and a developer's computer may have a key there.
         """
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1]/'src/ui/app.py'), default_timeout=10)
-        app.session_state['mode'] = 'upload'
         app.session_state['photo'] = {'raw': image_bytes(), 'name': 'lunch.png', 'source': 'upload'}
         app.secrets['GEMINI_API_KEY'] = shared or ''
         return app.run()
@@ -591,12 +633,58 @@ class StreamlitOfflineTests(unittest.TestCase):
 
     def recognise_with(self, app, **gemini):
         """Click start with Gemini and the card finder mocked; returns the gemini_clients mock."""
+        shared_gemini_clients.cache_clear()
         with patch('src.detection.gemini_vision.recognize_foods_gemini', **gemini), \
                 patch('src.detection.gemini_vision.gemini_clients', return_value=[]) as clients, \
                 patch('src.portion.card_locator.load_card_reference', return_value=None), \
                 patch('src.portion.card_locator.load_card_designs', return_value=[]):
             self.start_button(app).click().run()
         return clients
+
+    def test_google_package_loads_while_the_first_visitor_chooses_a_photo(self):
+        import streamlit
+        from streamlit.testing.v1 import AppTest
+        streamlit.cache_resource.clear()
+        self.addCleanup(streamlit.cache_resource.clear)
+        page = str(Path(__file__).resolve().parents[1]/'src/ui/app.py')
+        with patch('threading.Timer') as timer:
+            for _ in range(2):  # two visitors
+                self.assertFalse(AppTest.from_file(page, default_timeout=10).run().exception)
+        self.assertEqual([call.args[1:] for call in timer.call_args_list], [(import_module, ['google.genai'])])
+
+    def test_start_runs_once_per_press(self):
+        """The button is off while Gemini works; the press must not linger and start another request later."""
+        from src.detection.claude_vision import RecognitionError
+        with patch.dict(os.environ, {'GEMINI_API_KEY': ''}):
+            app = self.key_app(shared='shared-key')
+            app.checkbox(key='gemini_consent').check().run()
+            with patch('src.detection.gemini_vision.recognize_foods_gemini',
+                       side_effect=RecognitionError('gemini_service_error')) as ask, \
+                    patch('src.detection.gemini_vision.gemini_clients', return_value=[]), \
+                    patch('src.portion.card_locator.load_card_designs', return_value=[]), \
+                    patch('src.portion.card_locator.load_card_reference', return_value=None):
+                self.start_button(app).click().run()
+                self.assertEqual(ask.call_count, 1)
+                self.assertFalse(self.start_button(app).disabled)  # free again after the error
+                app.run()
+                self.assertEqual(ask.call_count, 1)
+                self.start_button(app).click().run()
+                self.assertEqual(ask.call_count, 2)
+        self.assertFalse(app.exception)
+
+    def test_card_features_stand_in_for_missing_pictures(self):
+        """The public site has no picture of the card; it finds the card with the features file."""
+        with patch.dict(os.environ, {'GEMINI_API_KEY': ''}):
+            app = self.key_app(shared='shared-key')
+            app.checkbox(key='gemini_consent').check().run()
+            quad = [[20, 20], [180, 20], [180, 121], [20, 121]]
+            with patch('src.portion.card_locator.load_card_features', side_effect=[[], ['features']]) as load, \
+                    patch('src.portion.card_locator.find_card', return_value={'quad': quad, 'method': 'card_back'}) as find:
+                self.recognise_with(app, return_value={'items': [], 'model': 'm', 'latency_s': 1, 'usage': {}})
+        self.assertFalse(app.exception)
+        self.assertEqual([str(c.args[0]) for c in load.call_args_list][0], '/etc/secrets/card_features.txt')
+        self.assertEqual(find.call_args.args[2], ['features'])
+        self.assertEqual(app.session_state['card_box'], quad)
 
     def test_own_key_is_optional_beside_a_shared_key_and_used_first(self):
         with patch.dict(os.environ, {'GEMINI_API_KEY': ''}):
@@ -611,6 +699,7 @@ class StreamlitOfflineTests(unittest.TestCase):
             clients = self.recognise_with(app, return_value=self.FOUND)
             self.assertFalse(app.exception)
             clients.assert_called_once_with('AIzaOwnKey_123-x')
+            self.assertEqual(shared_gemini_clients.cache_info().currsize, 0)  # a visitor's own key is not kept
             self.assertEqual(app.session_state['result']['key_source'], 'own')
             self.assertTrue(any('（你的金鑰）' in m.value for m in app.markdown))  # inside bottom details expander
             app.run()  # the key box is gone after recognition; the key stays for the side photo
@@ -637,10 +726,10 @@ class StreamlitOfflineTests(unittest.TestCase):
             self.assertEqual(app.text_input(key='own_api_key').label, '你的 Gemini API 金鑰')
             app.checkbox(key='gemini_consent').check().run()
             self.assertTrue(self.start_button(app).disabled)
-            self.assertTrue(any('先在上面貼上' in w.value for w in app.warning))
+            self.assertTrue(any('先在上面貼上' in c.value for c in app.caption))
             app.text_input(key='own_api_key').input('AIzaOwnKey').run()
             self.assertFalse(self.start_button(app).disabled)
-            self.assertFalse(any('先在上面貼上' in w.value for w in app.warning))
+            self.assertFalse(any('先在上面貼上' in c.value for c in app.caption))
 
     def test_upload_step_says_the_key_goes_in_the_next_step(self):
         with patch.dict(os.environ, {'GEMINI_API_KEY': ''}):
@@ -694,14 +783,6 @@ class OwnKeyHelperTests(unittest.TestCase):
         self.assertTrue(well_formed_key('AIzaSyA-1_b2'))
         for bad in ('', 'AIza key', 'AIza\tkey', '金鑰', 'AIza\x00'):
             self.assertFalse(well_formed_key(bad), repr(bad))
-
-    def test_selection_box_rejects_empty_and_zero_area_selections(self):
-        from src.ui.app import selection_box
-        self.assertEqual(selection_box({'x': [10.4, 120.6], 'y': [20.2, 80.7]}, 640, 480), [10, 20, 121, 81])
-        self.assertEqual(selection_box({'x': [-5, 700], 'y': [-2, 500]}, 640, 480), [0, 0, 640, 480])
-        for bad in (None, {}, {'x': [], 'y': []}, {'x': [100.1, 100.4], 'y': [40, 90]},
-                    {'x': [40, 90], 'y': [100.1, 100.4]}, {'x': [700, 800], 'y': [10, 50]}):
-            self.assertIsNone(selection_box(bad, 640, 480), bad)
 
 
 if __name__ == '__main__':

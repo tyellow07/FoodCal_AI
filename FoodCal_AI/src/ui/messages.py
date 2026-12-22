@@ -52,10 +52,6 @@ MESSAGES = {
         'Resep bisa menjelaskan kalori minyak dan gula yang tak terlihat, tetapi bukan bukti dari foto.',
         'Recipe candidates may explain hidden calories, but are not visual proof. '
         'Công thức có thể giải thích calo dầu đường không nhìn thấy, nhưng không phải bằng chứng từ ảnh.'),
-    'mode.label': _('使用模式', 'Mode', 'モード', '모드', 'Mode', 'Chế độ'),
-    'mode.upload': _('上傳照片估算', 'Photo estimate', '写真で推定', '사진으로 추정', 'Perkiraan foto', 'Ước tính từ ảnh'),
-    'mode.demo': _('體驗模式（離線範例）', 'Try demo (offline)', '体験モード（オフライン）', '체험 모드(오프라인)',
-                   'Mode coba (offline)', 'Chế độ trải nghiệm (ngoại tuyến)'),
 
     # 3-step onboarding bar on homepage & progress tracker.
     'step3.1.t': _('平放比例尺卡片拍俯視照', 'Shoot top-down with a card', 'カードを置いて真上から撮影',
@@ -83,13 +79,11 @@ MESSAGES = {
                    'Lihat total kalori dan makronutrien dulu, lalu cek foto berlabel dan ubah gram atau lauk kapan saja.',
                    'Xem tổng calo và 3 nhóm chất trước, rồi đối chiếu ảnh gắn nhãn và sửa số gam hoặc thêm/bớt món.'),
 
-    # Homepage collapsible sections (FAQ, privacy & principles, advanced / demo mode).
+    # Homepage collapsible sections (FAQ, privacy & principles).
     'home.faq_title': _('常見問題（FAQ）', 'Frequently asked questions (FAQ)', 'よくある質問（FAQ）', '자주 묻는 질문(FAQ)',
                         'Pertanyaan umum (FAQ)', 'Câu hỏi thường gặp (FAQ)'),
     'home.privacy_title': _('估算原則與隱私保護說明', 'Estimation principles & privacy', '推定の原則とプライバシー保護',
                             '추정 원칙 및 개인정보 보호', 'Prinsip perkiraan & privasi', 'Nguyên tắc ước tính & quyền riêng tư'),
-    'home.advanced_title': _('進階設定與體驗模式', 'Advanced & demo mode', '詳細設定・体験モード', '고급 설정 및 체험 모드',
-                             'Pengaturan lanjutan & mode coba', 'Cài đặt nâng cao & chế độ trải nghiệm'),
     'home.privacy_body': _(
         '照片僅留在這次瀏覽的記憶體中，不會存檔到伺服器；送出辨識前會自動移除相機資訊（含 GPS）並將比例尺卡片區域塗蓋遮蔽。'
         '依 Google Gemini 免費版條款，送出的影像內容可能用於改進產品，拍照時請避免拍到人臉或敏感個資。',
@@ -106,14 +100,6 @@ MESSAGES = {
         'Ảnh chỉ nằm trong bộ nhớ phiên này và không lưu trên máy chủ. Dữ liệu máy ảnh (gồm GPS) được xóa sạch và vùng '
         'thẻ chuẩn được che trước khi gửi. Theo điều khoản miễn phí của Google Gemini, ảnh gửi lên có thể dùng để cải '
         'thiện sản phẩm, vì vậy tránh để lọt khuôn mặt hay thông tin cá nhân.'),
-    'home.advanced_hint': _(
-        '沒有 API 金鑰或只想先看畫面流程？可切換至「體驗模式（離線範例）」，不連線即可預覽系統輸出。',
-        'No API key yet or just want to explore the workflow? Switch to "Try demo (offline)" to preview a sample without '
-        'network calls.',
-        'API キーがない場合や画面の流れだけ試したい場合は、「体験モード（オフライン）」に切り替えると通信なしで出力を確認できます。',
-        'API 키가 없거나 화면 흐름만 먼저 보고 싶다면 "체험 모드(오프라인)"로 전환해 네트워크 없이 미리 볼 수 있습니다.',
-        'Belum punya kunci API atau hanya ingin mencoba alurnya? Alihkan ke "Mode coba (offline)" untuk melihat contoh tanpa koneksi.',
-        'Chưa có khóa API hoặc muốn xem trước luồng hoạt động? Chuyển sang "Chế độ trải nghiệm (ngoại tuyến)" để xem mẫu không cần mạng.'),
     'faq.q1': _('一定要用學生證嗎？', 'Do I have to use a student ID card?', '学生証でないといけませんか？',
                 '반드시 학생증을 써야 하나요?', 'Apakah harus memakai kartu mahasiswa?', 'Có bắt buộc dùng thẻ sinh viên không?'),
     'faq.a1': _('不用，任何標準尺寸（85.6 × 54 mm）的卡片背面平放皆可，例如學生證、悠遊卡、一卡通或一般金融卡。',
@@ -211,13 +197,9 @@ MESSAGES = {
 
     # Card labels: the small English heading, then the page language (English pages show it once).
     'head.plate': _('你的餐盤', 'Your plate', 'あなたの食事', '내 식판', 'Piring Anda', 'Khay của bạn'),
-    'head.samples': _('範例照片', 'Samples', 'サンプル写真', '예시 사진', 'Foto contoh', 'Ảnh mẫu'),
-    'head.next': _('開始辨識', 'Next step', '次のステップ', '다음 단계', 'Langkah berikutnya', 'Bước tiếp theo'),
     'head.recognition': _('菜色份量', 'Portions', '料理と分量', '요리 분량',
                           'Porsi', 'Khẩu phần'),
     'head.grams': _('估計重量', 'Estimated weight', '推定重量', '추정 중량', 'Perkiraan berat', 'Khối lượng ước tính'),
-    'head.side': _('側面照（選填）', 'Side view (optional)', '側面写真（任意）', '측면 사진(선택)',
-                   'Foto samping (opsional)', 'Ảnh chụp nghiêng (tùy chọn)'),
     'head.nutrition': _('營養拆解', 'Nutrition breakdown', 'カロリー内訳', '칼로리 내역',
                         'Rincian kalori', 'Chi tiết dinh dưỡng'),
     'head.estimate': _('這餐總熱量', 'Meal calories', 'この食事のカロリー', '이번 식사 칼로리',
@@ -226,12 +208,13 @@ MESSAGES = {
     # Upload-box wording drawn by CSS (theme.lang_css); the phone versions are shorter.
     'css.drop_title': _('把餐點照片拖曳到這裡', 'Drag a meal photo here', '食事の写真をここにドラッグ', '식사 사진을 여기로 끌어오세요',
                         'Seret foto makanan ke sini', 'Kéo ảnh bữa ăn vào đây'),
-    'css.drop_note': _('支援各種圖片檔（自動轉為 JPEG），最多 20 MB · 手機可以直接拍照',
-                       'Any common image file (auto-converted to JPEG), up to 20 MB · phones can take a photo directly',
-                       '各種画像形式に対応（自動で JPEG 変換）、最大 20 MB · スマホならその場で撮影できます',
-                       '다양한 이미지 형식 지원(자동으로 JPEG 변환), 최대 20MB · 휴대폰은 바로 촬영 가능',
-                       'Mendukung berbagai file gambar (otomatis diubah ke JPEG), maks. 20 MB · ponsel bisa langsung memotret',
-                       'Hỗ trợ nhiều định dạng ảnh (tự động đổi sang JPEG), tối đa 20 MB · điện thoại có thể chụp ngay'),
+    'css.drop_note': _(
+        '支援 JPG、PNG、iPhone 的 HEIC 等圖片，最多 20 MB · 手機可以直接拍照',
+        'JPG, PNG, iPhone HEIC and more, up to 20 MB · phones can take a photo directly',
+        'JPG・PNG・iPhone の HEIC などに対応、最大 20 MB · スマホならその場で撮影できます',
+        'JPG, PNG, 아이폰 HEIC 등 지원, 최대 20MB · 휴대폰은 바로 촬영 가능',
+        'JPG, PNG, HEIC iPhone, dan lainnya, maks. 20 MB · ponsel bisa langsung memotret',
+        'Hỗ trợ JPG, PNG, HEIC của iPhone…, tối đa 20 MB · điện thoại có thể chụp ngay'),
     'css.choose': _('選擇照片', 'Choose a photo', '写真を選ぶ', '사진 선택', 'Pilih foto', 'Chọn ảnh'),
     'css.side_title': _('＋ 加一張側面照（選填）', '+ Add a side photo (optional)', '＋ 側面写真を追加（任意）',
                         '+ 측면 사진 추가(선택)', '+ Tambah foto samping (opsional)', '+ Thêm ảnh chụp nghiêng (không bắt buộc)'),
@@ -241,9 +224,13 @@ MESSAGES = {
                        'Hạ thấp và chụp nghiêng để khẩu phần chính xác hơn'),
     'css.drop_title_phone': _('拍一張或選一張餐點照片', 'Take or choose a meal photo', '食事の写真を撮るか選ぶ',
                               '식사 사진을 찍거나 고르세요', 'Potret atau pilih foto makanan', 'Chụp hoặc chọn ảnh bữa ăn'),
-    'css.drop_note_phone': _('支援各種圖片（自動轉 JPEG），最多 20 MB', 'Any image (auto-converted to JPEG), up to 20 MB',
-                             '各種画像に対応（自動 JPEG 変換）、最大 20 MB', '다양한 이미지 지원(자동 JPEG 변환), 최대 20MB',
-                             'Berbagai gambar (otomatis JPEG), maks. 20 MB', 'Nhiều định dạng ảnh (tự đổi JPEG), tối đa 20 MB'),
+    'css.drop_note_phone': _(
+        '支援 JPG、PNG、iPhone 的 HEIC，最多 20 MB',
+        'JPG, PNG, iPhone HEIC and more, up to 20 MB',
+        'JPG・PNG・iPhone の HEIC など、最大 20 MB',
+        'JPG, PNG, 아이폰 HEIC 등, 최대 20MB',
+        'JPG, PNG, HEIC iPhone, dll., maks. 20 MB',
+        'JPG, PNG, HEIC của iPhone…, tối đa 20 MB'),
     'css.choose_phone': _('拍照或選照片', 'Take or choose', '撮影・選択', '촬영 또는 선택', 'Potret atau pilih', 'Chụp hoặc chọn'),
 
     # ---- Upload step -----------------------------------------------------------------------------------------
@@ -289,23 +276,16 @@ MESSAGES = {
         'Pilih foto contoh; foto baru dikirim setelah Anda menekan "Mulai kenali" di langkah berikutnya.',
         'Chọn một ảnh mẫu; ảnh chỉ được gửi khi bạn bấm "Bắt đầu nhận diện" ở bước sau.'),
     'sample.use': _('用這張照片', 'Use this photo', 'この写真を使う', '이 사진 사용', 'Pakai foto ini', 'Dùng ảnh này'),
-    'sample.campus_buffet': _('校園自助餐', 'Campus buffet', 'キャンパスのビュッフェ', '캠퍼스 뷔페', 'Prasmanan kampus',
-                              'Cơm tự chọn trong trường'),
+    'sample.campus_buffet': _('校園自助餐', 'Campus buffet', '学食ビュッフェ',
+                              '캠퍼스 뷔페', 'Prasmanan kampus', 'Cơm tự chọn'),
     'sample.white_rice': _('白飯', 'White rice', '白ごはん', '흰쌀밥', 'Nasi putih', 'Cơm trắng'),
     'key.missing': _(
-        '這個網頁沒有設定共用的 Gemini API 金鑰：選好照片後，在下一步貼上你自己的金鑰就能辨識。架站者也可以在 '
-        '`FoodCal_AI/.streamlit/secrets.toml` 加一行 `GEMINI_API_KEY = "金鑰"`。',
-        'This page has no shared Gemini API key: after choosing a photo, paste your own key in the next step. Whoever '
-        'runs the page can also add the line `GEMINI_API_KEY = "key"` to `FoodCal_AI/.streamlit/secrets.toml`.',
-        'このページには共有の Gemini API キーがありません。写真を選んだら、次の手順で自分のキーを貼り付けてください。ページの運営者は '
-        '`FoodCal_AI/.streamlit/secrets.toml` に `GEMINI_API_KEY = "キー"` の1行を追加することもできます。',
-        '이 페이지에는 공용 Gemini API 키가 없습니다. 사진을 고른 뒤 다음 단계에서 내 키를 붙여 넣으세요. 페이지 운영자는 '
-        '`FoodCal_AI/.streamlit/secrets.toml`에 `GEMINI_API_KEY = "키"` 한 줄을 추가할 수도 있습니다.',
-        'Halaman ini tidak punya kunci API Gemini bersama: setelah memilih foto, tempel kunci Anda sendiri di langkah '
-        'berikutnya. Pengelola halaman juga bisa menambahkan baris `GEMINI_API_KEY = "kunci"` ke '
-        '`FoodCal_AI/.streamlit/secrets.toml`.',
-        'Trang này chưa có khóa API Gemini dùng chung: sau khi chọn ảnh, hãy dán khóa của riêng bạn ở bước tiếp theo. '
-        'Người vận hành trang cũng có thể thêm dòng `GEMINI_API_KEY = "khóa"` vào `FoodCal_AI/.streamlit/secrets.toml`.'),
+        '這個網頁目前沒有共用的 Gemini API 金鑰：選好照片後，在下一步貼上你自己的金鑰就能辨識。',
+        'This page has no shared Gemini API key right now: after choosing a photo, paste your own key in the next step.',
+        'このページには現在、共有の Gemini API キーがありません。写真を選んだら、次の手順で自分のキーを貼り付けてください。',
+        '이 페이지에는 현재 공용 Gemini API 키가 없습니다. 사진을 고른 뒤 다음 단계에서 내 키를 붙여 넣으세요.',
+        'Halaman ini belum punya kunci API Gemini bersama: setelah memilih foto, tempel kunci Anda sendiri di langkah berikutnya.',
+        'Trang này hiện chưa có khóa API Gemini dùng chung: sau khi chọn ảnh, hãy dán khóa của riêng bạn ở bước tiếp theo.'),
 
     # ---- Chosen photo and the start card ---------------------------------------------------------------------
     'chip.recognised': _('辨識完成', 'Recognised', '認識完了', '인식 완료', 'Selesai dikenali', 'Đã nhận diện'),
@@ -318,21 +298,12 @@ MESSAGES = {
     'start.title': _('開始辨識這張照片', 'Recognise this photo', 'この写真を認識する', '이 사진 인식하기', 'Kenali foto ini',
                      'Nhận diện ảnh này'),
     'start.lead': _(
-        'Gemini 會把每道菜拆成看得到的食材（白飯、雞肉、豆腐、蛋…）分別框出來，再依這道菜的食譜判斷料理方式，通常 5–30 秒。'
-        '辨識完，這裡會換成熱量和營養素。',
-        "Gemini splits each dish into the ingredients it can see (rice, chicken, tofu, egg…), boxes each one, and takes "
-        "the cooking method from the dish's usual recipe, usually in 5–30 s. Afterwards, calories and nutrients appear "
-        'here.',
-        'Gemini が料理を見える食材（ごはん、鶏肉、豆腐、卵…）に分けてそれぞれ枠で囲み、その料理の一般的なレシピから調理法を'
-        '判断します（通常 5〜30 秒）。認識が終わると、ここにカロリーと栄養素が表示されます。',
-        'Gemini가 요리를 보이는 재료(밥, 닭고기, 두부, 달걀…)로 나눠 각각 상자로 표시하고, 그 요리의 일반적인 레시피로 '
-        '조리법을 판단합니다(보통 5–30초). 인식이 끝나면 여기에 칼로리와 영양소가 표시됩니다.',
-        'Gemini memecah tiap hidangan menjadi bahan yang terlihat (nasi, ayam, tahu, telur…), memberi kotak pada '
-        'masing-masing, lalu menentukan cara memasaknya dari resep umum hidangan itu, biasanya 5–30 detik. Setelah itu, '
-        'kalori dan zat gizi muncul di sini.',
-        'Gemini tách từng món thành các nguyên liệu nhìn thấy (cơm, gà, đậu phụ, trứng…), khoanh từng thứ, rồi suy ra '
-        'cách nấu từ công thức thông thường của món đó, thường mất 5–30 giây. Xong rồi, calo và chất dinh dưỡng sẽ hiện '
-        'ở đây.'),
+        'AI 會找出照片裡的每道菜和食材，估算份量與熱量，通常 5–30 秒。',
+        'AI finds each dish and its ingredients in the photo and estimates portions and calories, usually in 5–30\u00a0s.',
+        'AI が写真の料理と食材を見つけ、分量とカロリーを見積もります（通常 5〜30 秒）。',
+        'AI가 사진 속 요리와 재료를 찾아 양과 칼로리를 추정합니다(보통 5–30초).',
+        'AI mengenali tiap hidangan dan bahannya di foto, lalu memperkirakan porsi dan kalorinya, biasanya 5–30 detik.',
+        'AI nhận diện từng món và nguyên liệu trong ảnh, rồi ước tính khẩu phần và calo, thường mất 5–30 giây.'),
     'consent.label': _('我了解並同意把照片傳給 Google Gemini 辨識',
                        'I understand and agree to send the photo to Google Gemini for recognition',
                        '写真を Google Gemini に送って認識することを理解し、同意します',
@@ -360,10 +331,8 @@ MESSAGES = {
                             'Kunci API Gemini Anda sendiri (opsional)', 'Khóa API Gemini của riêng bạn (không bắt buộc)'),
     'key.label_required': _('你的 Gemini API 金鑰', 'Your Gemini API key', 'あなたの Gemini API キー', '내 Gemini API 키',
                             'Kunci API Gemini Anda', 'Khóa API Gemini của bạn'),
-    'key.placeholder_optional': _('留空就用這個網頁的共用金鑰', "Leave empty to use this page's shared key",
-                                  '空欄ならこのページの共有キーを使います', '비워 두면 이 페이지의 공용 키를 사용합니다',
-                                  'Kosongkan untuk memakai kunci bersama halaman ini',
-                                  'Để trống để dùng khóa chung của trang này'),
+    'key.placeholder_optional': _('留空就用這個網頁的共用金鑰', 'Empty: uses the shared key', '空欄なら共有キーを使用',
+                                  '비워 두면 공용 키 사용', 'Kosong: pakai kunci bersama', 'Để trống: dùng khóa chung'),
     'key.placeholder_required': _('貼上金鑰才能開始辨識', 'Paste a key to start recognition',
                                   'キーを貼り付けると認識を開始できます', '키를 붙여 넣어야 인식을 시작할 수 있습니다',
                                   'Tempel kunci untuk mulai mengenali', 'Dán khóa để bắt đầu nhận diện'),
@@ -400,6 +369,9 @@ MESSAGES = {
                     '인식을 시작하려면 위에 Gemini API 키를 붙여 넣으세요.',
                     'Tempel kunci API Gemini di atas untuk mulai mengenali.',
                     'Hãy dán khóa API Gemini ở trên để bắt đầu nhận diện.'),
+    'start.need_consent': _('先勾選上面的同意，才能開始辨識。', 'Tick the consent box above to start.',
+                            '上の同意にチェックを入れると開始できます。', '위의 동의에 체크하면 시작할 수 있습니다.',
+                            'Centang persetujuan di atas untuk mulai.', 'Hãy đánh dấu đồng ý ở trên để bắt đầu.'),
     'btn.start': _('開始辨識 →', 'Start recognition →', '認識を開始 →', '인식 시작 →', 'Mulai kenali →', 'Bắt đầu nhận diện →'),
     'start.side_caption': _(
         '會先辨識俯視照，再看側面照量高度（多一次 Gemini，約多 5–30 秒）。',
@@ -507,22 +479,23 @@ MESSAGES = {
         'Bấm lần lượt bốn góc thẻ chuẩn trên ảnh, thứ tự tùy ý (thẻ nằm nghiêng cũng được); áp dụng sau góc thứ '
         'tư. Kéo một góc để chỉnh, hoặc bấm "Làm lại".'),
     'pick.corners_status': _('已點 {n}/4 個角', '{n} of 4 corners', '{n}/4 隅', '{n}/4 모서리', '{n} dari 4 sudut', '{n}/4 góc'),
+    'pick.box_status': _('已點 {n}/2 個對角', '{n} of 2 corners', '{n}/2 隅', '{n}/2 모서리', '{n} dari 2 sudut', '{n}/2 góc'),
     'pick.corners_reset': _('重點', 'Start over', 'やり直す', '다시 찍기', 'Ulangi', 'Làm lại'),
     'pick.add_lead': _(
-        '選一樣食材和它怎麼煮（或一整道菜），再在照片上拖曳框住它（碗裝、杯裝的框整個口）。Gemini 認錯的食物：先在它旁邊勾'
+        '選一樣食材和它怎麼煮（或一整道菜），再在照片上點它的兩個對角，或直接拖曳框住它（碗裝、杯裝的框整個口）。Gemini 認錯的食物：先在它旁邊勾'
         '「暫時取消」，再到這裡加對的，可以沿用它的框。',
-        'Pick an ingredient and how it is cooked (or a whole dish), then drag a box around it on the photo (for a bowl '
-        'or cup, box the whole rim). For a food Gemini named wrong: tick "Skip for now" beside it first, then add the '
+        'Pick an ingredient and how it is cooked (or a whole dish), then click two opposite corners around it on the '
+        'photo, or drag a box (for a bowl or cup, box the whole rim). For a food Gemini named wrong: tick "Skip for now" beside it first, then add the '
         'right one here; you can reuse its box.',
-        '食材と調理法（または料理まるごと）を選び、写真の上でドラッグして囲みます（お椀やカップは口全体）。Gemini が間違えた'
+        '食材と調理法（または料理まるごと）を選び、写真の上で対角の 2 点をクリックするか、ドラッグして囲みます（お椀やカップは口全体）。Gemini が間違えた'
         '食べ物は、先にその横の「一時的に外す」にチェックし、ここで正しいものを追加します。その枠をそのまま使えます。',
-        '식재료와 조리 방법(또는 요리 하나 전체)을 고른 뒤 사진 위에서 드래그해 표시하세요(그릇·컵은 입구 전체). Gemini가 잘못 '
+        '식재료와 조리 방법(또는 요리 하나 전체)을 고른 뒤 사진에서 마주 보는 두 모서리를 찍거나 드래그해 표시하세요(그릇·컵은 입구 전체). Gemini가 잘못 '
         '알아본 음식은 먼저 옆의 "잠시 빼기"를 체크하고 여기서 맞는 것을 추가하세요. 그 상자를 그대로 쓸 수 있습니다.',
-        'Pilih bahan dan cara memasaknya (atau satu hidangan utuh), lalu seret kotak di sekelilingnya pada foto (untuk '
-        'mangkuk atau gelas, tandai seluruh bibirnya). Untuk makanan yang salah dikenali Gemini: centang "Lewati dulu" '
+        'Pilih bahan dan cara memasaknya (atau satu hidangan utuh), lalu ketuk dua sudut yang berseberangan di foto atau '
+        'seret kotak di sekelilingnya (untuk mangkuk atau gelas, tandai seluruh bibirnya). Untuk makanan yang salah dikenali Gemini: centang "Lewati dulu" '
         'di sebelahnya, lalu tambahkan yang benar di sini; kotaknya bisa dipakai lagi.',
-        'Chọn nguyên liệu và cách nấu (hoặc cả một món), rồi kéo khung quanh nó trên ảnh (bát hoặc cốc thì khoanh cả '
-        'miệng). Món Gemini nhận sai: đánh dấu "Tạm bỏ" bên cạnh món đó trước, rồi thêm món đúng ở đây; có thể dùng lại '
+        'Chọn nguyên liệu và cách nấu (hoặc cả một món), rồi chạm hai góc đối diện quanh nó trên ảnh hoặc kéo khung (bát '
+        'hoặc cốc thì khoanh cả miệng). Món Gemini nhận sai: đánh dấu "Tạm bỏ" bên cạnh món đó trước, rồi thêm món đúng ở đây; có thể dùng lại '
         'khung của nó.'),
     'pick.kind': _('要加什麼', 'What to add', '追加するもの', '추가할 것', 'Yang ditambahkan', 'Thêm gì'),
     'pick.kind_ingredient': _('一樣食材', 'One ingredient', '食材を 1 つ', '식재료 하나', 'Satu bahan', 'Một nguyên liệu'),
@@ -567,7 +540,8 @@ MESSAGES = {
                       '+ khoảng {kcal} kcal dầu, đường không nhìn thấy (ước tính theo công thức)'),
     'recog.manual_tag': _('（手動加入）', ' (added by hand)', '（手動で追加）', ' (직접 추가)', ' (ditambah manual)',
                           ' (thêm thủ công)'),
-    'recog.placeholder_about': _('約 {grams}', 'about {grams}', '約 {grams}', '약 {grams}', 'sekitar {grams}', 'khoảng {grams}'),
+    'recog.placeholder_about': _('約 {grams}', '≈ {grams}', '約 {grams}',
+                                 '약 {grams}', '≈ {grams}', '≈ {grams}'),
     'recog.placeholder_grams': _('克數', 'grams', 'グラム', '그램', 'gram', 'số gam'),
     'recog.grams_label': _('克', 'Grams', 'グラム', '그램', 'Gram', 'Gam'),
     'recog.wrong': _('暫時取消', 'Skip for now', '一時的に外す', '잠시 빼기', 'Lewati dulu', 'Tạm bỏ'),
@@ -647,7 +621,7 @@ MESSAGES = {
     'kcal.rough': _('kcal · 粗估 {low}–{high}', 'kcal · rough {low}–{high}', 'kcal · 概算 {low}〜{high}',
                     'kcal · 대략 {low}–{high}', 'kcal · kisaran {low}–{high}', 'kcal · khoảng {low}–{high}'),
     'macro.protein': _('蛋白質', 'Protein', 'たんぱく質', '단백질', 'Protein', 'Chất đạm'),
-    'macro.carb': _('醣類', 'Carbs', '炭水化物', '탄수화물', 'Karbohidrat', 'Chất bột đường'),
+    'macro.carb': _('醣類', 'Carbs', '炭水化物', '탄수화물', 'Karbo', 'Chất bột đường'),
     'macro.fat': _('脂肪', 'Fat', '脂質', '지방', 'Lemak', 'Chất béo'),
     'nut.other_head': _('其他營養素', 'Other nutrients', 'その他の栄養素',
                         '기타 영양소', 'Zat gizi lain',
@@ -736,13 +710,6 @@ MESSAGES = {
         'Cách chụp: để nguyên thẻ chuẩn (mặt sau lên trên, cạnh dài hướng về bạn, đặt cạnh món ăn), hạ thấp người '
         'và chụp ở góc 15–35° so với mặt bàn sao cho cả khay đồ ăn và thẻ đều lọt khung; món đựng trong bát thì chụp '
         'thấp hơn một chút (15–25°) sẽ chính xác hơn.'),
-    'side.offer': _(
-        '補拍側面照，份量更準確。',
-        'Add a side photo for more accurate portions.',
-        '側面写真を追加すると、分量がより正確になります。',
-        '측면 사진을 추가하면 분량이 더 정확해집니다.',
-        'Tambahkan foto samping agar perkiraan porsi lebih akurat.',
-        'Thêm ảnh chụp nghiêng để ước tính khẩu phần chuẩn hơn.'),
     'side.unusable': _('這張不能用', 'This one cannot be used', 'この写真は使えません', '이 사진은 쓸 수 없습니다',
                        'Foto ini tidak bisa dipakai', 'Ảnh này không dùng được'),
     'side.note_with_top': _('會和俯視照一起分析', 'analysed together with the top-down photo', '真上からの写真と一緒に解析します',
@@ -839,15 +806,12 @@ MESSAGES = {
 
     # ---- Errors ----------------------------------------------------------------------------------------------
     'err.gemini_key_invalid': _(
-        'Gemini API 金鑰無效或沒有權限：到 Google AI Studio 確認金鑰，再更新 `.streamlit/secrets.toml`。',
-        'The Gemini API key is invalid or lacks permission: check it in Google AI Studio, then update '
-        '`.streamlit/secrets.toml`.',
-        'Gemini API キーが無効か、権限がありません。Google AI Studio でキーを確認し、`.streamlit/secrets.toml` を更新してください。',
-        'Gemini API 키가 유효하지 않거나 권한이 없습니다. Google AI Studio에서 키를 확인한 뒤 `.streamlit/secrets.toml`을 업데이트하세요.',
-        'Kunci API Gemini tidak valid atau tidak punya izin: periksa di Google AI Studio, lalu perbarui '
-        '`.streamlit/secrets.toml`.',
-        'Khóa API Gemini không hợp lệ hoặc không có quyền: hãy kiểm tra trong Google AI Studio rồi cập nhật '
-        '`.streamlit/secrets.toml`.'),
+        '這個網頁的共用 Gemini 金鑰現在不能用，請在下面貼上你自己的 Gemini API 金鑰再試一次。',
+        "This page's shared Gemini key is not working right now; paste your own Gemini API key below and try again.",
+        'このページの共有 Gemini キーは現在使えません。下に自分の Gemini API キーを貼り付けて、もう一度お試しください。',
+        '이 페이지의 공용 Gemini 키를 지금 사용할 수 없습니다. 아래에 내 Gemini API 키를 붙여 넣고 다시 시도하세요.',
+        'Kunci Gemini bersama halaman ini sedang tidak bisa dipakai; tempel kunci API Gemini Anda sendiri di bawah, lalu coba lagi.',
+        'Khóa Gemini dùng chung của trang hiện không dùng được; hãy dán khóa API Gemini của riêng bạn ở dưới rồi thử lại.'),
     'err.gemini_key_invalid_own': _(
         '你的 Gemini API 金鑰無效或沒有權限：到 Google AI Studio 確認後，重新貼上。',
         'Your Gemini API key is invalid or lacks permission: check it in Google AI Studio, then paste it again.',
@@ -856,6 +820,13 @@ MESSAGES = {
         'Kunci API Gemini Anda tidak valid atau tidak punya izin: periksa di Google AI Studio, lalu tempel lagi.',
         'Khóa API Gemini của bạn không hợp lệ hoặc không có quyền: hãy kiểm tra trong Google AI Studio rồi dán lại.'),
     'err.gemini_model_unavailable': _(
+        '這個網頁的共用金鑰現在用不了 Gemini 模型，請稍後再試，或在下面貼上你自己的 Gemini API 金鑰。',
+        "This page's shared key cannot use the Gemini models right now; try again later, or paste your own Gemini API key below.",
+        'このページの共有キーでは現在 Gemini モデルを使えません。しばらくしてから試すか、下に自分の Gemini API キーを貼り付けてください。',
+        '이 페이지의 공용 키로는 지금 Gemini 모델을 사용할 수 없습니다. 나중에 다시 시도하거나 아래에 내 Gemini API 키를 붙여 넣으세요.',
+        'Kunci bersama halaman ini sedang tidak bisa memakai model Gemini; coba lagi nanti, atau tempel kunci API Gemini Anda sendiri di bawah.',
+        'Khóa dùng chung của trang hiện không dùng được mô hình Gemini; hãy thử lại sau, hoặc dán khóa API Gemini của riêng bạn ở dưới.'),
+    'err.gemini_model_unavailable_own': _(
         '這組金鑰目前用不了 Gemini Flash 模型，請到 Google AI Studio 確認。',
         'This key cannot use the Gemini Flash models right now; please check in Google AI Studio.',
         'このキーでは現在 Gemini Flash モデルを使えません。Google AI Studio で確認してください。',
@@ -930,23 +901,25 @@ MESSAGES = {
         '이 파일을 이미지로 읽을 수 없습니다(JPG, PNG, WebP, HEIC, BMP, GIF, TIFF 등을 지원하며 자동으로 JPEG로 변환해 판정합니다).',
         'File ini tidak dapat dibaca sebagai gambar (mendukung JPG, PNG, WebP, HEIC, BMP, GIF, TIFF, dll., dan otomatis diubah ke JPEG).',
         'Không thể đọc tệp này như ảnh (hỗ trợ JPG, PNG, WebP, HEIC, BMP, GIF, TIFF… và tự động chuyển sang JPEG để phân tích).'),
-    'err.image_too_large': _('照片超過 1 億像素，請縮小後再上傳。',
-                             'The photo has more than 100 million pixels; please make it smaller and upload again.',
-                             '写真が 1 億画素を超えています。小さくしてからアップロードしてください。',
-                             '사진이 1억 화소를 넘습니다. 크기를 줄여서 다시 올려 주세요.',
-                             'Foto lebih dari 100 juta piksel; perkecil dulu lalu unggah lagi.',
-                             'Ảnh có hơn 100 triệu điểm ảnh; hãy thu nhỏ rồi tải lên lại.'),
+    'err.image_too_large': _(
+        '照片的像素太多，這個網頁處理不了。請縮小，或改存成 JPG 再上傳。',
+        'The photo has too many pixels for this page. Please make it smaller, or save it as a JPG, and upload it again.',
+        '写真の画素数が多すぎて処理できません。小さくするか、JPG で保存し直してからアップロードしてください。',
+        '사진의 화소 수가 너무 많아 처리할 수 없습니다. 크기를 줄이거나 JPG로 저장해 다시 올려 주세요.',
+        'Foto punya terlalu banyak piksel untuk halaman ini. Perkecil, atau simpan sebagai JPG, lalu unggah lagi.',
+        'Ảnh có quá nhiều điểm ảnh nên trang này không xử lý được. Hãy thu nhỏ hoặc lưu thành JPG rồi tải lên lại.'),
     'err.invalid_image_content': _('圖片檔損壞或讀不出來，請換一張。', 'The image file is damaged or unreadable; please choose another.',
                                    '画像ファイルが壊れているか読み込めません。別の写真にしてください。',
                                    '이미지 파일이 손상되었거나 읽을 수 없습니다. 다른 사진을 선택하세요.',
                                    'File gambar rusak atau tidak bisa dibaca; pilih foto lain.',
                                    'Tệp ảnh bị hỏng hoặc không đọc được; hãy chọn ảnh khác.'),
-    'err.photo_default': _('圖片無法讀取，請換一張 JPG／PNG／WebP 照片。',
-                           'The image cannot be read; please choose a JPG, PNG or WebP photo.',
-                           '画像を読み込めません。JPG・PNG・WebP の写真を選んでください。',
-                           '이미지를 읽을 수 없습니다. JPG/PNG/WebP 사진을 선택하세요.',
-                           'Gambar tidak bisa dibaca; pilih foto JPG, PNG, atau WebP.',
-                           'Không đọc được ảnh; hãy chọn ảnh JPG, PNG hoặc WebP.'),
+    'err.photo_default': _(
+        '圖片無法讀取，請換一張照片（JPG、HEIC、PNG、WebP 都可以）。',
+        'The image cannot be read; please choose another photo (JPG, HEIC, PNG or WebP).',
+        '画像を読み込めません。別の写真を選んでください（JPG・HEIC・PNG・WebP に対応）。',
+        '이미지를 읽을 수 없습니다. 다른 사진을 선택하세요(JPG, HEIC, PNG, WebP 가능).',
+        'Gambar tidak bisa dibaca; pilih foto lain (JPG, HEIC, PNG, atau WebP).',
+        'Không đọc được ảnh; hãy chọn ảnh khác (JPG, HEIC, PNG hoặc WebP).'),
     'card.reference_unreadable': _(
         '比例尺卡片辨識設定檔（logo 或卡背）讀不到，請重新執行 `python -m tools.setup_card_reference`。',
         'The reference card settings (logo or card back) cannot be read; run `python -m tools.setup_card_reference` again.',
@@ -958,58 +931,7 @@ MESSAGES = {
                               '密度・カロリー表の形式が正しくありません：{error}', '밀도·칼로리 표 형식이 올바르지 않습니다: {error}',
                               'Format tabel densitas dan kalori tidak sesuai: {error}', 'Bảng mật độ và calo sai định dạng: {error}'),
 
-    # ---- Synthetic demo --------------------------------------------------------------------------------------
-    'demo.info': _(
-        '合成展示：畫布、辨識框與食譜都是測試用案例，不是真實照片分析，也不是食譜推薦。',
-        'Synthetic demo: the canvas, boxes and recipes are test cases, not a real photo analysis and not recipe advice.',
-        '合成デモ：キャンバス・認識枠・レシピはすべてテスト用で、実際の写真の解析でもレシピのおすすめでもありません。',
-        '합성 데모: 캔버스, 인식 박스, 레시피는 모두 테스트용 사례이며 실제 사진 분석도, 레시피 추천도 아닙니다.',
-        'Demo sintetis: kanvas, kotak, dan resep adalah kasus uji, bukan analisis foto sungguhan dan bukan rekomendasi resep.',
-        'Bản demo tổng hợp: nền, khung và công thức đều là ca thử nghiệm, không phải phân tích ảnh thật và cũng không '
-        'phải gợi ý công thức.'),
-    'btn.demo_show': _('顯示展示結果', 'Show the demo result', 'デモ結果を表示', '데모 결과 보기', 'Tampilkan hasil demo',
-                       'Hiện kết quả demo'),
-    'btn.demo_clear': _('清除本次圖片與結果', 'Clear this image and result', 'この画像と結果を消去', '이번 이미지와 결과 지우기',
-                        'Hapus gambar dan hasil ini', 'Xóa ảnh và kết quả lần này'),
-    'demo.hint': _('按「顯示展示結果」看合成案例。', 'Press "Show the demo result" to see the synthetic case.',
-                   '「デモ結果を表示」を押すと合成ケースを見られます。', '"데모 결과 보기"를 누르면 합성 사례를 볼 수 있습니다.',
-                   'Tekan "Tampilkan hasil demo" untuk melihat kasus sintetis.', 'Bấm "Hiện kết quả demo" để xem ca tổng hợp.'),
-    'demo.summary': _('結果摘要', 'Summary', '結果の概要', '결과 요약', 'Ringkasan hasil', 'Tóm tắt kết quả'),
-    'demo.energy': _('熱量：{text}', 'Calories: {text}', 'カロリー：{text}', '칼로리: {text}', 'Kalori: {text}', 'Calo: {text}'),
-    'demo.caption_synthetic': _('辨識框（合成展示的畫布與框都是測試用）',
-                                'Detection boxes (the canvas and boxes of the synthetic demo are test data)',
-                                '認識枠（合成デモのキャンバスと枠はテスト用です）', '인식 박스(합성 데모의 캔버스와 박스는 테스트용)',
-                                'Kotak deteksi (kanvas dan kotak demo sintetis adalah data uji)',
-                                'Khung nhận diện (khung và nền của bản demo tổng hợp là dữ liệu thử)'),
-    'demo.caption_boxes': _('辨識框與模型分數', 'Detection boxes and model scores', '認識枠とモデルのスコア', '인식 박스와 모델 점수',
-                            'Kotak deteksi dan skor model', 'Khung nhận diện và điểm mô hình'),
-    'demo.caption_empty': _('上傳的照片（沒有辨識到食物，所以沒有框）', 'The uploaded photo (no food recognised, so no boxes)',
-                            'アップロードした写真（料理を認識できなかったため枠はありません）', '올린 사진(음식을 인식하지 못해 박스 없음)',
-                            'Foto yang diunggah (tidak ada makanan dikenali, jadi tanpa kotak)',
-                            'Ảnh đã tải lên (không nhận diện được món nên không có khung)'),
-    'demo.why': _('**為什麼沒有算出熱量／需要注意的地方**', '**Why no calories / what to watch**', '**カロリーが出ない理由・注意点**',
-                  '**칼로리가 계산되지 않은 이유 / 주의할 점**', '**Mengapa kalori tidak dihitung / yang perlu diperhatikan**',
-                  '**Vì sao chưa tính được calo / điểm cần lưu ý**'),
-    'demo.next': _('**下一步可以怎麼做**', '**What to do next**', '**次にできること**', '**다음에 할 수 있는 일**',
-                   '**Langkah berikutnya**', '**Bước tiếp theo**'),
-    'demo.portions_expander': _('各項目的份量狀態', 'Portion status per item', '項目ごとの分量の状態', '항목별 양 상태',
-                                'Status porsi tiap item', 'Trạng thái khẩu phần từng mục'),
-    'demo.no_assessment': _('尚未產生照片份量評估。', 'No photo portion assessment yet.', '写真の分量評価はまだありません。',
-                            '사진 양 평가가 아직 없습니다.', 'Belum ada penilaian porsi dari foto.',
-                            'Chưa có đánh giá khẩu phần từ ảnh.'),
-    'demo.visible_only': _(
-        '只計照片中看得到的食材；食譜候選不是視覺證據，不會加入熱量。',
-        'Only ingredients visible in the photo count; recipe candidates are not visual evidence and add no calories.',
-        '写真に見える食材だけを数えます。レシピ候補は視覚的な証拠ではないため、カロリーに加えません。',
-        '사진에 보이는 재료만 셉니다. 레시피 후보는 시각적 증거가 아니므로 칼로리에 더하지 않습니다.',
-        'Hanya bahan yang terlihat di foto yang dihitung; kandidat resep bukan bukti visual dan tidak menambah kalori.',
-        'Chỉ tính nguyên liệu nhìn thấy trong ảnh; công thức gợi ý không phải bằng chứng hình ảnh nên không cộng vào calo.'),
-    'demo.col_item': _('項目', 'Item', '項目', '항목', 'Item', 'Mục'),
-    'demo.col_status': _('狀態', 'Status', '状態', '상태', 'Status', 'Trạng thái'),
-    'demo.col_reason': _('原因', 'Reason', '理由', '이유', 'Alasan', 'Lý do'),
-    'demo.estimated': _('已估算', 'Estimated', '推定済み', '추정됨', 'Diperkirakan', 'Đã ước tính'),
-    'demo.not_estimable': _('無法估算', 'Cannot estimate', '推定不可', '추정 불가', 'Tidak bisa diperkirakan',
-                            'Không ước tính được'),
+    # ---- Summary of the offline diagnostic (python -m src.pipeline.diagnostic_demo) --------------------------
     'sum.col_id': _('編號', 'No.', '番号', '번호', 'No.', 'STT'),
     'sum.col_result': _('辨識結果', 'Recognised as', '認識結果', '인식 결과', 'Hasil pengenalan', 'Kết quả nhận diện'),
     'sum.col_score': _('模型分數', 'Model score', 'モデルのスコア', '모델 점수', 'Skor model', 'Điểm mô hình'),
@@ -1060,18 +982,11 @@ MESSAGES = {
                         '"Skor model" bukan peluang benar; semua hasil hanyalah kandidat.',
                         '"Điểm mô hình" không phải xác suất đúng; mọi kết quả chỉ là ứng viên.'),
 
-    # ---- Developer-only texts (Chinese and English; ?dev=1 and the synthetic demo's details) -----------------
+    # ---- Developer-only texts (Chinese and English; shown with ?dev=1) ---------------------------------------
     'dev.title': _('**開發者資訊**（網址有 `?dev=1` 才顯示；只在記憶體）',
                    '**Developer details** (shown only with `?dev=1` in the address; kept in memory only)'),
     'dev.methods': _('烹調方式代碼：', 'Cooking method codes: '),
     'dev.ingredients': _('食材代碼：', 'Ingredient codes: '),
-    'dev.demo_expander': _('開發者細節（流程狀態、食譜候選、完整 JSON；只在記憶體，不會下載或保存）',
-                           'Developer details (pipeline status, recipe candidates, full JSON; in memory only, never '
-                           'downloaded or saved)'),
-    'dev.status': _('流程狀態：', 'Pipeline status:'),
-    'dev.recipes': _('**食譜候選與來源**（合成食譜先驗，不代表照片實際食材）',
-                     '**Recipe candidates and sources** (synthetic recipe priors, not the ingredients in the photo)'),
-    'dev.object': _('物件 #{id} · {status} · {reason}', 'Object #{id} · {status} · {reason}'),
 
     # ---- Names whose Chinese stays in an existing table ------------------------------------------------------
     # explain.FOOD_NAMES (detection classes and the shape-template foods)
@@ -1560,7 +1475,7 @@ MESSAGES = {
     'ingredient.dried_shrimp': _o('Dried shrimp', '干しエビ', '건새우',
                                   'Ebi (udang kering)', 'Tôm khô'),
     # nutrition_model.COOKING_METHODS
-    'method.none': _o('Raw / no extra cooking', '生・追加の調理なし', '날것/별도 조리 없음', 'Mentah / tanpa olahan tambahan',
+    'method.none': _o('Raw / no extra cooking', '生・追加の調理なし', '날것/별도 조리 없음', 'Mentah / tanpa olahan',
                       'Sống / không chế biến thêm'),
     'method.boiled_or_steamed': _o('Boiled / steamed', 'ゆで・蒸し', '삶기/찌기', 'Rebus / kukus', 'Luộc / hấp'),
     'method.blanched_with_oil': _o('Blanched greens with oil', '湯通し＋油かけ', '데친 채소에 기름', 'Sayur rebus disiram minyak',
@@ -1792,11 +1707,11 @@ MESSAGES = {
         'Muốn tính calo, cần đánh dấu vùng nguyên liệu trên ảnh (như cơm, mì, trứng chiên) và hiệu chỉnh khẩu phần '
         'bằng dữ liệu cân thật.'),
     'next.local_model_or_taxonomy_missing': _o(
-        'Use the "Synthetic demo" first, or get the model weights and class file from a teammate.',
-        'まず「合成デモ」を使うか、チームメンバーからモデルの重みとクラスファイルを受け取ってください。',
-        '먼저 "합성 데모"를 사용하거나 팀원에게 모델 가중치와 클래스 파일을 받으세요.',
-        'Gunakan "Demo sintetis" dulu, atau minta bobot model dan file kelas dari anggota tim.',
-        'Hãy dùng "Bản demo tổng hợp" trước, hoặc xin trọng số mô hình và tệp lớp từ thành viên nhóm.'),
+        'Get the model weights and class file from a teammate.',
+        'チームメンバーからモデルの重みとクラスファイルを受け取ってください。',
+        '팀원에게 모델 가중치와 클래스 파일을 받으세요.',
+        'Minta bobot model dan file kelas dari anggota tim.',
+        'Hãy xin trọng số mô hình và tệp lớp từ thành viên nhóm.'),
     'next.invalid_upload_or_configuration': _o(
         'Please choose another PNG, JPEG or WEBP image (up to 10 MB).', '別の PNG・JPEG・WEBP 画像（10 MB 以内）にしてください。',
         '다른 PNG/JPEG/WEBP 이미지(10MB 이하)를 선택하세요.', 'Pilih gambar PNG, JPEG, atau WEBP lain (maks. 10 MB).',

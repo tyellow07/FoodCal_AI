@@ -56,7 +56,7 @@ class TranslationTableTests(LanguageScope):
         page_reasons = ('ingredient_level_semantics_unverified', 'visual_items_unavailable', 'consumption_basis_missing',
                         'no_detections_does_not_establish_ingredient_absence', 'explicit_start_required',
                         'local_model_or_taxonomy_missing')
-        for code in page_reasons:  # what the synthetic demo and the upload errors can show
+        for code in page_reasons:  # what the offline diagnostic and the upload errors can show
             self.assertEqual(set(MESSAGES['reason.' + code]), set(LANGUAGES) - {DEFAULT}, code)
 
     def test_placeholders_match_in_every_language(self):
@@ -71,7 +71,7 @@ class TranslationTableTests(LanguageScope):
         self.assertEqual(t('btn.start'), '開始辨識 →')  # default language
         set_language('ja')
         self.assertEqual(t('btn.start'), '認識を開始 →')
-        self.assertEqual(t('dev.status'), 'Pipeline status:')  # Chinese and English only: English
+        self.assertEqual(t('dev.methods'), 'Cooking method codes: ')  # Chinese and English only: English
         self.assertEqual(t('no.such.key'), 'no.such.key')  # visible, never blank
         self.assertEqual(t('nut.weight', grams=120), '約 120 g')
         set_language('xx')  # unknown codes mean the default
@@ -156,7 +156,6 @@ class TranslatedTextTests(LanguageScope):
         self.assertIn('Recipe candidates may explain hidden calories', theme.key_rule())
         self.assertIn('레시피는', theme.key_rule())
         self.assertIn('KEY RULE', theme.key_rule())
-        self.assertIn('측면 사진', theme.side_offer())
         set_language('en')
         self.assertNotIn('·', theme.card_head(t('head.plate')))  # English labels are not doubled
         self.assertEqual(theme._css_string("it's"), "'it\\'s'")
@@ -211,14 +210,6 @@ class RecognitionNamesTests(unittest.TestCase):
         self.assertEqual(nutrition['method_key'], 'pan_fried')
         self.assertEqual(food_nutrition([('egg', 100)], 'made_up')['method_key'], 'none')
 
-    def test_photo_tags_use_a_font_with_the_letters(self):
-        from src.ui.adapter import _draws, label_font
-        for text in ('흰쌀밥', 'Cơm trắng, mướp xào', '紫米飯', 'Nasi putih'):
-            font, ok = label_font(24, text)
-            if not ok:
-                self.skipTest('no font on this computer has these letters')
-            self.assertTrue(_draws(font.path, text), text)
-
 
 def image_bytes():
     buffer = BytesIO()
@@ -232,7 +223,6 @@ class LanguageSwitchTests(unittest.TestCase):
 
     def photo_app(self, lang=None):
         app = AppTest.from_file(self.APP, default_timeout=15)
-        app.session_state['mode'] = 'upload'
         app.session_state['photo'] = {'raw': image_bytes(), 'name': 'lunch.png', 'source': 'upload'}
         if lang:
             app.query_params['lang'] = lang
@@ -240,8 +230,6 @@ class LanguageSwitchTests(unittest.TestCase):
 
     @staticmethod
     def recognised(app):
-        from src.ui.adapter import decode_upload
-        app.session_state['image'] = decode_upload(app.session_state['photo']['raw'])
         app.session_state['card_box'], app.session_state['card_source'] = [20, 20, 180, 120], 'manual'
         names = {'zh-TW': '白飯', 'en': 'White rice', 'ja': '白ごはん', 'ko': '흰쌀밥', 'id': 'Nasi putih', 'vi': 'Cơm trắng'}
         app.session_state['result'] = {
@@ -278,7 +266,6 @@ class LanguageSwitchTests(unittest.TestCase):
         self.assertEqual(app.query_params['lang'], 'en')  # a reload or a shared link keeps the language
         self.assertEqual(app.number_input(key=f'grams_{tag}_G1').value, 150.0)
         self.assertTrue(app.session_state['gemini_consent'])
-        self.assertEqual(app.session_state['mode'], 'upload')  # keyed, so the language switch cannot reset it
         self.assertIn('result', app.session_state)
         self.assertTrue(any(b.label == 'Change' for b in app.button))
         self.assertTrue(any('class="fc-name"' in m.value and 'White rice' in m.value for m in app.markdown))
@@ -299,20 +286,6 @@ class LanguageSwitchTests(unittest.TestCase):
         app.selectbox(key='lang').set_value('vi').run()
         self.assertTrue(any('hạn mức miễn phí' in e.value for e in app.error))
         self.assertFalse(any('免費額度' in e.value for e in app.error))
-
-    def test_demo_mode_in_another_language(self):
-        app = AppTest.from_file(self.APP, default_timeout=15)
-        app.query_params['lang'] = 'id'
-        app.run()
-        app.radio[0].set_value('demo').run()
-        next(b for b in app.button if b.label == 'Tampilkan hasil demo').click().run()
-        self.assertFalse(app.exception)
-        self.assertIn('Ringkasan hasil', [s.value for s in app.subheader])
-        self.assertTrue(any('Kalori: Kalori belum bisa diperkirakan' in m.value for m in app.markdown))
-        self.assertIn('Status porsi tiap item', [e.label for e in app.expander])
-        app.selectbox(key='lang').set_value('en').run()
-        self.assertEqual(app.radio[0].value, 'demo')  # the switch keeps the mode and the result
-        self.assertIn('Summary', [s.value for s in app.subheader])
 
 
 if __name__ == '__main__':

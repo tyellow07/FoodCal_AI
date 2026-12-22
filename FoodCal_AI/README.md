@@ -29,6 +29,8 @@
   - 2026-11-26：多種方式找學生證（`docs/rough_volume_estimation_v0.md` 第 9 節）：先比對整張卡背的特徵點（任何旋轉、側面照也可以，可放好幾屆的卡背），再試只比對上方文字、悠遊卡字樣與 logo、緊急聯絡電話那幾塊，再試 logo 轉四個方向，最後才看卡片外形；全部找不到才手動標。照片說明會寫是用哪一種找到的。
   - 2026-11-26：校園菜單檢查與第二批食材（`docs/nutrition_model_v0.md` 第 8 節）：三份菜單約 40 個攤位的每一種菜都寫成食材組成，191 組都能用食材表算出來（`tests/test_campus_menu_coverage.py`）；補上 84 種食材（早餐抹醬與蔥抓餅、捲餅皮、貝果、叉燒、鴨肉、牛肉片、鴨血、豬血糕、皮蛋、餛飩、豆皮、毛豆、紅豆綠豆、小黃瓜、白蘿蔔、泡菜、義大利麵、烏龍麵、冬粉、粄條、年糕、粥、椰漿與各種醬、米漿、冬瓜茶、豆花、仙草、布丁、冰淇淋等）和甜湯糖水的烹調方式；食材表共 166 種。
   - 2026-11-26：水果、飲料與更多食物（`docs/nutrition_model_v0.md` 第 7 節）：食材表新增 60 種（14 種水果；茶、咖啡、鮮奶、奶茶、豆漿、珍珠、果汁、可樂、優格、冰塊；吐司、漢堡、火腿、培根、雞塊、蘿蔔糕等早餐；豬里肌、五花、鮭魚、虱目魚、蝦仁、花枝、咖哩等；12 種蔬菜；糙米飯、水餃、饅頭、肉包），營養取自同一份 TFDA 資料、密度取自 USDA。手搖飲的甜度（全糖到無糖）用 TFDA 現調飲料實測當加糖的食譜先驗，Gemini 從杯子貼紙讀。新增「杯子」容器（杯口透視修正，`docs/rough_volume_estimation_v0.md` 第 8 節；側面照從杯子寬度量杯口，`docs/multi_view_volume_v0.md` 第 7 節）和「整顆」形狀（橢球，只算扣掉果皮果核的部分）；可以手動加 7 種飲料。只用合成資料與模擬場景驗證，還沒用真的飲料照片測。
+  - 2026-12-22：沒有卡背圖片的電腦（線上版、組員的電腦）也能自動找比例尺卡片：只要一個文字特徵檔 `card_features.txt`，不含圖片和卡號（`docs/rough_volume_estimation_v0.md` 第 9 節）；線上版從按下開始到看到結果少等約三分之一（`docs/demo_ui_v0.md` 最後一節）。
+  - 2026-12-22：線上版修正（`docs/demo_ui_v0.md` 2026-12-22 的各節）：手機照片不再讓網站當掉、支援 iPhone 的 HEIC、拿掉體驗模式；照片上的菜名改由瀏覽器畫（線上的 Linux 沒有中文字型），手機上可以用點的框食物，手機和平板版面整理。
   - 2026-11-20：網頁辨識改用 Google Gemini 免費 API（`docs/gemini_vision_v0.md`）；YOLO 與 Claude（`docs/claude_vision_v0.md`）先放棄，程式保留。
   - 2026-11-20：網頁改用粗估份量（`docs/rough_volume_estimation_v0.md`）：自動找學生證背面的悠遊卡 logo（設定：`python -m tools.setup_card_reference`），找不到再手動框，用學生證當比例尺，依形狀模板估體積，再乘上密度表的密度；可以手動加菜、自己填重量；密度與熱量表放在 `data/food_reference/food_reference.csv`（格式見 `docs/examples/food_reference_template.csv`）。
   - 2026-11-20：「體積 × 密度」方法 `reference_card_volume_density` v0（同一份文件第 5 節）：密度表填網路公開資料並留來源，有效高度由秤重照片學出；沒秤重的同形狀食物只給未驗證的體積與重量，不進熱量。
@@ -77,7 +79,7 @@ python -m venv .venv
 Gemini API 金鑰（沒有共用金鑰時必填），金鑰只放在這次瀏覽的記憶體裡。使用者勾選同意後照片才會送出，學生證會先塗掉。
 免費版條款允許 Google 用送出的內容改進產品。
 
-UI 預設使用合成展示，服務位址以啟動輸出為準。Tk GUI 需要 Python 安裝的 Tk/Tcl 與 Pillow；用法見 `docs/ingredient_pilot_ai_import_v0.md`。沒有核准的本機圖片、manifest 與 workspace 時，先執行合成測試，不要建立假的私人資料以通過驗證。
+網頁只有一種用法：上傳照片估算；服務位址以啟動輸出為準。離線的合成展示改用指令列 `python -m src.pipeline.diagnostic_demo`。Tk GUI 需要 Python 安裝的 Tk/Tcl 與 Pillow；用法見 `docs/ingredient_pilot_ai_import_v0.md`。沒有核准的本機圖片、manifest 與 workspace 時，先執行合成測試，不要建立假的私人資料以通過驗證。
 
 依賴版本沿用既有分享版；本次未下載依賴、未驗證全新環境安裝或跨平台 lock。`requirements-model.txt` 為選用模型環境提示，使用前需確認第三方套件、權重與資料條款。
 

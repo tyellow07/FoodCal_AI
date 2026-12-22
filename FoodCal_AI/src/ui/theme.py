@@ -46,7 +46,10 @@ CSS = """
 .st-key-fc_home_info [data-testid="stExpander"] summary,
 .st-key-fc_result_foot [data-testid="stExpander"] summary {
   color: var(--fc-ink); font-weight: 600; font-size: 15px; }
+.st-key-fc_home_info [data-testid="stExpander"] details,
+.st-key-fc_result_foot [data-testid="stExpander"] details { border: 0; }
 .st-key-fc_result_foot { margin-top: 1.15rem; }
+.st-key-fc_plate { scroll-margin-top: 4rem; }  /* the fixed bar at the top must not cover it after a scroll */
 
 /* Typography */
 .fc-title2 { font-size:20px; font-weight:700; color:var(--fc-ink); line-height:1.35; margin:.2rem 0 .25rem; }
@@ -77,7 +80,7 @@ CSS = """
   content:var(--fc-t-choose); font-weight:600; font-size:15px; }
 
 /* Tips row under upload box */
-.fc-tips { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:1rem; margin:1.05rem 0 .35rem; }
+.fc-tips { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:1rem; margin:1.05rem 0 1rem; }
 .fc-tip { display:flex; gap:.65rem; align-items:flex-start; color:var(--fc-muted); font-size:14px; line-height:1.5; }
 .fc-tip svg { flex:0 0 34px; }
 .fc-tip b { display:block; color:var(--fc-ink); font-size:15px; font-weight:650; margin-bottom:.1rem; }
@@ -85,14 +88,9 @@ CSS = """
 .fc-or { display:flex; align-items:center; gap:.8rem; color:var(--fc-muted); font-size:14px; margin:.7rem 0; }
 .fc-or::before, .fc-or::after { content:''; flex:1; height:1px; background:var(--fc-line); }
 .st-key-fc_samples [data-testid="stImage"] img { height:146px; object-fit:cover; border-radius:10px; }
-.fc-sample-name { font-weight:600; color:var(--fc-ink); font-size:15px; margin:.12rem 0 -.15rem;
+.fc-sample-name { font-weight:600; color:var(--fc-ink); font-size:15px; margin:.12rem 0 .55rem;
                   white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .fc-divider { height:1px; background:var(--fc-line); margin:.9rem 0 .75rem; }
-
-/* Box pickers */
-.st-key-fc_plate [data-testid="stVegaLiteChart"] { overflow-x:auto; }
-.st-key-fc_plate [data-testid="stFullScreenFrame"]:has([data-testid="stVegaLiteChart"]) [data-testid="stElementToolbar"] {
-  display:none; }
 
 /* Compact side photo card */
 .st-key-fc_side_drop [data-testid="stFileUploaderDropzone"] { min-height:70px; border:1.5px dashed #C7D4C9;
@@ -115,7 +113,9 @@ CSS = """
 .st-key-fc_side_drop [data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"]::after {
   content:var(--fc-t-choose); font-weight:600; font-size:14px; white-space:nowrap; }
 
-.fc-side-tip { margin-top:.35rem; font-size:14px; color:var(--fc-muted); }
+.st-key-fc_start .st-key-fc_side_drop [data-testid="stFileUploaderDropzone"]::before { display:none; }
+
+.fc-side-tip { margin:.35rem 0 1rem; font-size:14px; color:var(--fc-muted); }
 .fc-side-tip summary { cursor:pointer; color:var(--fc-green); font-weight:550; font-size:14px; list-style-position:inside; }
 .fc-side-tip p { margin:.3rem 0 0; line-height:1.55; color:var(--fc-muted); font-size:14px; }
 
@@ -127,6 +127,7 @@ CSS = """
 .st-key-fc_side_staged [data-testid="stColumn"]:last-child { flex:1 1 auto !important; width:auto !important;
   min-width:0 !important; }
 .st-key-fc_side_staged [data-testid="stImage"] img { height:84px; object-fit:cover; border-radius:8px; }
+.st-key-fc_side_staged .stButton button p { white-space:normal; line-height:1.3; }
 
 /* Language menu pinned top right */
 .st-key-fc_lang { position:fixed; top:.6rem; right:3.4rem; width:13rem !important; z-index:999991; }
@@ -236,11 +237,14 @@ CSS = """
           border-bottom:1px solid #ECE8E0; font-size:16px; line-height:1.4; }
 .fc-nut:last-of-type { border-bottom:none; padding-bottom:0; }
 .fc-nut b { white-space:nowrap; color:var(--fc-ink); font-size:16px; }
-.fc-table { width:100%; border-collapse:collapse; font-size:16px; }
+table.fc-table { width:100%; border-collapse:collapse; font-size:16px; margin:0; }
+table.fc-table th, table.fc-table td { border-width:0 0 1px; }  /* Streamlit draws every side of a cell */
 .fc-table th { color:var(--fc-muted); font-weight:600; font-size:14px; text-align:right; padding:.45rem .3rem;
                border-bottom:1px solid var(--fc-line); white-space:nowrap; }
-.fc-table th:first-child, .fc-table td:first-child { text-align:left; }
+.fc-table th:first-child, .fc-table td:first-child { text-align:left; min-width:4.5em; }
 .fc-table td { text-align:right; padding:.55rem .3rem; border-bottom:1px solid #ECE8E0; color:var(--fc-ink); font-size:16px; }
+.fc-table td b.fc-range { white-space:nowrap; font-weight:inherit; }  /* 0.8–1.4 stays on one line */
+table.fc-side-table th { white-space:normal; line-height:1.3; vertical-align:bottom; }
 .fc-table td.fc-col-rec { color:var(--fc-warm-ink); font-weight:600; }
 .fc-table tr.total td { font-weight:700; border-bottom:none; padding-top:.65rem; font-size:17px; }
 .fc-empty { color:var(--fc-muted); font-size:15px; padding:1rem 0; line-height:1.55; }
@@ -263,6 +267,20 @@ CSS = """
 .fc-ms-row div { background:var(--fc-card); border-radius:8px; padding:.4rem .45rem; font-size:13px; color:var(--fc-muted); }
 .fc-ms-row b { display:block; color:var(--fc-ink); font-size:16px; white-space:nowrap; }
 
+/* Portion rows: the grams box and its tick keep one width, the name takes the rest */
+.st-key-fc_recognition [data-testid="stHorizontalBlock"] { flex-wrap:nowrap !important; gap:.6rem !important; }
+.st-key-fc_recognition [data-testid="stColumn"]:first-child { flex:1 1 0 !important; width:auto !important; min-width:0 !important; }
+.st-key-fc_recognition [data-testid="stColumn"]:last-child { flex:0 0 152px !important; width:152px !important;
+  min-width:152px !important; }
+.st-key-fc_recognition input[type="number"] { padding-left:10px; padding-right:2px; }  /* room for "約 1250" */
+
+/* Tablets and phones: one column, the photo first */
+@media (max-width: 900px) {
+  .block-container { padding-left:1.5rem; padding-right:1.5rem; }
+  [data-testid="stHorizontalBlock"]:has(.st-key-fc_plate) { flex-wrap:wrap !important; gap:1rem !important; }
+  [data-testid="stHorizontalBlock"]:has(.st-key-fc_plate) > [data-testid="stColumn"] { flex:1 1 100% !important;
+    width:100% !important; min-width:100% !important; }
+}
 @media (max-width: 820px) {
   .fc-hero-grid { grid-template-columns:1fr; gap:1rem; }
   .fc-steps { grid-template-columns:1fr; gap:.6rem; }
@@ -270,21 +288,24 @@ CSS = """
 }
 @media (max-width: 640px) {
   .block-container { padding: 2.6rem .85rem 2.2rem !important; }
-  .st-key-fc_lang { top:.5rem; right:3rem; width:12rem !important; }
+  .st-key-fc_lang { top:.5rem; right:3rem; width:13.5rem !important; }
   .fc-title { font-size:24px; }
   .fc-title-compact { font-size:21px; margin-bottom:.65rem; }
   .fc-tagline { font-size:15px; margin:.25rem 0 .85rem; }
-  .fc-step { padding:.75rem .85rem; border-radius:12px; }
+  .fc-steps { gap:.4rem; margin-bottom:.9rem; }
+  .fc-step { padding:.45rem .8rem; border-radius:12px; align-items:center; }
+  .fc-step .n { margin-top:0; }
   .fc-step .t { font-size:15px; }
-  .fc-step .d { font-size:14px; }
+  .fc-step .d { display:none; }  /* so the upload button is on the first screen; the tips below it say the same */
   .fc-hero { padding:1.1rem 1.15rem; border-radius:15px; }
   .fc-hero-kcal { font-size:44px; }
   .fc-macro-cards { gap:.45rem; }
-  .fc-macro-card { padding:.55rem .55rem; }
+  .fc-macro-card { padding:.55rem .55rem; display:flex; flex-direction:column; justify-content:space-between; }
+  .fc-macro-card .lbl { font-size:13px; white-space:normal; line-height:1.3; }
   .fc-macro-card .val { font-size:22px; }
   .st-key-fc_plate, .st-key-fc_recognition, .st-key-fc_start, .st-key-fc_samples { padding:1rem 1rem !important; }
   .st-key-fc_upload { padding:1.15rem 1.05rem 1rem !important; }
-  .st-key-fc_plate [data-testid="stImage"] img { max-height:48vh; }
+  .st-key-fc_plate [data-testid="stImage"] img { max-height:32vh; }  /* the start button comes after it */
   .fc-title2 { font-size:18px; }
   .st-key-fc_upload [data-testid="stFileUploaderDropzone"] { min-height:164px; padding:1.1rem .8rem; }
   .st-key-fc_upload [data-testid="stFileUploaderDropzoneInstructions"] > div::before { content:var(--fc-t-drop-title-phone); }
@@ -387,8 +408,7 @@ PHOTO_TIPS = (  # (icon, message key of its title and detail): how to take a pho
 
 def upload_intro():
     """Heading of the upload card shown before a photo is chosen."""
-    return (card_head(t('head.plate')) +
-            f'<div class="fc-title2">{escape(t("upload.title"))}</div>'
+    return (f'<div class="fc-title2">{escape(t("upload.title"))}</div>'
             f'<div class="fc-lead">{escape(t("upload.lead"))}</div>')
 
 
@@ -405,26 +425,19 @@ def or_divider():
 
 def samples_intro():
     """Heading of the sample photos, a card of their own below the upload box."""
-    return (card_head(t('head.samples')) +
-            f'<div class="fc-title3">{escape(t("samples.title"))}</div>'
+    return (f'<div class="fc-title3">{escape(t("samples.title"))}</div>'
             f'<div class="fc-lead">{escape(t("samples.lead"))}</div>')
 
 
 def start_intro():
     """Heading of the start card next to the chosen photo."""
-    return (card_head(t('head.next')) +
-            f'<div class="fc-title2">{escape(t("start.title"))}</div>'
+    return (f'<div class="fc-title2">{escape(t("start.title"))}</div>'
             f'<div class="fc-lead">{escape(t("start.lead"))}</div>')
 
 
 def pick_intro(title, lead):
     """Heading over the photo while it is a box picker (marking the card or adding a missed dish)."""
     return f'<div class="fc-title3">{escape(title)}</div><div class="fc-lead">{escape(lead)}</div>'
-
-
-def side_offer():
-    """Single concise line for the compact side-photo card."""
-    return f'<div class="fc-lead" style="margin-bottom:.4rem">{escape(t("side.offer"))}</div>'
 
 
 def side_staged(name, note):
@@ -506,13 +519,14 @@ def side_table(rows):
                f"{grams['low']}–{grams['high']} g" if grams else '—')
         h = row['height_cm']
         measured = t('table.bowl_depth') if row.get('shape') == 'bowl' else t('table.height')
-        body.append(f'<tr><td>{escape(row["name"])}</td><td>{one}</td><td>{escape(two)}</td>'
-                    f'<td>{escape(measured)} {h["low"]}–{h["high"]}</td></tr>')
+        body.append(f'<tr><td>{escape(row["name"])}</td><td><b class="fc-range">{one}</b></td>'
+                    f'<td><b class="fc-range">{escape(two)}</b></td>'
+                    f'<td>{escape(measured)} <b class="fc-range">{h["low"]}–{h["high"]}</b></td></tr>')
     if not body:
         return f'<div class="fc-meta">{escape(t("side.none_measurable"))}</div>'
     head = ''.join(f'<th>{escape(t(key))}</th>' for key in ('table.dish', 'table.top_only', 'table.with_side',
                                                             'table.measured'))
-    return (f'<table class="fc-table"><tr>{head}</tr>' + ''.join(body) +
+    return (f'<table class="fc-table fc-side-table"><tr>{head}</tr>' + ''.join(body) +
             f'</table><div class="fc-meta" style="margin-top:.5rem">{escape(t("side.table_note"))}</div>')
 
 

@@ -2,6 +2,7 @@
 
     python -m tools.setup_card_reference --logo <logo crop> --card-photo <card back, cropped to its edges>
     python -m tools.setup_card_reference --card-photo <another year's card back> --design <name>
+    python -m tools.setup_card_reference --features
 
 The logo crop must be cut from the same card photo, so both share one pixel scale. The tool finds the logo in the
 card photo and measures its size and the position of its centre from the card's bottom-left corner, in cm, using
@@ -10,6 +11,10 @@ Images are re-encoded as PNG, which drops EXIF (GPS included). Output goes to th
 The card photo is also kept as card_back.png for feature matching (card_locator.find_card): grey, 900 px wide, with
 the strip that holds the card number and check code painted over, so the number is never stored. --design <name>
 adds another class year's card back as card_back_<name>.png without touching the logo.
+
+Every run also writes card_features.txt: the feature points of all card backs set up so far, as text without any
+picture. Another computer or the public site finds the card with that file alone (app.CARD_FEATURES). --features
+only rewrites it.
 """
 import argparse
 import json
@@ -19,7 +24,8 @@ import cv2
 
 import numpy as np
 
-from src.portion.card_locator import CARD_H_CM, CARD_W_CM, DESIGN_WIDTH_PX, NUMBER_STRIP_TOP
+from src.portion.card_locator import (CARD_H_CM, CARD_W_CM, DESIGN_WIDTH_PX, NUMBER_STRIP_TOP, card_features_text,
+                                      load_card_designs)
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = ROOT / 'data/card_reference'
@@ -75,20 +81,37 @@ def write_reference(out_dir, logo_bgr, meta, *, root=ROOT / 'data'):
     return out_dir
 
 
+def write_features(out_dir):
+    """card_features.txt from every card back in out_dir; returns its path."""
+    designs = load_card_designs(out_dir)
+    if not designs:
+        raise ValueError('no_card_back_set_up_yet')
+    path = Path(out_dir) / 'card_features.txt'
+    path.write_text(card_features_text(designs), encoding='utf-8')
+    return path
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--logo', type=Path, help='logo crop from the card photo (not needed with --design)')
-    parser.add_argument('--card-photo', type=Path, required=True)
+    parser.add_argument('--card-photo', type=Path, help='photo of the card back, cropped to its edges')
     parser.add_argument('--design', help="name for another class year's card back; writes card_back_<name>.png only")
+    parser.add_argument('--features', action='store_true', help='only rewrite card_features.txt from the card backs set up')
     parser.add_argument('--center-right', type=float, help='ruler value (cm) instead of the measured one')
     parser.add_argument('--center-up', type=float, help='ruler value (cm) instead of the measured one')
     parser.add_argument('--out', type=Path, default=DEFAULT_OUT)
     args = parser.parse_args(argv)
+    if args.features:
+        print(json.dumps({'features': str(write_features(args.out))}, ensure_ascii=False))
+        return 0
+    if args.card_photo is None:
+        parser.error('--card-photo is needed unless --features is given')
     card = cv2.imread(str(args.card_photo))
     if card is None:
         raise ValueError('image_unreadable')
     if args.design:
-        print(json.dumps({'written': str(write_design(args.out, card, args.design))}, ensure_ascii=False))
+        written = write_design(args.out, card, args.design)
+        print(json.dumps({'written': str(written), 'features': str(write_features(args.out))}, ensure_ascii=False))
         return 0
     if args.logo is None:
         parser.error('--logo is needed unless --design is given')
@@ -104,7 +127,8 @@ def main(argv=None):
     meta['source'] = 'tools.setup_card_reference; measured on the card back photo (width = 8.56 cm)'
     out = write_reference(args.out, logo, meta)
     design = write_design(args.out, card)
-    print(json.dumps({'written': str(out), 'design': str(design), 'measured': measured, 'used': meta}, ensure_ascii=False))
+    print(json.dumps({'written': str(out), 'design': str(design), 'features': str(write_features(args.out)),
+                      'measured': measured, 'used': meta}, ensure_ascii=False))
     return 0
 
 
