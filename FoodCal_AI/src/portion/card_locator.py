@@ -280,6 +280,9 @@ def load_card_features(path):
     """The designs in a card_features_text file, as load_card_designs returns them; an empty list without the file.
 
     Read once and shared: a copy for every visitor took 80 MB with 40 of them on the public site.
+    The file usually comes through a paste into a web form, so what a paste adds is ignored (a mark at the start, line
+    breaks, the whole text a second time); zlib's checksum still refuses a damaged one. Raises ValueError with the
+    size and the reason, never the content.
     """
     path = Path(path)
     return list(_features_file(path, path.stat().st_mtime_ns)) if path.is_file() else []
@@ -287,14 +290,17 @@ def load_card_features(path):
 
 @lru_cache(maxsize=2)
 def _features_file(path, _changed):
+    broken = f'card_features_invalid: {path}, {path.stat().st_size} bytes, '
     try:
+        text = path.read_text(encoding='utf-8-sig').strip()
+        found, _ = json.JSONDecoder(strict=False).raw_decode(text)
         designs = [{'name': d['name'], 'size': tuple(d['size']), 'points': _unpack(d['points'], '<f4', 2),
                     'descriptors': _unpack(d['descriptors'], np.uint8, 128).astype(np.float32)}
-                   for d in json.loads(path.read_text(encoding='utf-8'))['designs']]
+                   for d in found['designs']]
     except (KeyError, TypeError, ValueError, zlib.error) as error:  # cut off while pasting, or another file
-        raise ValueError('card_features_invalid: ' + path.name) from error
+        raise ValueError(f'{broken}{type(error).__name__}: {error}') from error
     if any(len(d['points']) != len(d['descriptors']) or len(d['size']) != 2 for d in designs):
-        raise ValueError('card_features_invalid: ' + path.name)
+        raise ValueError(broken + 'points and descriptors do not match')
     return designs
 
 

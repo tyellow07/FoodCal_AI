@@ -20,8 +20,7 @@ NOTES = {
     'invalid_card_box': '學生證的位置不正確，請重新標',
     'invalid_food_box': '食物的框不正確，請重新框一次',
     'no_shape_template': '這道菜還沒有形狀模板，請自己填重量',
-    'density_missing': '密度表還沒有這道菜，只能估體積；可以自己填重量',
-    'kcal_missing': '熱量表還沒有這道菜，只能顯示重量',
+    'kcal_missing': '食材表裡還沒有，沒算進合計',
     'composition_partly_unknown': '有些成分不在食材表裡，熱量只算認得的部分',
     'side_photo_angle_out_of_range': '側面照的角度不對（要從桌面上方約 15–35 度拍），這道菜仍用單張照片估',
     'side_container_box_missing': '側面照沒有框到整個碗或杯子，這道菜仍用單張照片估',
@@ -121,7 +120,9 @@ def portion_rows(items, card_box, reference, user_grams, side=None):
     Energy is split into 'kcal' (visible ingredients) and 'hidden_kcal' (recipe-based oil and sugar); the total
     carries both under 'visible' and 'hidden' next to its own low/mid/high. Items with a composition use the
     nutrition model; others fall back to the per-food reference table.
-    user_grams maps detection_id -> grams typed by the user (None or 0 means not typed).
+    The total adds up the dishes that have calories, None without any; missing names the ones it leaves out, which
+    the page must say beside it (left_out says why).
+    user_grams maps detection_id -> grams typed by the user (None means not typed; 0 is a weight like any other).
     side: {'geometry': side_view_geometry(...), 'boxes': {detection_id: {'food': box, 'container': box or None}}}
     from a side photo; dishes it covers get their height measured (multi_view.py) instead of assumed.
     """
@@ -152,10 +153,8 @@ def portion_rows(items, card_box, reference, user_grams, side=None):
                 elif rough['grams'] is not None:
                     row['grams'], row['grams_source'] = rough['grams'], 'rough'
                     row['kcal'] = rough['kcal']
-                else:
-                    row['notes'].append('density_missing')
         typed = user_grams.get(detection_id)
-        if typed:
+        if typed is not None:
             grams = Decimal(str(typed)).quantize(Decimal('1'))
             row['grams'], row['grams_source'] = _point(grams), 'user'
             if nutrition is not None:
@@ -163,20 +162,26 @@ def portion_rows(items, card_box, reference, user_grams, side=None):
             else:
                 kcal = kcal_for_grams(grams, (reference or {}).get(class_name))
                 row['kcal'], row['hidden_kcal'] = (_point(kcal) if kcal is not None else None), None
-            row['notes'] = [n for n in row['notes'] if n not in ('card_missing', 'density_missing', 'no_shape_template')]
-        if row['grams'] is not None and row['kcal'] is None:
-            row['notes'].append('kcal_missing')
+            row['notes'] = [n for n in row['notes'] if n not in ('card_missing', 'no_shape_template')]
+        if nutrition is None and ((reference or {}).get(class_name) or {}).get('kcal_per_100g') is None:
+            row['notes'] = ['kcal_missing']  # neither a card nor a typed weight gives it calories, so ask for none
         if nutrition is not None and nutrition['known_share'] < Decimal('0.8'):
             row['notes'].append('composition_partly_unknown')
         rows.append(row)
     missing = [r['name'] for r in rows if r['kcal'] is None]
     total = None
-    if rows and not missing:
-        visible = _sum([r['kcal'] for r in rows])
-        hidden = _sum([r['hidden_kcal'] for r in rows if r['hidden_kcal'] is not None]) if any(
-            r['hidden_kcal'] is not None for r in rows) else {'low': 0, 'mid': 0, 'high': 0}
+    if len(missing) < len(rows):
+        visible = _sum([r['kcal'] for r in rows if r['kcal'] is not None])
+        hidden = _sum([r['hidden_kcal'] for r in rows if r['hidden_kcal'] is not None])
         total = {**_sum([visible, hidden]), 'visible': visible, 'hidden': hidden}
     return rows, total, missing
+
+
+def left_out(rows):
+    """Names of the dishes without calories: (those that count once their weight is typed, those without data)."""
+    without = [r for r in rows if r['kcal'] is None]
+    return ([r['name'] for r in without if 'kcal_missing' not in r['notes']],
+            [r['name'] for r in without if 'kcal_missing' in r['notes']])
 
 
 def range_text(interval, unit):

@@ -164,10 +164,23 @@ class CardFinderTests(unittest.TestCase):
         for broken in ('', 'hello', '{}', '{"designs": [{}]}', text[:len(text) // 2], text.replace('"points"', '"p"')):
             path = Path(self.folder.name) / 'broken.txt'
             path.write_text(broken, encoding='utf-8')
-            with self.assertRaises(ValueError, msg=broken[:40]):
+            with self.assertRaisesRegex(ValueError, rf'broken\.txt, {len(broken)} bytes, \w', msg=broken[:40]) as caught:
                 load_card_features(path)
+            self.assertLess(len(str(caught.exception)), len(str(path)) + 200)  # the reason, not the content
+        damaged = text.replace(text[len(text) // 2:len(text) // 2 + 8], 'AAAAAAAA')
+        path.write_text(damaged, encoding='utf-8')
+        with self.assertRaises(ValueError):  # zlib's checksum
+            load_card_features(path)
         with self.assertRaises(ValueError):
             write_features(Path(self.folder.name))  # no card back there yet
+
+    def test_what_a_paste_adds_to_the_features_file_is_ignored(self):
+        text = card_features_text(self.designs)
+        path = Path(self.folder.name) / 'pasted.txt'
+        for pasted in ('\ufeff' + text, '\n ' + text + ' \n\n', text.replace('\n', '\r\n'), text + text,
+                       text[:900] + '\n' + text[900:]):
+            path.write_bytes(pasted.encode('utf-8'))
+            np.testing.assert_array_equal(load_card_features(path)[0]['descriptors'], self.designs[0]['descriptors'])
 
     def test_whole_back_at_any_turn_and_tilt(self):
         for angle in (0, 37, 90, 180, -120):

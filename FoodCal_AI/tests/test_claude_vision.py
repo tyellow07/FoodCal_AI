@@ -100,8 +100,9 @@ class ClaudeVisionTests(unittest.TestCase):
         self.assertEqual([r['name'] for r in rows], ['白飯', '燙青菜', '排骨湯'])  # the vision name, no internal key
         self.assertTrue(all(r['volume_ml'] is not None for r in rows))
         self.assertGreater(rows[2]['volume_ml']['mid'], rows[1]['volume_ml']['mid'])  # a 16 cm bowl beats a plate pile
-        self.assertEqual(rows[1]['notes'], ['density_missing'])
-        self.assertIsNone(total)
+        self.assertEqual(rows[1]['notes'], ['kcal_missing'])  # no composition, so no calories
+        self.assertEqual(missing, ['燙青菜', '排骨湯'])
+        self.assertEqual(total['visible'], rows[0]['kcal'])  # the rice still counts
         rows, total, _ = portion_rows(items, CARD, {}, {'C1': 200})
         self.assertEqual(rows[0]['grams']['mid'], Decimal(200))
 

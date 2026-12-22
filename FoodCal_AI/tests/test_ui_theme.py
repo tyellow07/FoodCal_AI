@@ -24,6 +24,17 @@ class ThemeTests(unittest.TestCase):
                       '#B86852', '#C2954B', '#668499'):
             self.assertIn(token, summary)
         self.assertNotIn('300–900', summary)  # rough range lives in bottom details expander
+        self.assertIn('這餐總熱量', summary)
+
+    def test_a_total_without_every_dish_says_so(self):
+        total = {'low': 300, 'mid': 480, 'high': 900, 'visible': {'mid': 440}, 'hidden': {'mid': 40}}
+        summary = theme.result_summary(total, {'protein': 1, 'carb': 1, 'fat': 1}, '約 400 g', left_out='還沒算：<湯>')
+        for token in ('480<small>kcal</small>', '目前算到的熱量', '還沒算：&lt;湯&gt;'):
+            self.assertIn(token, summary)
+        self.assertNotIn('這餐總熱量', summary)
+        table = theme.nutrition_details_panel(total, [('白飯', 440, 40), ('湯', None, 0)])
+        self.assertIn('<td>湯</td><td>—</td><td class="fc-col-rec">—</td><td>—</td>', table)
+        self.assertIn('<td>440</td><td class="fc-col-rec">40</td><td>480</td>', table)
 
     def test_empty_and_filled_nutrition_panel(self):
         self.assertIn('請先拍照', theme.nutrition_panel(None, None, '', [], '請先拍照'))

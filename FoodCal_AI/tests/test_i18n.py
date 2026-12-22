@@ -260,19 +260,20 @@ class LanguageSwitchTests(unittest.TestCase):
         app.checkbox(key='gemini_consent').check().run()
         self.recognised(app).run()
         tag = str(app.session_state['input_key'][0])[:12]
-        app.number_input(key=f'grams_{tag}_G1').set_value(150.0).run()
+        app.session_state[f'grams_{tag}_G1'] = {'grams': 150}  # the browser sends a field's state with every run
         app.selectbox(key='lang').set_value('en').run()
         self.assertFalse(app.exception)
         self.assertEqual(app.query_params['lang'], 'en')  # a reload or a shared link keeps the language
-        self.assertEqual(app.number_input(key=f'grams_{tag}_G1').value, 150.0)
         self.assertTrue(app.session_state['gemini_consent'])
         self.assertIn('result', app.session_state)
         self.assertTrue(any(b.label == 'Change' for b in app.button))
         self.assertTrue(any('class="fc-name"' in m.value and 'White rice' in m.value for m in app.markdown))
         self.assertTrue(any('fc-hero' in m.value and '150 g' in m.value for m in app.markdown))
+        self.assertTrue(any('150 g · 274 kcal' in m.value for m in app.markdown))
         self.assertTrue(any('class="fc-panel"' in m.value and 'Nutrition breakdown' in m.value
                             for m in app.markdown))
         self.assertFalse(any('high confidence' in m.value for m in app.markdown))
+        app.session_state[f'grams_{tag}_G1'] = {'grams': 150}
         app.selectbox(key='lang').set_value('ko').run()
         self.assertTrue(any('class="fc-name"' in m.value and '흰쌀밥' in m.value and '150 g' in m.value
                             for m in app.markdown))

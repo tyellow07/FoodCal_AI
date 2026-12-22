@@ -202,6 +202,8 @@ MESSAGES = {
     'head.grams': _('估計重量', 'Estimated weight', '推定重量', '추정 중량', 'Perkiraan berat', 'Khối lượng ước tính'),
     'head.nutrition': _('營養拆解', 'Nutrition breakdown', 'カロリー内訳', '칼로리 내역',
                         'Rincian kalori', 'Chi tiết dinh dưỡng'),
+    'head.estimate_so_far': _('目前算到的熱量', 'Calories so far', 'ここまでのカロリー', '지금까지의 칼로리',
+                              'Kalori sejauh ini', 'Calo tính đến giờ'),
     'head.estimate': _('這餐總熱量', 'Meal calories', 'この食事のカロリー', '이번 식사 칼로리',
                        'Total kalori', 'Tổng calo bữa ăn'),
 
@@ -544,6 +546,10 @@ MESSAGES = {
                                  '약 {grams}', '≈ {grams}', '≈ {grams}'),
     'recog.placeholder_grams': _('克數', 'grams', 'グラム', '그램', 'gram', 'số gam'),
     'recog.grams_label': _('克', 'Grams', 'グラム', '그램', 'Gram', 'Gam'),
+    'recog.grams_less': _('減 {step} 克', '{step} grams less', '{step} グラム減らす', '{step}그램 줄이기', 'Kurangi {step} gram',
+                          'Bớt {step} gam'),
+    'recog.grams_more': _('加 {step} 克', '{step} grams more', '{step} グラム増やす', '{step}그램 늘리기', 'Tambah {step} gram',
+                          'Thêm {step} gam'),
     'recog.wrong': _('暫時取消', 'Skip for now', '一時的に外す', '잠시 빼기', 'Lewati dulu', 'Tạm bỏ'),
     'recog.excluded': _('已暫時取消「{label}」（把勾拿掉就加回來）', 'Skipped "{label}" for now (untick to add it back)',
                         '「{label}」を一時的に外しました（チェックを外すと戻ります）', '"{label}" 잠시 뺌(체크를 풀면 다시 추가)',
@@ -570,16 +576,6 @@ MESSAGES = {
                         '側面写真：お椀の深さ 約 {low}〜{high} cm', '측면 사진: 그릇 깊이 약 {low}–{high} cm',
                         'foto samping: kedalaman mangkuk sekitar {low}–{high} cm',
                         'ảnh chụp nghiêng: bát sâu khoảng {low}–{high} cm'),
-    'unknown.caption': _(
-        '{names} 不在食材表裡，只能估體積；可以填克數，或把它加進 `src/portion/nutrition_model.py`。',
-        '{names}: not in the ingredient table, so only the volume can be estimated; type the grams, or add it to '
-        '`src/portion/nutrition_model.py`.',
-        '{names} は食材表にないため、体積しか推定できません。グラム数を入力するか、`src/portion/nutrition_model.py` に追加してください。',
-        '{names}은(는) 재료 표에 없어 부피만 추정할 수 있습니다. 그램 수를 입력하거나 `src/portion/nutrition_model.py`에 추가하세요.',
-        '{names} tidak ada di tabel bahan, jadi hanya volumenya yang bisa diperkirakan; isi gramnya, atau tambahkan '
-        'ke `src/portion/nutrition_model.py`.',
-        '{names} không có trong bảng nguyên liệu nên chỉ ước tính được thể tích; hãy nhập số gam, hoặc thêm vào '
-        '`src/portion/nutrition_model.py`.'),
 
     # ---- Nutrition panel -------------------------------------------------------------------------------------
     'nut.reason_no_card': _(
@@ -596,6 +592,15 @@ MESSAGES = {
         '아직 합계를 낼 수 없습니다: {names}의 칼로리 수치가 없습니다. 그램 수를 입력하거나 제외하세요.',
         'Total belum bisa dihitung: {names} belum punya angka kalori; isi gramnya atau kecualikan.',
         'Chưa tính được tổng: {names} chưa có số calo; hãy nhập số gam hoặc loại bỏ.'),
+    'nut.left_out': _('還沒算進去：{names}。填上克數就會一起算。', 'Not counted yet: {names}. Type the grams to add them.',
+                      'まだ含まれていません：{names}。グラム数を入力すると加算されます。',
+                      '아직 포함되지 않음: {names}. 그램 수를 입력하면 더해집니다.',
+                      'Belum dihitung: {names}. Isi gramnya agar ikut dihitung.',
+                      'Chưa tính: {names}. Nhập số gam để cộng vào.'),
+    'nut.no_data': _('算不出熱量：{names}（食材表裡還沒有）。', 'No calorie data for {names}: not in the ingredient table yet.',
+                     'カロリーを計算できません：{names}（食材表にまだありません）。', '칼로리를 계산할 수 없음: {names}(재료 표에 아직 없음).',
+                     'Kalorinya tidak bisa dihitung: {names} (belum ada di tabel bahan).',
+                     'Không tính được calo: {names} (chưa có trong bảng nguyên liệu).'),
     'nut.reason_no_food': _(
         '沒有要算的食物：Gemini 沒有找到，或全部都暫時取消了。漏掉的菜可以按照片下面的「{button}」自己框出來。',
         'Nothing to count: Gemini found no food, or every item is skipped for now. Box a missed dish yourself with '
@@ -722,10 +727,11 @@ MESSAGES = {
                              'cần đánh dấu thẻ chuẩn trong ảnh chụp nghiêng trước'),
     'side.note_unmeasured': _('沒有量到高度', 'no height measured', '高さを測れませんでした', '높이를 재지 못함',
                               'tinggi tidak terukur', 'không đo được chiều cao'),
-    'btn.side_retake': _('換一張側面照', 'Choose another side photo', '別の側面写真にする', '다른 측면 사진 선택',
-                         'Ganti foto samping', 'Đổi ảnh chụp nghiêng khác'),
-    'btn.side_remove': _('移除側面照', 'Remove the side photo', '側面写真を削除', '측면 사진 삭제', 'Hapus foto samping',
-                         'Gỡ ảnh chụp nghiêng'),
+    'btn.side_retake': _('刪除並換一張側面照', 'Delete it and choose another side photo', '削除して別の側面写真を選ぶ',
+                         '삭제하고 다른 측면 사진 선택', 'Hapus dan pilih foto samping lain',
+                         'Xóa và chọn ảnh chụp nghiêng khác'),
+    'btn.side_remove': _('刪除側面照', 'Delete the side photo', '側面写真を削除', '측면 사진 삭제', 'Hapus foto samping',
+                         'Xóa ảnh chụp nghiêng'),
     'chip.measured': _('已量高度', 'Heights measured', '高さ測定済み', '높이 측정됨', 'Tinggi terukur', 'Đã đo chiều cao'),
     'chip.optional': _('選填', 'Optional', '任意', '선택', 'Opsional', 'Không bắt buộc'),
     'side.info_need_card': _(
@@ -920,13 +926,6 @@ MESSAGES = {
         '이미지를 읽을 수 없습니다. 다른 사진을 선택하세요(JPG, HEIC, PNG, WebP 가능).',
         'Gambar tidak bisa dibaca; pilih foto lain (JPG, HEIC, PNG, atau WebP).',
         'Không đọc được ảnh; hãy chọn ảnh khác (JPG, HEIC, PNG hoặc WebP).'),
-    'card.reference_unreadable': _(
-        '比例尺卡片辨識設定檔（logo 或卡背）讀不到，請重新執行 `python -m tools.setup_card_reference`。',
-        'The reference card settings (logo or card back) cannot be read; run `python -m tools.setup_card_reference` again.',
-        '基準カードの設定ファイル（ロゴまたは裏面）を読み込めません。`python -m tools.setup_card_reference` をもう一度実行してください。',
-        '기준 카드 설정 파일(로고 또는 뒷면)을 읽을 수 없습니다. `python -m tools.setup_card_reference`를 다시 실행하세요.',
-        'Pengaturan kartu mahasiswa (logo atau sisi belakang) tidak bisa dibaca; jalankan lagi `python -m tools.setup_card_reference`.',
-        'Không đọc được tệp thiết lập thẻ sinh viên (logo hoặc mặt sau); hãy chạy lại `python -m tools.setup_card_reference`.'),
     'reference.bad_format': _('密度與熱量表格式不對：{error}', 'The density and calorie table has the wrong format: {error}',
                               '密度・カロリー表の形式が正しくありません：{error}', '밀도·칼로리 표 형식이 올바르지 않습니다: {error}',
                               'Format tabel densitas dan kalori tidak sesuai: {error}', 'Bảng mật độ và calo sai định dạng: {error}'),
@@ -985,6 +984,9 @@ MESSAGES = {
     # ---- Developer-only texts (Chinese and English; shown with ?dev=1) ---------------------------------------
     'dev.title': _('**開發者資訊**（網址有 `?dev=1` 才顯示；只在記憶體）',
                    '**Developer details** (shown only with `?dev=1` in the address; kept in memory only)'),
+    'dev.card_files': _('比例尺卡片的設定檔：{found}', 'Files to find the reference card with: {found}'),
+    'dev.card_none': _('沒有，只靠卡片外形找', 'none, only its shape is used'),
+    'dev.card_unreadable': _('讀不到：{reason}', 'Cannot be read: {reason}'),
     'dev.methods': _('烹調方式代碼：', 'Cooking method codes: '),
     'dev.ingredients': _('食材代碼：', 'Ingredient codes: '),
 
@@ -1513,11 +1515,9 @@ MESSAGES = {
     'nutrient.iron_mg': _o('Iron', '鉄', '철', 'Zat besi', 'Sắt'),
 
     # portions.NOTES
-    'note.card_missing': _('請先在照片上標記比例尺卡片，才能換算份量',
-                           'Mark the reference card on the photo first to estimate the volume',
-                           '体積を推定するには、まず写真の上で基準カードを指定してください', '부피를 추정하려면 먼저 사진에서 기준 카드를 표시하세요',
-                           'Tandai dulu kartu acuan di foto untuk memperkirakan volume',
-                           'Hãy đánh dấu thẻ chuẩn trên ảnh trước để ước tính thể tích'),
+    'note.card_missing': _('請標記比例尺卡片，或直接填克數', 'Mark the reference card, or just type the grams',
+                           '基準カードを指定するか、グラム数を入力してください', '기준 카드를 표시하거나 그램 수를 입력하세요',
+                           'Tandai kartu acuan, atau langsung isi gramnya', 'Hãy đánh dấu thẻ chuẩn, hoặc nhập số gam'),
     'note.card_box_shape_not_a_card': _(
         '標出的形狀不像標準卡片（長寬約 1.6 : 1），請拖動角落調整或重點',
         'The marked shape is not a standard card (about 1.6 : 1); drag a corner to adjust it or start over',
@@ -1539,14 +1539,9 @@ MESSAGES = {
                                  '이 요리는 아직 모양 템플릿이 없습니다. 무게를 직접 입력하세요',
                                  'Hidangan ini belum punya templat bentuk; isi beratnya sendiri',
                                  'Món này chưa có mẫu hình dạng; hãy tự nhập khối lượng'),
-    'note.density_missing': _o('Not in the density table yet, so only the volume is estimated; you can type the weight',
-                               '密度表にまだないため体積しか推定できません。重さを入力することもできます',
-                               '밀도 표에 아직 없어 부피만 추정합니다. 무게를 직접 입력할 수 있습니다',
-                               'Belum ada di tabel densitas, jadi hanya volume yang diperkirakan; Anda bisa mengisi beratnya',
-                               'Chưa có trong bảng mật độ nên chỉ ước tính thể tích; bạn có thể tự nhập khối lượng'),
-    'note.kcal_missing': _o('Not in the calorie table yet, so only the weight is shown', 'カロリー表にまだないため重さだけを表示します',
-                            '칼로리 표에 아직 없어 무게만 표시합니다', 'Belum ada di tabel kalori, jadi hanya berat yang ditampilkan',
-                            'Chưa có trong bảng calo nên chỉ hiện khối lượng'),
+    'note.kcal_missing': _o('Not in the ingredient table yet, so not in the total', '食材表にまだないため、合計に含めていません',
+                            '재료 표에 아직 없어 합계에 넣지 않았습니다', 'Belum ada di tabel bahan, jadi tidak masuk total',
+                            'Chưa có trong bảng nguyên liệu nên không tính vào tổng'),
     'note.composition_partly_unknown': _o(
         'Some components are not in the ingredient table; calories count only the known part',
         '食材表にない成分があり、カロリーは分かる部分だけで計算しています', '재료 표에 없는 성분이 있어 칼로리는 아는 부분만 계산합니다',

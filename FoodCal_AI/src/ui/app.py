@@ -19,6 +19,7 @@ the browser's language sets the first one. Session state keeps codes, not worded
 everything already on screen and keeps the photo, grams and consent.
 """
 from importlib import import_module
+import logging
 import sys
 import threading
 from hashlib import sha256
@@ -33,9 +34,10 @@ from src.ui import theme
 from src.ui.adapter import HEAVY_WORK, open_photo, prepare_photo
 from src.ui.explain import dish_name, food_name, ingredient_name, method_name
 from src.ui.i18n import DEFAULT, FALLBACK, LANGUAGES, NOTES_LANGUAGE, from_locale, join, known, language, set_language, t
-from src.ui.portions import LOOKS, manual_ingredient, note_text, nutrition_of, portion_rows, read_food_reference_csv
+from src.ui.portions import LOOKS, left_out, manual_ingredient, note_text, portion_rows, read_food_reference_csv
 from src.portion.card_locator import find_card, load_card_designs, load_card_features, load_card_reference
 from src.ui.corner_picker import box_picker, corner_picker
+from src.ui.grams_field import STEP_GRAMS, grams_field, typed_grams
 from src.ui.photo_labels import labelled_photo
 from src.portion.multi_view import side_view_geometry
 from src.portion.nutrition_model import (COOKING_METHODS, INGREDIENTS, add_nutrients, empty_nutrients, macros_for_grams,
@@ -46,6 +48,7 @@ from src.detection.gemini_vision import (gemini_clients, recognize_foods_gemini,
                                          shared_gemini_clients)
 
 ROOT = Path(__file__).resolve().parents[2]
+LOG = logging.getLogger('foodcal')  # the server's own log; never a photo, a key or anything a visitor typed
 PHOTO_ERRORS = ('invalid_upload_size', 'unsupported_image_signature', 'image_too_large', 'invalid_image_content')
 SESSION_KEYS = ('result', 'input_key', 'card_box', 'card_source', 'card_auto', 'manual_items', 'photo', 'preview',
                 'side', 'side_photo', 'plate_mode')
@@ -55,8 +58,9 @@ SAMPLE_NAMES = ('campus_buffet', 'white_rice')  # sample photo stems with a name
 FOOD_REFERENCE_PATH = ROOT / 'data/food_reference/food_reference.csv'
 CARD_REFERENCE_DIR = ROOT / 'data/card_reference'
 # Where a computer without the card's pictures looks for its features (tools/setup_card_reference.py): a secret file
-# of the public site's host (Render puts them there), then a file kept with the code.
-CARD_FEATURES = (Path('/etc/secrets/card_features.txt'), ROOT / 'src/portion/card_features.txt')
+# of the public site's host (Render puts them in both of the first two places), then a file kept with the code.
+CARD_FEATURES = (Path('/etc/secrets/card_features.txt'), ROOT / 'card_features.txt',
+                 ROOT / 'src/portion/card_features.txt')
 SAMPLES_DIR = ROOT / 'data/samples'  # optional local sample photos (Git-ignored)
 OWN_KEY = 'own_api_key'  # session state only: the visitor's own Gemini key is never written anywhere
 KEY_ERRORS = ('gemini_key_invalid', 'gemini_quota_exceeded', 'gemini_model_unavailable')  # another key can help
@@ -111,23 +115,35 @@ def language_picker():
                      on_change=remember_language, label_visibility='collapsed')
 
 
-def card_references():
-    """(logo template or None, card-back designs) for automatic card finding; empty when not set up on this computer.
+def card_files():
+    """(logo template or None, card-back designs, what could not be read) for automatic card finding.
 
-    Without either, find_card still tries the card's shape.
+    The designs come from the first place that has any: this computer's pictures of the card, then CARD_FEATURES.
     """
+    reference, designs, problems = None, [], []
     try:
         reference = load_card_reference(CARD_REFERENCE_DIR)
-    except (ValueError, OSError):
-        st.warning(t('card.reference_unreadable'))
-        reference = None
-    try:
-        designs = load_card_designs(CARD_REFERENCE_DIR)
-        for path in CARD_FEATURES:
-            designs = designs or load_card_features(path)
-    except (ValueError, OSError):
-        st.warning(t('card.reference_unreadable'))
-        designs = []
+    except (ValueError, OSError) as error:
+        problems.append(str(error))
+    for load, place in ((load_card_designs, CARD_REFERENCE_DIR), *((load_card_features, p) for p in CARD_FEATURES)):
+        try:
+            designs = load(place)
+        except (ValueError, OSError) as error:
+            problems.append(str(error))
+        if designs:
+            break
+    return reference, designs, problems
+
+
+def card_references():
+    """(logo template or None, card-back designs) for find_card, which goes by the card's shape without them.
+
+    A file that cannot be read is nothing a diner can mend, so it is not said on the page: it goes to the server's
+    log, and developer_details shows it.
+    """
+    reference, designs, problems = card_files()
+    for problem in problems:
+        LOG.warning('reference card file cannot be read: %s', problem)
     return reference, designs
 
 
@@ -261,8 +277,8 @@ def current_items(result):
 def compute(result):
     """Portion rows, total, macros and other nutrients for the current photo, from session widget values.
 
-    macros carries the other nutrients under 'nutrients'. A dish without a composition (only a per-food kcal from
-    the reference table) has no nutrient data, so every nutrient total is then marked partial.
+    macros carries the other nutrients under 'nutrients'. A dish that is not counted, or has no composition (only a
+    per-food kcal from the reference table), adds no nutrients, so every nutrient total is then marked partial.
     """
     try:
         reference = read_food_reference_csv(FOOD_REFERENCE_PATH)
@@ -271,8 +287,8 @@ def compute(result):
         reference = {}
     _, _, items = current_items(result)
     tag = input_tag()
-    typed = {item['detection_id']: st.session_state.get(f"grams_{tag}_{item['detection_id']}") for item in items}
-    rows, total, missing = portion_rows(items, st.session_state.get('card_box'), reference, typed, side_args())
+    typed = {item['detection_id']: typed_grams(f"grams_{tag}_{item['detection_id']}") for item in items}
+    rows, total, _ = portion_rows(items, st.session_state.get('card_box'), reference, typed, side_args())
     macros = {'protein': 0, 'carb': 0, 'fat': 0}
     nutrients = empty_nutrients()
     for row in rows:
@@ -280,10 +296,10 @@ def compute(result):
             for name, value in macros_for_grams(row['grams'], row['nutrition']).items():
                 macros[name] += value
             nutrients = add_nutrients(nutrients, nutrients_for_grams(row['grams'], row['nutrition']))
-        elif row['grams'] is not None:
+        else:
             nutrients = {key: {**value, 'partial': True} for key, value in nutrients.items()}
     macros['nutrients'] = nutrients
-    return items, rows, total, missing, macros, reference
+    return items, rows, total, macros
 
 
 def start_recognition(raw, key):
@@ -520,7 +536,8 @@ def side_drop():
 
 
 def side_staged(staged, note, remove_key, retake=False):
-    """A chosen side photo: thumbnail, name and a remove button (worded "another one" when it cannot be used)."""
+    """A chosen side photo: thumbnail, name and a delete button, which also says that another photo can be chosen then
+    when this one cannot be used."""
     with st.container(key='fc_side_staged'):
         thumb, info = st.columns([1, 2.4], vertical_alignment='center')
         if 'shown' in staged:
@@ -602,12 +619,14 @@ def dishes_shown(items):
 
 
 def row_meta(row, item):
-    """Weight only (or why weight cannot be estimated yet), keeping the recognition list uncluttered."""
-    if row['grams'] is not None:
-        if row['grams_source'] == 'user':
-            return f"{row['grams']['mid']} g"
-        return t('meta.grams_range', low=row['grams']['low'], high=row['grams']['high'])
-    return ' · '.join(note_text(code) for code in row['notes'])
+    """Weight only (or why it cannot be counted yet), keeping the recognition list uncluttered. A typed weight also says
+    what it comes to, right where it was changed: the total is out of sight on a phone."""
+    if row['kcal'] is None:
+        return ' · '.join(note_text(code) for code in row['notes'])
+    if row['grams_source'] == 'user':
+        hidden = row['hidden_kcal']['mid'] if row['hidden_kcal'] else 0
+        return f"{row['grams']['mid']} g · {row['kcal']['mid'] + hidden} kcal"
+    return t('meta.grams_range', low=row['grams']['low'], high=row['grams']['high'])
 
 
 def localized_notes(text):
@@ -639,10 +658,14 @@ def recognition_card(result, rows, items):
         left, right = st.columns([3.2, 1.3])
         name = row['name'] + (t('recog.manual_tag') if row['id'] in manual_ids else '')
         left.markdown(theme.item_header(index, name, row_meta(row, item)), unsafe_allow_html=True)
-        placeholder = (t('recog.placeholder_about', grams=row['grams']['mid'])
-                       if row['grams'] and row['grams_source'] == 'rough' else t('recog.placeholder_grams'))
-        right.number_input(t('recog.grams_label'), min_value=0.0, max_value=5000.0, value=None, step=10.0,
-                           placeholder=placeholder, key=f"grams_{tag}_{row['id']}", label_visibility='collapsed')
+        if 'kcal_missing' not in row['notes']:  # a weight would change nothing for a dish without calorie data
+            rough = row['grams']['mid'] if row['grams'] and row['grams_source'] == 'rough' else None
+            with right:
+                grams_field(f"grams_{tag}_{row['id']}", rough,
+                            hint=t('recog.placeholder_grams') if rough is None else
+                            t('recog.placeholder_about', grams=rough),
+                            label=f"{name} · {t('recog.grams_label')}",
+                            less=t('recog.grams_less', step=STEP_GRAMS), more=t('recog.grams_more', step=STEP_GRAMS))
         if row['id'] in manual_ids:
             if right.button(t('btn.remove'), key=f"manual_remove_{tag}_{row['id']}", width='stretch'):
                 st.session_state['manual_items'] = [i for i in st.session_state.get('manual_items', [])
@@ -655,30 +678,40 @@ def recognition_card(result, rows, items):
         st.checkbox(t('recog.excluded', label=dish_name(item)), key=f"skip_{tag}_{item['detection_id']}")
 
 
-def empty_nutrition_reason(rows, missing):
+def empty_nutrition_reason(rows):
+    """Why there is no total at all, for a page without a single dish that has calories."""
+    waiting, no_data = left_out(rows)
     return (t('nut.reason_no_food', button=t('btn.add_dish')) if not rows else
+            t('nut.no_data', names=join(no_data)) if not waiting else
             t('nut.reason_no_card') if st.session_state.get('card_box') is None else
-            t('nut.reason_missing', names=join(missing)) if missing else t('nut.reason_wait'))
+            t('nut.reason_missing', names=join(waiting)))
 
 
-def summary_card(result, rows, total, missing, macros):
+def left_out_text(rows):
+    """Which dishes the total leaves out and what adds them; empty when it holds them all."""
+    waiting, no_data = left_out(rows)
+    return t('sep.sentence').join([t('nut.left_out', names=join(waiting))] * bool(waiting) +
+                                  [t('nut.no_data', names=join(no_data))] * bool(no_data))
+
+
+def summary_card(rows, total, macros):
     """First layer on the result page: full-width total calories, visible-vs-cooking split, and 3 macros."""
     if total is None:
-        st.markdown(theme.result_summary(None, None, '', empty_nutrition_reason(rows, missing)),
-                    unsafe_allow_html=True)
+        st.markdown(theme.result_summary(None, None, '', empty_nutrition_reason(rows)), unsafe_allow_html=True)
         return
-    weight = sum(r['grams']['mid'] for r in rows if r['grams'] is not None)
+    weight = sum(r['grams']['mid'] for r in rows if r['kcal'] is not None)
     rounded = {k: round(macros[k], 1) for k in ('protein', 'carb', 'fat')}
-    st.markdown(theme.result_summary(total, rounded, t('nut.weight', grams=weight)), unsafe_allow_html=True)
+    st.markdown(theme.result_summary(total, rounded, t('nut.weight', grams=weight), left_out=left_out_text(rows)),
+                unsafe_allow_html=True)
 
 
-def nutrition_card(result, rows, total, missing, macros):
+def nutrition_card(rows, total, macros):
     """Right-column detailed breakdown: per-dish visible-vs-cooking calories and other nutrients."""
     if total is None:
-        st.markdown(theme.nutrition_panel(None, None, '', [], empty_nutrition_reason(rows, missing)),
-                    unsafe_allow_html=True)
+        st.markdown(theme.nutrition_panel(None, None, '', [], empty_nutrition_reason(rows)), unsafe_allow_html=True)
         return
-    per_dish = [(r['name'], r['kcal']['mid'], r['hidden_kcal']['mid'] if r['hidden_kcal'] else 0) for r in rows]
+    per_dish = [(r['name'], r['kcal']['mid'] if r['kcal'] else None, r['hidden_kcal']['mid'] if r['hidden_kcal'] else 0)
+                for r in rows]
     st.markdown(theme.nutrition_details_panel(total, per_dish, nutrients=macros.get('nutrients')),
                 unsafe_allow_html=True)
 
@@ -806,9 +839,17 @@ def dev_mode():
 
 
 def developer_details(result):
-    """Gemini's raw answer and the code tables, drawn only in dev mode (they mean nothing to a diner)."""
+    """For the team, drawn only in dev mode (it means nothing to a diner): the files this server finds the card with and
+    why one cannot be read; after a recognition also Gemini's raw answer and the code tables."""
+    logo, designs, problems = card_files()
     with st.container(border=True):
         st.markdown(t('dev.title'))
+        found = join(['logo'] * bool(logo) + [f"{d['name']} ({len(d['points'])})" for d in designs])
+        st.caption(t('dev.card_files', found=found or t('dev.card_none')))
+        for problem in problems:
+            st.caption(t('dev.card_unreadable', reason=problem))
+        if not result:
+            return
         st.json({k: v for k, v in result.items() if k != 'items'}, expanded=False)
         st.json(result.get('items', []), expanded=False)
         st.caption(t('dev.methods') + join(f'{k}={v[0]}' for k, v in COOKING_METHODS.items()))
@@ -841,11 +882,10 @@ def photo_bytes():
     return raw
 
 
-def result_footer_expanders(result, total, items):
+def result_footer_expanders(result, total):
     """Collapsible bottom sections on the result page: engineering telemetry and consolidated data/source notes."""
     side = st.session_state.get('side') or {}
     notes = localized_notes(result.get('notes'))
-    unknown = [dish_name(i) for i in items if nutrition_of(i) is None]
     with st.container(key='fc_result_foot'):
         with st.expander(t('result.details_title'), icon=':material/info:'):
             lines = [recognition_caption(result)]
@@ -858,8 +898,6 @@ def result_footer_expanders(result, total, items):
                 card = t('side.card_auto') if side.get('card_source') == 'auto' else t('side.card_manual')
                 lines.append(t('side.caption', deg=f"{g['elevation_deg']:.0f}", card=card, model=side.get('model'),
                                seconds=side.get('latency_s')))
-            if unknown:
-                lines.append(t('unknown.caption', names=join(unknown)))
             body = ''.join(f'<div>{theme.escape(line)}</div>' for line in lines)
             st.markdown(f'<div class="fc-detail-list">{body}</div>', unsafe_allow_html=True)
         with st.expander(t('result.source_title'), icon=':material/description:'):
@@ -901,13 +939,15 @@ def main():
     if raw:
         stage_side_photo()
     result = st.session_state.get('result')
-    items, rows, total, missing, macros = [], [], None, [], {}
+    items, rows, total, macros = [], [], None, {}
     if result:
-        items, rows, total, missing, macros, _ = compute(result)
+        items, rows, total, macros = compute(result)
     if not raw:
         st.markdown(theme.header(), unsafe_allow_html=True)
         st.markdown(theme.steps(0), unsafe_allow_html=True)
         upload_stage(key)
+        if dev_mode():
+            developer_details(None)
         st.markdown(theme.footer(), unsafe_allow_html=True)
         show_what_changed(None)
         load_gemini_early()
@@ -915,7 +955,7 @@ def main():
     # Photo chosen or result ready: compact header, no 3-step cards, result summary immediately at top.
     st.markdown(theme.header(compact=True), unsafe_allow_html=True)
     if result:
-        summary_card(result, rows, total, missing, macros)
+        summary_card(rows, total, macros)
     left, right = st.columns([1.38, 1], gap='medium')
     with left:
         with st.container(key='fc_plate'):
@@ -925,14 +965,14 @@ def main():
                 recognition_card(result, rows, items)
     with right:
         if result:
-            nutrition_card(result, rows, total, missing, macros)
+            nutrition_card(rows, total, macros)
         else:
             with st.container(key='fc_start'):
                 start_card(raw, key)
     if result:
-        result_footer_expanders(result, total, items)
-        if dev_mode():
-            developer_details(result)
+        result_footer_expanders(result, total)
+    if dev_mode():
+        developer_details(result)
     st.markdown(theme.footer(), unsafe_allow_html=True)
     show_what_changed(result)
 

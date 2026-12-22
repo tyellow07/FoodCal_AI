@@ -10,7 +10,7 @@ from PIL import Image
 from src.portion.rough_volume import (FOOD_TEMPLATES, GENERIC_TEMPLATES, REFERENCE_COLUMNS, SHAPE_THICKNESS,
                                       cm_per_px, kcal_for_grams, load_food_reference, rough_portion, rough_volume)
 from src.ui.explain import FOOD_NAMES
-from src.ui.portions import LOOKS, manual_ingredient, note_text, portion_rows, range_text, read_food_reference_csv
+from src.ui.portions import left_out, LOOKS, manual_ingredient, note_text, portion_rows, range_text, read_food_reference_csv
 
 CARD = [100, 100, 956, 639.8]  # 856 x 539.8 px: exactly 0.01 cm per pixel
 
@@ -153,6 +153,14 @@ class PortionRowsTests(unittest.TestCase):
         self.assertEqual([r['notes'] for r in rows], [['card_missing'], ['card_missing']])
         self.assertIsNone(total)
         self.assertEqual(missing, ['熟米飯（cooked_rice_region）', '牛肉麵（beef_noodles）'])
+        # One typed weight counts at once; the dish still without one is named, not waited for.
+        rows, total, missing = portion_rows(self.items, None, self.table, {1: 200})
+        self.assertEqual((total['mid'], total['hidden']['mid']), (Decimal(366), 0))
+        self.assertEqual(missing, ['牛肉麵（beef_noodles）'])
+        self.assertEqual(left_out(rows), (['牛肉麵（beef_noodles）'], []))
+        rows, total, missing = portion_rows(self.items, None, self.table, {1: 0, 'M1': 500})
+        self.assertEqual((rows[0]['grams_source'], rows[0]['kcal']['mid'], missing), ('user', 0, []))  # 0 g is typed too
+        self.assertEqual(portion_rows(self.items, CARD, self.table, {1: 0})[0][0]['kcal']['mid'], 0)  # not the estimate
         rows, total, _ = portion_rows(self.items, None, self.table, {1: 200, 'M1': 500.0})
         self.assertEqual(rows[0]['grams_source'], 'user')
         # Known dishes use the nutrition model (TFDA white rice 183 kcal / 100 g), not the placeholder table.
@@ -188,11 +196,13 @@ class PortionRowsTests(unittest.TestCase):
         self.assertEqual(total['low'], sum(r['kcal']['low'] + r['hidden_kcal']['low'] for r in rows))
         self.assertEqual(missing, [])
         mystery = dict(item(2, 'mystery_food', [0, 0, 500, 500]), container='plate')
-        rows, total, missing = portion_rows(self.items + [mystery], CARD, self.table, {})
-        self.assertEqual(rows[2]['notes'], ['density_missing'])
-        self.assertIsNone(rows[2]['grams'])
-        self.assertIsNone(total)
-        self.assertEqual(missing, ['mystery_food'])
+        for card, typed in ((CARD, {}), (CARD, {2: 90}), (None, {1: 200, 'M1': 500})):
+            rows, total, missing = portion_rows(self.items + [mystery], card, self.table, typed)
+            self.assertEqual(rows[2]['notes'], ['kcal_missing'])  # neither the card nor a weight would help
+            self.assertIsNone(rows[2]['kcal'])
+            self.assertEqual(missing, ['mystery_food'])
+            self.assertEqual(left_out(rows), ([], ['mystery_food']))
+            self.assertEqual(total, portion_rows(self.items, card, self.table, typed)[1])  # the others still add up
 
     def test_text_helpers(self):
         self.assertEqual(range_text(None, 'g'), '—')
