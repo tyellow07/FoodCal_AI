@@ -26,12 +26,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import streamlit as st
 from src.ui import theme
-from src.ui.adapter import HEAVY_WORK, display_jpeg, draw_items, open_photo, prepare_photo
+from src.ui.adapter import HEAVY_WORK, open_photo, prepare_photo
 from src.ui.explain import dish_name, food_name, ingredient_name, method_name
 from src.ui.i18n import DEFAULT, FALLBACK, LANGUAGES, NOTES_LANGUAGE, from_locale, join, known, language, set_language, t
 from src.ui.portions import LOOKS, manual_ingredient, note_text, nutrition_of, portion_rows, read_food_reference_csv
 from src.portion.card_locator import find_card, load_card_designs, load_card_reference
-from src.ui.corner_picker import corner_picker
+from src.ui.corner_picker import box_picker, corner_picker
+from src.ui.photo_labels import labelled_photo
 from src.portion.multi_view import side_view_geometry
 from src.portion.nutrition_model import (COOKING_METHODS, INGREDIENTS, add_nutrients, empty_nutrients, macros_for_grams,
                                          nutrients_for_grams)
@@ -41,15 +42,16 @@ from src.detection.gemini_vision import gemini_clients, recognize_foods_gemini, 
 
 ROOT = Path(__file__).resolve().parents[2]
 PHOTO_ERRORS = ('invalid_upload_size', 'unsupported_image_signature', 'image_too_large', 'invalid_image_content')
-SESSION_KEYS = ('result', 'image', 'input_key', 'card_box', 'card_source', 'card_auto', 'manual_items', 'photo',
-                'preview', 'side', 'side_photo', 'plate_mode', 'drawn')
-PER_PHOTO_KEYS = ('result', 'image', 'preview', 'card_box', 'card_source', 'card_auto', 'manual_items', 'side',
-                  'side_photo', 'plate_mode', 'drawn')
+SESSION_KEYS = ('result', 'input_key', 'card_box', 'card_source', 'card_auto', 'manual_items', 'photo', 'preview',
+                'side', 'side_photo', 'plate_mode')
+PER_PHOTO_KEYS = ('result', 'preview', 'card_box', 'card_source', 'card_auto', 'manual_items', 'side', 'side_photo',
+                  'plate_mode')
 SAMPLE_NAMES = ('campus_buffet', 'white_rice')  # sample photo stems with a name in messages.py (sample.<stem>)
 FOOD_REFERENCE_PATH = ROOT / 'data/food_reference/food_reference.csv'
 CARD_REFERENCE_DIR = ROOT / 'data/card_reference'
 SAMPLES_DIR = ROOT / 'data/samples'  # optional local sample photos (Git-ignored)
 OWN_KEY = 'own_api_key'  # session state only: the visitor's own Gemini key is never written anywhere
+KEY_ERRORS = ('gemini_key_invalid', 'gemini_quota_exceeded', 'gemini_model_unavailable')  # another key can help
 
 
 def clear_session():
@@ -99,48 +101,6 @@ def language_picker():
     with st.container(key='fc_lang'):
         st.selectbox(t('lang.label'), list(LANGUAGES), format_func=LANGUAGES.get, key='lang',
                      on_change=remember_language, label_visibility='collapsed')
-
-
-def selection_box(selection, width, height):
-    """[x0, y0, x1, y1] from an Altair interval selection, or None when empty or zero-area."""
-    if not isinstance(selection, dict) or 'x' not in selection or 'y' not in selection:
-        return None
-    xs, ys = selection['x'], selection['y']
-    if not xs or not ys:
-        return None
-    box = [max(0, round(min(xs))), max(0, round(min(ys))), min(width, round(max(xs))), min(height, round(max(ys)))]
-    return box if box[0] < box[2] and box[1] < box[3] else None
-
-
-def box_picker(image, key, name):
-    """Drag a box on the photo; returns [x0, y0, x1, y1] in original image pixels, or None."""
-    import base64
-    from io import BytesIO
-    import altair as alt
-    import pandas as pd
-    width, height = image.size
-    preview = image.copy()
-    preview.thumbnail((900, 900))
-    buffer = BytesIO()
-    preview.save(buffer, format='JPEG', quality=80)
-    url = 'data:image/jpeg;base64,' + base64.b64encode(buffer.getvalue()).decode('ascii')
-    # Fits the photo card in the left column (about 590 px inside on a wide screen); a portrait photo stays on screen.
-    scale = min(540 / width, 600 / height)
-    shown_w, shown_h = round(width * scale), round(height * scale)
-    x = alt.X('x:Q', scale=alt.Scale(domain=[0, width], nice=False, zero=False), axis=None)
-    y = alt.Y('y:Q', scale=alt.Scale(domain=[0, height], nice=False, zero=False, reverse=True), axis=None)
-    brush = alt.selection_interval(name=name, encodings=['x', 'y'])
-    # The photo is stretched over the data extent [0, width] x [0, height], so the brush and the photo share
-    # one coordinate system whatever size the plot ends up with.
-    photo = alt.Chart(pd.DataFrame({'x': [0], 'x2': [width], 'y': [0], 'y2': [height], 'url': [url]})).mark_image(
-        aspect=False).encode(x=x, x2='x2:Q', y=y, y2='y2:Q', url='url:N')
-    corners = alt.Chart(pd.DataFrame({'x': [0, width], 'y': [0, height]})).mark_point(opacity=0).encode(
-        x=x, y=y).add_params(brush)
-    chart = (photo + corners).properties(width=shown_w, height=shown_h).configure_view(strokeWidth=0)
-    # width='content' keeps the chart at the photo's size; a stretched chart would no longer match the image mark.
-    event = st.altair_chart(chart, on_select='rerun', selection_mode=name, key=key, theme=None, width='content')
-    selection = (event or {}).get('selection', {}).get(name) or {}
-    return selection_box(selection, width, height)
 
 
 def card_references():
@@ -225,7 +185,7 @@ def side_upload_key():
 
 
 def stage_side_photo():
-    """Keep a newly chosen side photo (decoded once, plus a thumbnail) in session state.
+    """Keep a newly chosen side photo (decoded once, see prepare_photo) in session state.
 
     Like the top photo, its upload box is not drawn once a side photo is chosen, and a widget that is not drawn
     loses its value.
@@ -233,12 +193,11 @@ def stage_side_photo():
     uploaded = st.session_state.get(side_upload_key())
     if not uploaded:
         return
-    staged = {'name': uploaded.name}
     try:
-        staged['image'], staged['thumb'] = prepare_photo(uploaded.getvalue(), shown_side=480)
+        staged = prepare_photo(uploaded.getvalue())
     except (ValueError, OSError) as error:
-        staged = {'name': uploaded.name, 'error': photo_error(error)}
-    st.session_state['side_photo'] = staged
+        staged = {'error': photo_error(error)}
+    st.session_state['side_photo'] = {'name': uploaded.name, **staged}
     st.session_state.pop('side', None)
 
 
@@ -250,40 +209,20 @@ def remove_side():
     st.rerun()
 
 
-def pixels(photo):
-    """A photo from session state as a PIL image. The page keeps photos as JPEG bytes, about 0.5 MB each instead of
-    12 MB decoded, so that a class of visitors fits in the public site's memory; they are decoded where needed."""
-    return open_photo(photo) if isinstance(photo, bytes) else photo
-
-
 def preview_image(raw):
-    """{'image': normalized JPEG bytes, 'shown': the bytes to display} or {'error': code}; made once per photo."""
+    """The chosen photo as prepare_photo keeps it, or {'error': code}; made once per photo."""
     preview = st.session_state.get('preview')
     if preview is None:
         try:
-            jpeg, shown = prepare_photo(raw)
-            preview = {'image': jpeg, 'shown': shown}
+            preview = prepare_photo(raw)
         except (ValueError, OSError) as error:  # show why instead of crashing the page
             preview = {'error': photo_error(error)}
         else:
             photo = st.session_state.get('photo') or {}
             if photo.get('sha'):  # the original file (up to 20 MB) is not needed any more
-                photo['raw'] = jpeg
+                photo['raw'] = preview['image']
         st.session_state['preview'] = preview
     return preview
-
-
-def drawn_photo(slot, photo, items, show_boxes=True):
-    """JPEG bytes of the photo with its food labels. Drawn once per slot and kept until something on it changes:
-    every click on the page is a rerun, and drawing takes seconds on the public site's small server."""
-    key = (hash(photo) if isinstance(photo, bytes) else id(photo), show_boxes,
-           tuple((i['detection_id'], i.get('number'), i.get('display_name'), tuple(sorted(i['bounding_box'].items())))
-                 for i in items))
-    kept = st.session_state.setdefault('drawn', {})
-    if (kept.get(slot) or {}).get('key') != key:
-        with HEAVY_WORK:
-            kept[slot] = {'key': key, 'jpeg': display_jpeg(draw_items(pixels(photo), items, None, show_boxes), side=1600)}
-    return kept[slot]['jpeg']
 
 
 def current_items(result):
@@ -330,7 +269,7 @@ def start_recognition(raw, key):
         return
     reference, designs = card_references()
     with st.spinner(t('spin.card')), HEAVY_WORK:
-        image = pixels(preview['image'])
+        image = open_photo(preview['image'])
         card = find_card(image, reference, designs)
         outgoing = seal_photo(image, card['quad'] if card else None)
         del image  # the wait for Gemini is long; keep only the bytes to send
@@ -342,17 +281,15 @@ def start_recognition(raw, key):
         st.session_state['gemini_error'] = keyed_error(str(error))
         return
     for name in PER_PHOTO_KEYS:
-        if name != 'side_photo':  # a side photo chosen before the start is analysed right below
+        if name not in ('preview', 'side_photo'):  # the photos stay; a side photo is analysed right below
             st.session_state.pop(name, None)
     st.session_state['card_auto'] = card or False
     if card:
         st.session_state['card_box'], st.session_state['card_source'] = card['quad'], 'auto'
     st.session_state['result'] = {'engine': 'gemini', 'card_masked': bool(card),
                                   'key_source': 'own' if own_key() else 'shared', **found}
-    st.session_state['image'] = preview['image']
-    staged = st.session_state.get('side_photo') or {}
-    if staged.get('image') is not None and found.get('items'):
-        analyse_side_photo(staged['image'], found['items'], key)
+    if 'image' in (st.session_state.get('side_photo') or {}) and found.get('items'):
+        analyse_side_photo(found['items'], key)
 
 
 def home_info_section():
@@ -427,24 +364,23 @@ def photo_name(photo):
 
 
 def plate_card(result, raw, items, rows, key):
-    """The chosen photo. Before recognition a preview; after it the photo with numbered tags, the tool buttons and
-    the side photo - or, while the card or a missed dish is being boxed, the photo as a box picker."""
-    image = st.session_state.get('image')
+    """The chosen photo. Before recognition a preview; after it the photo with the food names, the tool buttons and
+    the side photo - or, while the card or a missed dish is being marked, the photo as a picker."""
+    preview = preview_image(raw)
     photo = st.session_state.get('photo') or {}
-    mode = st.session_state.get('plate_mode') if result and image is not None else None
+    mode = st.session_state.get('plate_mode') if result else None
     chip = ((t('plate_mode.' + mode) if mode in ('card', 'add') else None) if result else
             t('chip.sample') if photo.get('source') == 'sample' else t('chip.chosen'))
     st.markdown(theme.card_head(t('head.plate'), chip), unsafe_allow_html=True)
-    if result and image is not None:
+    if result:
         if mode == 'card':
-            card_picker(pixels(image))
+            card_picker(preview)
         elif mode == 'add':
-            add_dish_picker(pixels(image), result)
+            add_dish_picker(preview, result)
         else:
-            result_photo(result, image, items)
+            result_photo(preview, items)
             side_section(items, rows, key)
         return
-    preview = preview_image(raw)
     if 'error' in preview:
         st.error(error_text(preview['error']))
     else:
@@ -452,10 +388,11 @@ def plate_card(result, raw, items, rows, key):
     st.caption(t('photo.waiting', name=photo_name(photo)))
 
 
-def result_photo(result, image, items):
-    """The recognised photo with dish-name callouts and single-line action buttons (debug details live at bottom)."""
-    tagged = [{**item, 'display_name': dish_name(item)} for item in items]  # tags in the page language
-    st.image(drawn_photo('top', image, tagged, st.session_state.get('show_boxes', True)), width='stretch')
+def result_photo(photo, items):
+    """The recognised photo with the food names and single-line action buttons (debug details live at bottom)."""
+    shown = items if st.session_state.get('show_boxes', True) else []
+    labelled_photo(photo['shown'], photo['size'], [{**item, 'display_name': dish_name(item)} for item in shown],
+                   key='top_labels', alt=t('head.plate'))
     no_card = st.session_state.get('card_box') is None
     if no_card:
         st.warning(t('warn.no_card'))
@@ -477,10 +414,10 @@ def corner_labels():
     return {'status': t('pick.corners_status'), 'reset': t('pick.corners_reset')}
 
 
-def card_picker(image):
+def card_picker(photo):
     """The photo to click the student card's four corners on; a card-shaped outline is used at once."""
     st.markdown(theme.pick_intro(t('btn.card_box'), t('pick.card_lead')), unsafe_allow_html=True)
-    picked = corner_picker(image, key='card_corners_' + input_tag(), labels=corner_labels())
+    picked = corner_picker(photo['shown'], photo['size'], key='card_corners_' + input_tag(), labels=corner_labels())
     if picked is not None and picked != st.session_state.get('card_box'):
         try:
             cm_per_px(picked)
@@ -513,8 +450,8 @@ def manual_food_choice(tag):
     return manual_ingredient(ingredient, method, look)
 
 
-def manual_food_box(image, result, tag):
-    """The new food's box: dragged on the photo, or the box of a recognised food that was skipped for now, so a
+def manual_food_box(photo, result, tag):
+    """The new food's box: drawn on the photo, or the box of a recognised food that was skipped for now, so a
     wrongly named food is corrected by skipping it and adding the right one in its place."""
     _, skipped, _ = current_items(result)
     by_id = {item['detection_id']: item for item in skipped}
@@ -525,19 +462,21 @@ def manual_food_box(image, result, tag):
                           t('pick.box_reuse', name=dish_name(by_id[o])),
                           horizontal=True, key=f'manual_box_source_{tag}_{language()}')
     if choice == 'draw':
-        box = box_picker(image, key='food_picker_' + tag, name='food')
+        box = box_picker(photo['shown'], photo['size'], key='food_box_' + tag,
+                         labels={'status': t('pick.box_status'), 'reset': t('pick.corners_reset')})
         return dict(zip(('x_min', 'y_min', 'x_max', 'y_max'), box)) if box else None
     reused = by_id[choice]
-    st.image(display_jpeg(draw_items(image, [{**reused, 'display_name': dish_name(reused)}])), width='stretch')
+    labelled_photo(photo['shown'], photo['size'], [{**reused, 'display_name': dish_name(reused)}],
+                   key='reused_label', alt=t('head.plate'))
     return dict(reused['bounding_box'])
 
 
-def add_dish_picker(image, result):
-    """The photo as a box picker for a food Gemini missed or named wrong."""
+def add_dish_picker(photo, result):
+    """The photo to box a food on that Gemini missed or named wrong."""
     tag = input_tag()
     st.markdown(theme.pick_intro(t('plate_mode.add'), t('pick.add_lead')), unsafe_allow_html=True)
     food = manual_food_choice(tag)
-    box = manual_food_box(image, result, tag)
+    box = manual_food_box(photo, result, tag)
     add, cancel = st.columns(2)
     if add.button(t('btn.add_this'), type='primary', disabled=box is None, key='manual_add_' + tag, width='stretch'):
         manual = st.session_state.setdefault('manual_items', [])
@@ -560,8 +499,8 @@ def side_staged(staged, note, remove_key, retake=False):
     """A chosen side photo: thumbnail, name and a remove button (worded "another one" when it cannot be used)."""
     with st.container(key='fc_side_staged'):
         thumb, info = st.columns([1, 2.4], vertical_alignment='center')
-        if staged.get('thumb') is not None:
-            thumb.image(staged['thumb'], width='stretch')
+        if 'shown' in staged:
+            thumb.image(staged['shown'], width='stretch')
         info.markdown(theme.side_staged(staged['name'], t('side.unusable') if staged.get('error') else note),
                       unsafe_allow_html=True)
         if staged.get('error'):
@@ -586,15 +525,12 @@ def key_field():
 
 
 def start_card(raw, key):
-    """Next to the chosen photo: the optional side photo, the visitor's own API key, consent, then start; or pick
-    another photo."""
+    """Next to the chosen photo: what starting needs (a key when the page has none, the consent), the start button,
+    then what is optional: a side photo, the visitor's own key, another photo."""
     st.markdown(theme.start_intro(), unsafe_allow_html=True)
-    staged = st.session_state.get('side_photo')
-    if staged:
-        side_staged(staged, t('side.note_with_top'), 'side_remove_start')
-    else:
-        side_drop()
-    key_field()
+    shared = gemini_key() is not None
+    if not shared:
+        key_field()
     consent = st.checkbox(t('consent.label'), key='gemini_consent')
     st.caption(t('consent.privacy'))
     readable = 'image' in preview_image(raw)
@@ -602,12 +538,21 @@ def start_card(raw, key):
         st.session_state.pop('gemini_error', None)
         start_recognition(raw, key)
         st.rerun()
-    if staged and not staged.get('error'):
-        st.caption(t('start.side_caption'))
+    if not key and not own_key():  # a typed key that cannot be one is explained at its field
+        st.caption(t('key.needed'))
+    elif not consent:
+        st.caption(t('start.need_consent'))
     if st.session_state.get('gemini_error'):
         st.error(error_text(st.session_state['gemini_error']))
-    if not key and not own_key():
-        st.warning(t('key.needed'))
+    staged = st.session_state.get('side_photo')
+    if staged:
+        side_staged(staged, t('side.note_with_top'), 'side_remove_start')
+        if not staged.get('error'):
+            st.caption(t('start.side_caption'))
+    else:
+        side_drop()
+    if shared:
+        key_field()
     if st.button(t('btn.change_photo'), key='change_photo_start', width='stretch'):
         change_photo()
 
@@ -658,7 +603,7 @@ def recognition_card(result, rows, items):
         st.markdown(f'<div class="fc-dish">{theme.escape(names or t("recog.none"))}</div>', unsafe_allow_html=True)
     manual_ids = {i['detection_id'] for i in st.session_state.get('manual_items', [])}
     for index, (row, item) in enumerate(zip(rows, items), 1):
-        left, right = st.columns([3.2, 1.3], vertical_alignment='center')
+        left, right = st.columns([3.2, 1.3])
         name = row['name'] + (t('recog.manual_tag') if row['id'] in manual_ids else '')
         left.markdown(theme.item_header(index, name, row_meta(row, item)), unsafe_allow_html=True)
         placeholder = (t('recog.placeholder_about', grams=row['grams']['mid'])
@@ -720,11 +665,10 @@ def _quad(card):
     return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
 
 
-def run_side_view(image, card, source, items, key):
-    """Read the camera angle from the card, paint the card over, ask Gemini where each dish is; store the outcome.
-
-    image: the side photo as session state keeps it (JPEG bytes)."""
-    side = {'image': image, 'card': card, 'card_source': source}
+def run_side_view(card, source, items, key):
+    """Read the camera angle from the card in the side photo, paint the card over, ask Gemini where each dish is;
+    store the outcome."""
+    side = {'card': card, 'card_source': source}
     try:
         geometry = side_view_geometry(card)
     except ValueError as error:
@@ -737,7 +681,7 @@ def run_side_view(image, card, source, items, key):
     try:
         with st.spinner(t('spin.side')):
             with HEAVY_WORK:
-                outgoing = seal_photo(pixels(image), _quad(card))
+                outgoing = seal_photo(open_photo(st.session_state['side_photo']['image']), _quad(card))
             found = recognize_side_view(outgoing, dishes, clients=gemini_clients(key),
                                         notes_language=NOTES_LANGUAGE[language()])
     except RecognitionError as error:
@@ -747,15 +691,15 @@ def run_side_view(image, card, source, items, key):
     st.session_state['side'] = {**side, 'geometry': geometry, **found}
 
 
-def analyse_side_photo(image, items, key):
+def analyse_side_photo(items, key):
     """Find the card in the side photo, then measure; without a card the side photo waits for a hand-drawn box."""
     reference, designs = card_references()
     with st.spinner(t('spin.side_card')), HEAVY_WORK:
-        card = find_card(pixels(image), reference, designs, side=True)
+        card = find_card(open_photo(st.session_state['side_photo']['image']), reference, designs, side=True)
     if card:
-        run_side_view(image, card['quad'], 'auto', items, key)
+        run_side_view(card['quad'], 'auto', items, key)
     else:
-        st.session_state['side'] = {'image': image, 'card': None, 'need_card': True}
+        st.session_state['side'] = {'card': None, 'need_card': True}
 
 
 def side_section(items, rows, key):
@@ -771,15 +715,14 @@ def side_section(items, rows, key):
     staged = st.session_state.get('side_photo')
     measured = side.get('geometry') is not None and side.get('boxes') is not None
     st.markdown('<div class="fc-divider"></div>' +
-                theme.card_head(t('head.side'), t('chip.measured') if measured else t('chip.optional')),
+                theme.card_head(t('side.name'), t('chip.measured') if measured else t('chip.optional')),
                 unsafe_allow_html=True)
     if measured:
-        side_result(items, rows, side)
+        side_result(items, rows, side, staged)
         if st.button(t('btn.side_remove'), key='side_clear_' + tag):
             remove_side()
         return
     if not staged:
-        st.markdown(theme.side_offer(), unsafe_allow_html=True)
         side_drop()
         return
     note = t('side.note_pending' if not side else 'side.note_need_card' if side.get('need_card') else
@@ -792,21 +735,23 @@ def side_section(items, rows, key):
         consent = st.checkbox(t('consent.label'), key='gemini_consent')
     if side.get('error'):
         st.error(error_text(side['error']))
-    if side.get('need_card') and side.get('image') is not None:
+        if side['error'].startswith(KEY_ERRORS):  # the start card with the key field is gone by now
+            key_field()
+    if side.get('need_card'):
         st.info(t('side.info_need_card'))
-        box = corner_picker(pixels(side['image']), key='side_card_' + tag, labels=corner_labels(), side=True)
+        box = corner_picker(staged['shown'], staged['size'], key='side_card_' + tag, labels=corner_labels(), side=True)
         if st.button(t('btn.side_card_go'), type='primary', disabled=box is None or not (consent and key),
                      key='side_card_go_' + tag):
-            run_side_view(side['image'], box, 'manual', items, key)
+            run_side_view(box, 'manual', items, key)
             st.rerun()
     elif side.get('error') != 'side_angle':  # a wrong angle needs a new photo, not another try
         if st.button(t('btn.side_retry') if side.get('error') else t('btn.side_go'), type='primary',
                      disabled=not (consent and key), key='side_go_' + tag):
-            analyse_side_photo(staged['image'], items, key)
+            analyse_side_photo(items, key)
             st.rerun()
 
 
-def side_result(items, rows, side):
+def side_result(items, rows, side, photo):
     """The side photo with the dishes Gemini found in it, and the grams with and without it."""
     numbered, unseen = [], []
     for index, item in enumerate(items, 1):
@@ -818,7 +763,8 @@ def side_result(items, rows, side):
         else:
             unseen.append(name)
     left, right = st.columns([1, 1.15], gap='medium')
-    left.image(drawn_photo('side', side['image'], numbered), width='stretch')
+    with left:
+        labelled_photo(photo['shown'], photo['size'], numbered, key='side_labels', alt=t('side.name'))
     right.markdown(theme.side_table(rows), unsafe_allow_html=True)
     if unseen:
         right.caption(t('side.unseen', names=join(unseen)))
@@ -861,7 +807,6 @@ def photo_bytes():
             st.session_state['input_key'] = input_key
     else:
         st.session_state.pop('result', None)
-        st.session_state.pop('image', None)
     return raw
 
 
@@ -891,6 +836,16 @@ def result_footer_expanders(result, total, items):
             st.caption(t('result.source_body'))
 
 
+def show_what_changed(result):
+    """Scroll to what just changed: the top when a photo was chosen or its result is ready (its total is there), the
+    photo when the card or a food is to be marked on it. The browser runs the script only when its text changes, so
+    typing grams or switching the language does not move the page."""
+    mode = st.session_state.get('plate_mode') if result else None
+    place = "document.querySelector('.st-key-fc_plate')?.scrollIntoView()" if mode else (
+        """document.querySelector('[data-testid="stMain"]')?.scrollTo(0, 0)""")
+    st.html(f'<script>/* {input_tag()} {bool(result)} {mode} */ {place};</script>', unsafe_allow_javascript=True)
+
+
 def main():
     set_language(page_language())
     st.set_page_config(page_title=t('page.title'), page_icon=':material/restaurant:', layout='wide')
@@ -914,12 +869,13 @@ def main():
         st.markdown(theme.steps(0), unsafe_allow_html=True)
         upload_stage(key)
         st.markdown(theme.footer(), unsafe_allow_html=True)
+        show_what_changed(None)
         return
     # Photo chosen or result ready: compact header, no 3-step cards, result summary immediately at top.
-    st.markdown(theme.header(compact=bool(result)), unsafe_allow_html=True)
+    st.markdown(theme.header(compact=True), unsafe_allow_html=True)
     if result:
         summary_card(result, rows, total, missing, macros)
-    left, right = st.columns([1.38, 1], gap='large')
+    left, right = st.columns([1.38, 1], gap='medium')
     with left:
         with st.container(key='fc_plate'):
             plate_card(result, raw, items, rows, key)
@@ -937,6 +893,7 @@ def main():
         if dev_mode():
             developer_details(result)
     st.markdown(theme.footer(), unsafe_allow_html=True)
+    show_what_changed(result)
 
 
 if __name__ == '__main__':

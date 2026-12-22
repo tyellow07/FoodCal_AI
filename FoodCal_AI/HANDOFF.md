@@ -112,6 +112,5 @@ python -B -m src.pipeline.diagnostic_demo
 3. 團隊決策：照片審查第 10 節八項、TFDA 條款核對者、校準核可者與份量複核者。
 4. 找 ≥ 5 位非組員做易用性測試（`docs/usability_test_v0.md`），其中一次用真手機完成 T1（模擬器已在 360／390 px、六種語言看過，`docs/demo_ui_v0.md` 最後一節）。
 5. 辨識速度：Gemini 一次 8.9–37 秒，評分表 4c 要 p95 ≤ 5 秒（量法：`tools.run_gemini_batch` 後跑 `tools.measure_latency --predictions`）。
-   手機上拖曳框選的照片固定 540 px 寬，會被切掉右邊（手動加食材時），要另做手機版框選。
 6. 工程：組員在 macOS 與 Windows 各做一次乾淨安裝；之後的變更走 PR，由作者以外的人 review。
 7. 已完成：標註的 `reference_card` 框與校園餐工作流程（2026-11-19）；食材表 226 種，含肉類與海鮮（2026-11-26，`docs/nutrition_model_v0.md` 第 9、10 節）。

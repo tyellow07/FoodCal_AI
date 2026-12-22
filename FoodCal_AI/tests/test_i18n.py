@@ -156,7 +156,6 @@ class TranslatedTextTests(LanguageScope):
         self.assertIn('Recipe candidates may explain hidden calories', theme.key_rule())
         self.assertIn('레시피는', theme.key_rule())
         self.assertIn('KEY RULE', theme.key_rule())
-        self.assertIn('측면 사진', theme.side_offer())
         set_language('en')
         self.assertNotIn('·', theme.card_head(t('head.plate')))  # English labels are not doubled
         self.assertEqual(theme._css_string("it's"), "'it\\'s'")
@@ -211,14 +210,6 @@ class RecognitionNamesTests(unittest.TestCase):
         self.assertEqual(nutrition['method_key'], 'pan_fried')
         self.assertEqual(food_nutrition([('egg', 100)], 'made_up')['method_key'], 'none')
 
-    def test_photo_tags_use_a_font_with_the_letters(self):
-        from src.ui.adapter import _draws, label_font
-        for text in ('흰쌀밥', 'Cơm trắng, mướp xào', '紫米飯', 'Nasi putih'):
-            font, ok = label_font(24, text)
-            if not ok:
-                self.skipTest('no font on this computer has these letters')
-            self.assertTrue(_draws(font.path, text), text)
-
 
 def image_bytes():
     buffer = BytesIO()
@@ -239,8 +230,6 @@ class LanguageSwitchTests(unittest.TestCase):
 
     @staticmethod
     def recognised(app):
-        from src.ui.adapter import decode_upload
-        app.session_state['image'] = decode_upload(app.session_state['photo']['raw'])
         app.session_state['card_box'], app.session_state['card_source'] = [20, 20, 180, 120], 'manual'
         names = {'zh-TW': '白飯', 'en': 'White rice', 'ja': '白ごはん', 'ko': '흰쌀밥', 'id': 'Nasi putih', 'vi': 'Cơm trắng'}
         app.session_state['result'] = {

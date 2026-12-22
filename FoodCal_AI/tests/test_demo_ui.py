@@ -194,14 +194,23 @@ class UIAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'invalid_image_content'):
             decode_upload(buffer.getvalue()[:-200])
 
-    def test_labelled_photo_is_drawn_at_display_size(self):
-        from src.ui import adapter
-        photo = Image.new('RGB', (2016, 1512), 'white')
-        item = {'detection_id': 'G1', 'display_name': 'rice',
-                'bounding_box': {'x_min': 200, 'y_min': 200, 'x_max': 1000, 'y_max': 1000}}
-        drawn = adapter.draw_items(photo, [item])
-        self.assertLess(drawn.height, 1.3 * adapter.DISPLAY_SIDE * 1512 / 2016)
-        self.assertEqual(item['bounding_box']['x_max'], 1000)  # the caller's boxes stay in photo pixels
+    def test_label_boxes_are_ordered_and_cut_to_the_photo(self):
+        from src.ui.photo_labels import COLORS, label_items
+        inverted = {'x_min': 300, 'y_min': 240, 'x_max': 120, 'y_max': 80}
+        outside = {'x_min': -20, 'y_min': 400, 'x_max': 900, 'y_max': 700}
+        shown = label_items([{'detection_id': 'G1', 'display_name': '<b>白飯</b>', 'bounding_box': inverted},
+                             {'detection_id': 'G2', 'bounding_box': outside, 'number': 8}], (640, 480))
+        self.assertEqual([i['box'] for i in shown], [[120, 80, 300, 240], [0, 400, 640, 480]])
+        self.assertEqual([i['name'] for i in shown], ['<b>白飯</b>', 'G2'])  # the browser adds it as text, never as HTML
+        self.assertEqual([i['number'] for i in shown], [1, 8])
+        self.assertEqual([i['color'] for i in shown], [COLORS[0], COLORS[1]])  # the colour of its number in the list
+
+    def test_food_box_from_two_corners(self):
+        from src.ui.corner_picker import box_from_corners
+        self.assertEqual(box_from_corners([[120.6, 80.7], [10.4, 20.2]], (640, 480)), [10, 20, 121, 81])
+        self.assertEqual(box_from_corners([[-5, 500], [700, -2]], (640, 480)), [0, 0, 640, 480])
+        for bad in (None, [], [[1, 2]], [[5, 5], [5, 90]], [[5, 5], [90, 5]], [[1, 1], [2, 2], [3, 3]]):
+            self.assertIsNone(box_from_corners(bad, (640, 480)), bad)
 
     def test_every_decode_error_has_a_message(self):
         from src.ui.app import PHOTO_ERRORS, error_text, photo_error
@@ -225,12 +234,6 @@ class UIAdapterTests(unittest.TestCase):
         result, _ = analyze_upload(image_bytes(), enabled=True, detector_factory=lambda: detector)
         self.assertEqual(result['status'], 'blocked')
         self.assertIsNone(result['detection_snapshot'])
-
-    def test_draw_handles_inverted_box_coordinates(self):
-        from src.ui.adapter import draw_items
-        image = Image.new('RGB', (640, 480), 'white')
-        inverted = {'x_min': 300, 'y_min': 240, 'x_max': 120, 'y_max': 80}
-        draw_items(image, [{'detection_id': 'G1', 'display_name': '白飯', 'bounding_box': inverted}])
 
 
 try:
@@ -274,7 +277,6 @@ class StreamlitOfflineTests(unittest.TestCase):
     @staticmethod
     def recognised(app):
         """Session state as a recognition of the chosen photo leaves it: one rice dish and a card box."""
-        app.session_state['image'] = decode_upload(app.session_state['photo']['raw'])
         app.session_state['card_box'], app.session_state['card_source'] = [20, 20, 180, 120], 'manual'
         app.session_state['result'] = {
             'engine': 'gemini', 'card_masked': False, 'model': 'test-model', 'latency_s': 1, 'usage': {}, 'notes': '',
@@ -313,23 +315,37 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertTrue(app.session_state['gemini_consent'])
         self.assertFalse(any(c.key == 'gemini_consent' for c in app.checkbox))
 
-    def test_photos_are_kept_as_jpeg_bytes_and_drawn_once(self):
+    def test_photos_are_kept_as_jpeg_bytes(self):
         """The public site shares 512 MB between all visitors: no decoded photo may stay in session state."""
         app = self.photo_app()
-        self.assertEqual(sorted(app.session_state['preview']), ['image', 'shown'])
-        self.assertTrue(all(isinstance(v, bytes) for v in app.session_state['preview'].values()))
+        self.side_box(app)[0].set_value(('side.png', image_bytes(), 'image/png')).run()
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app).run()
+        self.assertFalse(app.exception)
+        for kept in ('preview', 'side_photo'):
+            photo = app.session_state[kept]
+            self.assertEqual(photo['size'], (640, 480))
+            self.assertTrue(photo['image'].startswith(b'\xff\xd8\xff') and photo['shown'].startswith(b'\xff\xd8\xff'))
+        from src.ui.app import SESSION_KEYS
+        self.assertFalse([k for k in SESSION_KEYS if k in app.session_state and isinstance(app.session_state[k], Image.Image)])
+
+    def test_labels_are_drawn_by_the_browser(self):
+        """The public site's server has no Chinese font, so the page sends names and boxes, not a drawn picture."""
+        from src.ui import photo_labels
+        app = self.photo_app()
         app.checkbox(key='gemini_consent').check().run()
         self.recognised(app)
-        app.session_state['image'] = app.session_state['preview']['image']  # as start_recognition leaves it
-        app.run()
-        self.assertFalse(app.exception)
-        self.assertTrue(app.session_state['drawn']['top']['jpeg'].startswith(b'\xff\xd8\xff'))
-        with patch('src.ui.adapter.draw_items', side_effect=AssertionError('drawn again')) as draw:
+        drawn = []
+        with patch('src.ui.photo_labels.labelled_photo', side_effect=lambda *a, **k: drawn.append((a, k))):
             app.run()
-            self.assertFalse(app.exception)
-            draw.assert_not_called()
-            app.toggle(key='show_boxes').set_value(False).run()  # something on the picture changed
-            self.assertTrue(app.exception)
+            app.toggle(key='show_boxes').set_value(False).run()
+        self.assertFalse(app.exception)
+        (jpeg, size, items), options = drawn[0]
+        self.assertEqual((jpeg, size), (app.session_state['preview']['shown'], (640, 480)))
+        self.assertEqual(photo_labels.label_items(items, size),
+                         [{'name': '白飯', 'number': 1, 'box': [240, 120, 480, 360], 'color': photo_labels.COLORS[0]}])
+        self.assertEqual(options['key'], 'top_labels')
+        self.assertEqual(drawn[-1][0][2], [])  # labels off: the photo alone
 
     @staticmethod
     def side_box(app):
@@ -628,10 +644,10 @@ class StreamlitOfflineTests(unittest.TestCase):
             self.assertEqual(app.text_input(key='own_api_key').label, '你的 Gemini API 金鑰')
             app.checkbox(key='gemini_consent').check().run()
             self.assertTrue(self.start_button(app).disabled)
-            self.assertTrue(any('先在上面貼上' in w.value for w in app.warning))
+            self.assertTrue(any('先在上面貼上' in c.value for c in app.caption))
             app.text_input(key='own_api_key').input('AIzaOwnKey').run()
             self.assertFalse(self.start_button(app).disabled)
-            self.assertFalse(any('先在上面貼上' in w.value for w in app.warning))
+            self.assertFalse(any('先在上面貼上' in c.value for c in app.caption))
 
     def test_upload_step_says_the_key_goes_in_the_next_step(self):
         with patch.dict(os.environ, {'GEMINI_API_KEY': ''}):
@@ -685,14 +701,6 @@ class OwnKeyHelperTests(unittest.TestCase):
         self.assertTrue(well_formed_key('AIzaSyA-1_b2'))
         for bad in ('', 'AIza key', 'AIza\tkey', '金鑰', 'AIza\x00'):
             self.assertFalse(well_formed_key(bad), repr(bad))
-
-    def test_selection_box_rejects_empty_and_zero_area_selections(self):
-        from src.ui.app import selection_box
-        self.assertEqual(selection_box({'x': [10.4, 120.6], 'y': [20.2, 80.7]}, 640, 480), [10, 20, 121, 81])
-        self.assertEqual(selection_box({'x': [-5, 700], 'y': [-2, 500]}, 640, 480), [0, 0, 640, 480])
-        for bad in (None, {}, {'x': [], 'y': []}, {'x': [100.1, 100.4], 'y': [40, 90]},
-                    {'x': [40, 90], 'y': [100.1, 100.4]}, {'x': [700, 800], 'y': [10, 50]}):
-            self.assertIsNone(selection_box(bad, 640, 480), bad)
 
 
 if __name__ == '__main__':
