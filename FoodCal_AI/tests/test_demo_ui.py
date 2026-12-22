@@ -1,5 +1,7 @@
 """Pure offline UI adapter tests; optional Streamlit AppTest in UI environment."""
+import json
 import os
+import re
 from copy import deepcopy
 from importlib import import_module
 from io import BytesIO
@@ -500,6 +502,29 @@ class StreamlitOfflineTests(unittest.TestCase):
         for text in ('274<small>kcal</small>', '目前算到的熱量', '算不出熱量：仙草凍（食材表裡還沒有）。'):
             self.assertIn(text, page)
         self.assertNotIn('還沒算進去', page)
+
+    def test_the_result_can_be_kept_as_a_picture(self):
+        """The visitor's browser draws it, from the page's texts, the food boxes and where the card is."""
+        from src.ui import result_image
+        unknown = {'detection_id': 'G2', 'class_name': 'other', 'display_name': '仙草凍', 'components': [('other', 100)]}
+        with patch('src.ui.result_image.save_button') as drawn:
+            app = self.grams_app(unknown)
+            drawn.assert_not_called()  # without a card or a weight there is no total yet
+            self.type_grams(app, G1=150)
+            data = json.loads(json.dumps(drawn.call_args.args[1]))  # as the browser gets it
+            app.session_state['card_box'] = [[40, 20], [300, 60], [290, 220], [30, 180]]
+            app.toggle(key='show_boxes').set_value(False).run()
+            hidden = drawn.call_args.args[1]
+        self.assertFalse(app.exception)
+        self.assertEqual((data['head'], data['kcal'], data['weight']), ('目前算到的熱量', '274', '約 150 g'))
+        self.assertEqual([(d['number'], d['name'], d['grams'], d['kcal']) for d in data['dishes']],
+                         [(1, '白飯', '150 g', 274), (2, '仙草凍', '沒算進合計', None)])  # no advice on what to press
+        self.assertEqual((data['dishes'][0]['box'], data['card']), ([240, 120, 480, 360], None))
+        self.assertEqual(data['photo'], {'width': 640, 'height': 480})  # what the boxes are measured in
+        self.assertEqual([d['box'] for d in hidden['dishes']], [None, None])  # names switched off on the page
+        self.assertEqual(hidden['card'], [[40, 20], [300, 60], [290, 220], [30, 180]])  # painted over all the same
+        for source, given in ((r'data\.(\w+)', data), (r'words\.(\w+)', data['words'])):
+            self.assertEqual(set(re.findall(source, result_image.JS)) - set(given), set())  # nothing drawn 'undefined'
 
     def test_grams_field_starts_from_the_estimate(self):
         with patch('src.ui.grams_field.grams_field') as field_drawn:

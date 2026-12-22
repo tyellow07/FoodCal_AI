@@ -550,8 +550,13 @@ def mobile_summary(total, macros, nutrients=None):
             f'<div class="fc-meta">{escape(t("mobile.more"))}</div></div>')
 
 
+def macro_energy(macros):
+    """kcal of each macronutrient, which its part of the colour bar stands for."""
+    return {'protein': macros['protein'] * 4, 'carb': macros['carb'] * 4, 'fat': macros['fat'] * 9}
+
+
 def _macro_bar_html(macros):
-    energy = {'protein': macros['protein'] * 4, 'carb': macros['carb'] * 4, 'fat': macros['fat'] * 9}
+    energy = macro_energy(macros)
     whole = sum(energy.values()) or 1
     return ''.join(f'<div style="width:{float(energy[k] / whole * 100):.1f}%;background:{MACRO_COLORS[k]}"></div>'
                    for k in ('protein', 'carb', 'fat'))

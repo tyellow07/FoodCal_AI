@@ -78,6 +78,7 @@
 !/src/ui/corner_picker.py
 !/src/ui/grams_field.py
 !/src/ui/photo_labels.py
+!/src/ui/result_image.py
 !/src/visual_ingredients/__init__.py
 !/src/visual_ingredients/adapter.py
 !/src/visual_ingredients/review.py
