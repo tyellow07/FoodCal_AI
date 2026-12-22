@@ -185,6 +185,7 @@
 !/src/ui/portions.py
 !/tests/test_rough_volume.py
 !/src/portion/card_locator.py
+!/src/portion/card_features.txt
 !/tools/setup_card_reference.py
 !/tests/test_card_locator.py
 !/tests/test_card_finder.py
