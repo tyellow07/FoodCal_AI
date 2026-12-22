@@ -98,6 +98,31 @@ class UIAdapterTests(unittest.TestCase):
                 decode_upload(b'\x89PNG\r\n\x1a\ncorrupt')
             fallback.assert_not_called()
 
+    def test_any_supported_image_format_is_normalized_to_jpeg(self):
+        from src.ui.adapter import normalize_to_jpeg
+        for fmt in ('PNG', 'WEBP', 'BMP', 'GIF', 'TIFF'):
+            buf = BytesIO()
+            Image.new('RGB', (160, 120), (30, 120, 210)).save(buf, format=fmt)
+            jpeg_bytes = normalize_to_jpeg(buf.getvalue())
+            self.assertTrue(jpeg_bytes.startswith(b'\xff\xd8\xff'), fmt)
+            decoded = decode_upload(buf.getvalue())
+            self.assertEqual((decoded.format, decoded.mode, decoded.size), ('JPEG', 'RGB', (160, 120)), fmt)
+        # Transparent RGBA PNG flattens onto white when converted to JPEG.
+        rgba_buf = BytesIO()
+        Image.new('RGBA', (64, 64), (0, 0, 0, 0)).save(rgba_buf, format='PNG')
+        flat = decode_upload(rgba_buf.getvalue())
+        self.assertEqual(flat.format, 'JPEG')
+        self.assertGreater(flat.getpixel((32, 32))[0], 240)
+        # HEIC / HEIF converts cleanly to JPEG in memory when pillow_heif is installed.
+        try:
+            import pillow_heif
+        except ImportError:
+            return
+        heif_buf = BytesIO()
+        pillow_heif.from_pillow(Image.new('RGB', (160, 120), (200, 90, 40))).save(heif_buf)
+        heif_decoded = decode_upload(heif_buf.getvalue())
+        self.assertEqual((heif_decoded.format, heif_decoded.mode, heif_decoded.size), ('JPEG', 'RGB', (160, 120)))
+
     def test_phone_exif_orientation_applied_then_metadata_dropped(self):
         source = Image.new('RGB', (400, 300), 'white')
         source.paste((255, 0, 0), (0, 0, 40, 40))  # red marker at stored top-left
@@ -422,7 +447,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertTrue(any('class="fc-empty"' in m.value and '沒有要算的食物' in m.value for m in app.markdown))
         self.assertFalse(any('class="fc-empty"' in m.value and '還沒有學生證' in m.value for m in app.markdown))
 
-    def test_ingredients_are_listed_under_their_dishes_with_the_recipe(self):
+    def test_ingredients_show_only_name_and_weight_without_recipe_box(self):
         app = self.photo_app()
         app.checkbox(key='gemini_consent').check().run()
         self.recognised(app)
@@ -438,17 +463,27 @@ class StreamlitOfflineTests(unittest.TestCase):
         app.run()
         self.assertFalse(app.exception)
         self.assertTrue(any('class="fc-dish"' in m.value and '照燒雞腿飯' in m.value for m in app.markdown))
-        self.assertTrue(any('class="fc-recipes"' in m.value and '收汁' in m.value and '依食譜推測' in m.value
-                            for m in app.markdown))
-        self.assertTrue(any('class="fc-name">照燒雞<' in m.value and '屬於照燒雞腿飯' in m.value for m in app.markdown))
-        self.assertTrue(any('class="fc-name">白飯<' in m.value for m in app.markdown))
+        self.assertFalse(any('class="fc-recipes"' in m.value for m in app.markdown))
+        self.assertFalse(any('屬於照燒雞腿飯' in m.value or '看不到的油、糖約' in m.value for m in app.markdown))
+        self.assertTrue(any('class="fc-name">照燒雞<' in m.value and 'g</div>' in m.value for m in app.markdown))
+        self.assertTrue(any('class="fc-name">白飯<' in m.value and 'g</div>' in m.value for m in app.markdown))
         app.selectbox(key='lang').set_value('en').run()
-        self.assertTrue(any('class="fc-name">Teriyaki chicken<' in m.value and 'part of Teriyaki chicken rice' in m.value
+        self.assertTrue(any('class="fc-name">Teriyaki chicken<' in m.value and 'g</div>' in m.value
                             for m in app.markdown))
-        tag = str(app.session_state['input_key'][0])[:12]
-        app.checkbox(key=f'skip_{tag}_G1').check().run()
-        app.checkbox(key=f'skip_{tag}_G2').check().run()
-        self.assertFalse(any('class="fc-recipes"' in m.value for m in app.markdown))  # no ingredient left of it
+        self.assertFalse(any('part of Teriyaki chicken rice' in m.value for m in app.markdown))
+
+    def test_english_gemini_note_is_hidden_on_chinese_page(self):
+        app = self.photo_app()
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app)
+        app.session_state['result'] = {
+            **app.session_state['result'],
+            'notes': 'The photo shows only a serving of plain white rice on a plate, alongside a student ID card.',
+        }
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertFalse(any('The photo shows only' in m.value for m in app.markdown))
+        self.assertTrue(any('Gemini 看照片辨識' in m.value for m in app.markdown))
 
     def test_a_wrongly_named_food_is_corrected_in_its_own_box(self):
         """Skip the wrong food, add the right ingredient with its cooking method, reusing the skipped food's box."""
@@ -479,11 +514,11 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertEqual(added['bounding_box'], {'x_min': 240, 'y_min': 120, 'x_max': 480, 'y_max': 360})
         self.assertIsNone(app.session_state['plate_mode'])
         tofu = INGREDIENTS['tofu'][0]
-        self.assertTrue(any(f'class="fc-name">{tofu}（手動加入）<' in m.value and '滷／紅燒' in m.value
+        self.assertTrue(any(f'class="fc-name">{tofu}（手動加入）<' in m.value and 'g</div>' in m.value
                             for m in app.markdown))
         self.assertTrue(any('class="fc-kcal"' in m.value for m in app.markdown))  # counted with the card's scale
         app.selectbox(key='lang').set_value('en').run()  # the hand-added name follows the language
-        self.assertTrue(any('class="fc-name">Tofu' in m.value and 'Braised in soy' in m.value for m in app.markdown))
+        self.assertTrue(any('class="fc-name">Tofu' in m.value and 'g</div>' in m.value for m in app.markdown))
 
     def test_a_whole_dish_can_still_be_added_by_hand(self):
         app = self.photo_app()

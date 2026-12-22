@@ -3,8 +3,12 @@ from contextlib import redirect_stdout, redirect_stderr
 from copy import deepcopy
 from hashlib import sha256
 from io import BytesIO, StringIO
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, UnidentifiedImageError
 from PIL.PngImagePlugin import PngImageFile
 from PIL.JpegImagePlugin import JpegImageFile
 from PIL.WebPImagePlugin import WebPImageFile
@@ -13,45 +17,148 @@ from src.recipes import RecipeRetriever, InvalidDetectionResultError
 from src.pipeline.diagnostic_demo import DEFAULT_FIXTURES, run_demo
 from src.portion import diagnostic_photo_energy
 
+try:
+    import pillow_heif
+except ImportError:
+    pillow_heif = None
+
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_PIXELS = 20_000_000  # bigger photos (48 MP phone cameras) are shrunk, not rejected
 MAX_LONG_SIDE = 4032  # the size of a 12 MP phone photo: plenty for the card finder; Gemini gets 1568 px anyway
 HARD_MAX_PIXELS = 100_000_000  # refuse anything larger outright (decompression-bomb guard)
+NORMALIZED_JPEG_QUALITY = 92
 
 
-def decode_upload(raw):
-    """Upright RGB image without metadata; photos over MAX_PIXELS come back with a long side of MAX_LONG_SIDE.
+def _to_rgb_flat(image):
+    """Convert any PIL image mode to RGB, compositing transparency onto white instead of black."""
+    if image.mode == 'RGB':
+        return image
+    if image.mode in ('RGBA', 'LA') or (image.mode == 'P' and 'transparency' in image.info):
+        rgba = image.convert('RGBA')
+        white = Image.new('RGB', rgba.size, (255, 255, 255))
+        white.paste(rgba, mask=rgba.getchannel('A'))
+        return white
+    return image.convert('RGB')
+
+
+def _pillow_decoder_for(raw):
+    """Return a Pillow ImageFile factory matching raw's header without invoking global PIL.Image.open."""
+    if raw.startswith(b'\x89PNG\r\n\x1a\n'):
+        return PngImageFile
+    if raw.startswith(b'\xff\xd8\xff'):
+        return JpegImageFile
+    if raw.startswith(b'RIFF') and raw[8:12] == b'WEBP':
+        return WebPImageFile
+    Image.init()
+    prefix = raw[:64]
+    for name, (factory, accept) in Image.OPEN.items():
+        if name in ('PNG', 'JPEG', 'WEBP') or accept is None:
+            continue
+        try:
+            if accept(prefix):
+                return factory
+        except Exception:
+            continue
+    return None
+
+
+def _decode_via_sips(raw):
+    """Fallback on macOS: convert exotic formats (RAW/DNG/PDF/etc.) to JPEG bytes via built-in sips."""
+    sips = shutil.which('sips')
+    if not sips or len(raw) < 12:
+        return None
+    try:
+        with tempfile.TemporaryDirectory(prefix='foodcal_sips_') as tmp:
+            src = Path(tmp) / 'input'
+            dst = Path(tmp) / 'output.jpg'
+            src.write_bytes(raw)
+            proc = subprocess.run(
+                [sips, '-s', 'format', 'jpeg', '-s', 'formatOptions', str(NORMALIZED_JPEG_QUALITY),
+                 str(src), '--out', str(dst)],
+                capture_output=True, timeout=15, check=False,
+            )
+            if proc.returncode == 0 and dst.is_file():
+                out = dst.read_bytes()
+                if out.startswith(b'\xff\xd8\xff'):
+                    return out
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return None
+
+
+def _decode_raw_image(raw):
+    """Decode any supported image bytes to an upright RGB PIL Image (downscaled if over MAX_PIXELS)."""
+    decoder = _pillow_decoder_for(raw)
+    if decoder is not None:
+        try:
+            with decoder(BytesIO(raw)) as source:
+                pixels = source.width * source.height
+                if pixels > HARD_MAX_PIXELS:
+                    raise ValueError('image_too_large')
+                shrink = pixels > MAX_PIXELS
+                if shrink and decoder is JpegImageFile:
+                    scale = MAX_LONG_SIDE / max(source.size)
+                    source.draft('RGB', (round(source.width * scale), round(source.height * scale)))
+                source.load()
+                image = _to_rgb_flat(ImageOps.exif_transpose(source))
+                if shrink and max(image.size) > MAX_LONG_SIDE:
+                    image.thumbnail((MAX_LONG_SIDE, MAX_LONG_SIDE), Image.LANCZOS)
+                return image
+        except ValueError:
+            raise
+        except (OSError, SyntaxError) as error:
+            raise ValueError('invalid_image_content') from error
+
+    if pillow_heif is not None and pillow_heif.is_supported(raw):
+        try:
+            heif = pillow_heif.open_heif(BytesIO(raw), convert_hdr_to_8bit=True)
+            pixels = heif.size[0] * heif.size[1]
+            if pixels > HARD_MAX_PIXELS:
+                raise ValueError('image_too_large')
+            image = _to_rgb_flat(ImageOps.exif_transpose(heif.to_pillow()))
+            if pixels > MAX_PIXELS and max(image.size) > MAX_LONG_SIDE:
+                image.thumbnail((MAX_LONG_SIDE, MAX_LONG_SIDE), Image.LANCZOS)
+            return image
+        except ValueError:
+            raise
+        except (OSError, SyntaxError, RuntimeError) as error:
+            raise ValueError('invalid_image_content') from error
+
+    converted = _decode_via_sips(raw)
+    if converted is not None:
+        return _decode_raw_image(converted)
+
+    raise ValueError('unsupported_image_signature')
+
+
+def normalize_to_jpeg(raw, *, quality=NORMALIZED_JPEG_QUALITY):
+    """Convert any uploaded image bytes into clean, upright, metadata-free JPEG bytes.
 
     Errors (ValueError): invalid_upload_size, unsupported_image_signature, image_too_large, invalid_image_content.
     """
     if not isinstance(raw, bytes) or not raw or len(raw) > MAX_UPLOAD_BYTES:
         raise ValueError('invalid_upload_size')
-    # Avoid Ultralytics' global Image.open HEIF fallback/automatic dependency installer.
-    decoder = (PngImageFile if raw.startswith(b'\x89PNG\r\n\x1a\n') else
-               JpegImageFile if raw.startswith(b'\xff\xd8\xff') else
-               WebPImageFile if raw.startswith(b'RIFF') and raw[8:12] == b'WEBP' else None)
-    if decoder is None:
-        raise ValueError('unsupported_image_signature')
-    try:
-        with decoder(BytesIO(raw)) as source:
-            pixels = source.width * source.height
-            if pixels > HARD_MAX_PIXELS:
-                raise ValueError('image_too_large')
-            shrink = pixels > MAX_PIXELS
-            if shrink:  # JPEG can decode straight at 1/2, 1/4 or 1/8 size: fast and light on memory
-                scale = MAX_LONG_SIDE / max(source.size)
-                source.draft('RGB', (round(source.width * scale), round(source.height * scale)))
-            source.load()
-            # Phone photos store rotation in EXIF; apply it before EXIF is discarded so the display,
-            # the detector input and the drawn boxes all use the upright image the user took.
-            image = ImageOps.exif_transpose(source).convert('RGB')
-            if shrink and max(image.size) > MAX_LONG_SIDE:
-                image.thumbnail((MAX_LONG_SIDE, MAX_LONG_SIDE), Image.LANCZOS)
-            image.info.clear()  # Do not carry user EXIF or filenames into the display object.
-            return image
-    except (OSError, SyntaxError) as error:
-        raise ValueError('invalid_image_content') from error
+    image = _decode_raw_image(raw)
+    buffer = BytesIO()
+    image.save(buffer, format='JPEG', quality=quality, optimize=True)
+    return buffer.getvalue()
+
+
+def decode_upload(raw):
+    """Upright RGB JPEG image without metadata, normalized from any supported uploaded image format.
+
+    Every accepted file (JPG, PNG, WebP, HEIC/HEIF, AVIF, BMP, GIF, TIFF, etc.) is converted to JPEG before
+    being returned so preview, student-card detection, and AI recognition all judge the same normalized JPEG.
+    Errors (ValueError): invalid_upload_size, unsupported_image_signature, image_too_large, invalid_image_content.
+    """
+    jpeg_raw = normalize_to_jpeg(raw)
+    with JpegImageFile(BytesIO(jpeg_raw)) as normalized:
+        normalized.load()
+        image = normalized.copy()
+    image.format = 'JPEG'
+    image.info.clear()  # Do not carry user EXIF or filenames into the display object.
+    return image
 
 
 def fixture_demo():
@@ -190,8 +297,9 @@ LABEL_FONTS = ('/System/Library/Fonts/STHeiti Medium.ttc', '/System/Library/Font
                '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', '/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc',
                '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')
 _GLYPHS = {}  # (font path, character) -> whether that font has a glyph for it
-PILLS = (('#dcebd3', '#5f8f52'), ('#fbe7c2', '#c58b2b'), ('#d6e6f5', '#4f7fb0'),
-         ('#f6d9d6', '#b5615a'), ('#e6def3', '#7a64a8'), ('#d9eeeb', '#3f8f86'))
+# Accent palette inspired by clean infographic food callouts: (soft tint fill, vibrant stroke).
+PILLS = (('#e6f4df', '#6cb84e'), ('#fdf0e0', '#e5903c'), ('#e2effa', '#5697d1'),
+         ('#f0e5f9', '#9c66c8'), ('#fae5e5', '#d96666'), ('#dff2f0', '#3aa69b'))
 
 
 def _glyph(font, char):
@@ -215,8 +323,8 @@ def _draws(path, text):
 def label_font(size, text='中文'):
     """(font, True) for the first font on this computer that draws every character of text, else (font, False).
 
-    Without text it looks for a Chinese font, as the tags always did. With no such font the tags show only the
-    dish numbers, never boxes in place of letters.
+    Without text it looks for a Chinese font, as the tags always did. With no such font the tags fall back to
+    detection IDs, never boxes in place of letters.
     """
     from pathlib import Path
     fallback = None
@@ -233,59 +341,352 @@ def label_font(size, text='中文'):
     return fallback or ImageFont.load_default(size=size), False
 
 
-def draw_items(image, items, card=None, show_boxes=True):
-    """Recognised foods as pastel boxes with numbered name tags ("01 紫米飯"), plus the card outline in green.
+def _hex_rgba(color, alpha):
+    color = color.lstrip('#')
+    return tuple(int(color[i:i + 2], 16) for i in (0, 2, 4)) + (alpha,)
 
-    Names are drawn in whatever language display_name is in, with a font that has their letters.
+
+def _wrap_callout_text(draw, font, text, max_width):
+    """Split a long dish name onto at most 2 clean lines that fit within max_width."""
+    text = text.strip()
+    if not text:
+        return ['']
+    box = draw.textbbox((0, 0), text, font=font, anchor='lt')
+    if box[2] - box[0] <= max_width:
+        return [text]
+    if ' ' in text:
+        words = text.split()
+        best = None
+        for cut in range(1, len(words)):
+            first, second = ' '.join(words[:cut]), ' '.join(words[cut:])
+            w1 = draw.textbbox((0, 0), first, font=font, anchor='lt')
+            w2 = draw.textbbox((0, 0), second, font=font, anchor='lt')
+            widest = max(w1[2] - w1[0], w2[2] - w2[0])
+            if best is None or widest < best[0]:
+                best = (widest, [first, second])
+        if best is not None:
+            return best[1]
+    mid = (len(text) + 1) // 2
+    return [text[:mid], text[mid:]]
+
+
+def _rounded_mask(size, radius):
+    """Anti-aliased rounded-rectangle alpha mask via 2x supersampling."""
+    w, h = size
+    scale = 2
+    mask = Image.new('L', (w * scale, h * scale), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * scale - 1, h * scale - 1), radius=radius * scale, fill=255)
+    return mask.resize((w, h), Image.LANCZOS)
+
+
+def _spread_vertical(entries, top_limit, bottom_limit, gap):
+    """Resolve vertical collisions among callout cards on one side while staying near each anchor's y."""
+    if not entries:
+        return []
+    entries = sorted(entries, key=lambda e: e['anchor'][1])
+    tops = []
+    for entry in entries:
+        h = entry['card_h']
+        y = max(top_limit, min(entry['anchor'][1] - h / 2, bottom_limit - h))
+        if tops:
+            prev_bottom = tops[-1][0] + tops[-1][1] + gap
+            if y < prev_bottom:
+                y = prev_bottom
+        tops.append([y, h])
+    # Sweep upward if the bottom-most card overflowed bottom_limit.
+    overflow = (tops[-1][0] + tops[-1][1]) - bottom_limit
+    if overflow > 0:
+        tops[-1][0] -= overflow
+        for i in range(len(tops) - 2, -1, -1):
+            max_top = tops[i + 1][0] - gap - tops[i][1]
+            if tops[i][0] > max_top:
+                tops[i][0] = max_top
+        # If still taller than available height, clamp from top_limit so nothing clips at top.
+        if tops[0][0] < top_limit:
+            shift = top_limit - tops[0][0]
+            for item in tops:
+                item[0] += shift
+    return [round(t[0]) for t in tops]
+
+
+def _separate_anchors(anchors, boxes, min_dist):
+    """Nudge nearly coincident anchor dots slightly apart within their own boxes."""
+    result = [list(pt) for pt in anchors]
+    for i in range(len(result)):
+        for j in range(i):
+            dx = result[i][0] - result[j][0]
+            dy = result[i][1] - result[j][1]
+            if dx * dx + dy * dy < min_dist * min_dist:
+                x0, y0, x1, y1 = boxes[i]
+                step = min_dist * (1 if i % 2 else -1)
+                result[i][1] = max(y0 + 6, min(y1 - 6, result[i][1] + step))
+    return [(float(x), float(y)) for x, y in result]
+
+
+def tag_layout(draw, font, items, size, line, has_names=True):
+    """Compute side-margin callout cards (dish name only) and canvas geometry for food items.
+
+    Returns a list of dicts with keys: item, index, text, lines, side, anchor, rect, color, tint.
+    For compatibility with layout checks, each dict has a non-overlapping `rect = (left, top, right, bottom)`
+    inside the returned canvas bounds (exposed on the layout via `callout_geometry`).
     """
-    canvas = image.convert('RGB').copy()
-    draw = ImageDraw.Draw(canvas)
-    # The page shows the photo about 300-600 px wide, so tags are sized relative to the photo, not in pixels.
-    size = max(18, image.width // 24)
-    names = ''.join(str(item.get('display_name') or '') for item in items)
-    font, has_names = label_font(size, names) if names else label_font(size)
-    line = max(3, image.width // 200)
+    return callout_geometry(draw, font, items, size, line, has_names)['cards']
+
+
+def callout_geometry(draw, font, items, size, line, has_names=True):
+    """Compute canvas size, photo offset, and non-overlapping left/right dish-name callout cards."""
+    photo_w, photo_h = size
+    if not items:
+        return {'canvas_size': (photo_w, photo_h), 'photo_pos': (0, 0), 'cards': []}
+
+    # Normalized boxes clamped to the photo and anchor points at box centers.
+    boxes, anchors = [], []
+    for item in items:
+        x0, y0, x1, y1 = _rect_box(item['bounding_box'])
+        x0 = max(0.0, min(float(photo_w), x0))
+        x1 = max(0.0, min(float(photo_w), x1))
+        y0 = max(0.0, min(float(photo_h), y0))
+        y1 = max(0.0, min(float(photo_h), y1))
+        boxes.append((x0, y0, x1, y1))
+        anchors.append(((x0 + x1) / 2.0, (y0 + y1) / 2.0))
+    anchors = _separate_anchors(anchors, boxes, max(12.0, min(photo_w, photo_h) * 0.03))
+
+    # Assign each item to left or right margin based on its horizontal center;
+    # when 2+ items all land on one side, split cleanly left/right by x so cards stay balanced without crossing lines.
+    sides = ['left' if ax < photo_w / 2.0 else 'right' for ax, _ in anchors]
+    if len(items) >= 2 and len(set(sides)) == 1:
+        order = sorted(range(len(items)), key=lambda idx: anchors[idx][0])
+        half = len(items) // 2
+        for rank, idx in enumerate(order):
+            sides[idx] = 'left' if rank < half else 'right'
+
+    has_left = 'left' in sides
+    has_right = 'right' in sides
+
+    # Card sizing proportional to the photo so dish names stay crisp after Streamlit scales the image.
+    max_text_w = max(120, round(photo_w * 0.25))
+    pad_x = max(16, round(font.size * 0.62))
+    pad_y = max(11, round(font.size * 0.44))
+    line_gap = max(4, round(font.size * 0.24))
+    dot_space = max(14, round(font.size * 0.56))  # small accent dot + gap beside dish name
+
+    entries = []
+    for pos, (item, box, anchor, side) in enumerate(zip(items, boxes, anchors, sides), 1):
+        num = item.get('number', pos)
+        tint, color = PILLS[(num - 1) % len(PILLS)]
+        name = (str(item.get('display_name') or '').strip() if has_names else '')
+        text = name or str(item.get('detection_id') or '')
+        lines = _wrap_callout_text(draw, font, text, max_text_w)
+        line_metrics = [draw.textbbox((0, 0), ln, font=font, anchor='lt') for ln in lines]
+        text_w = max((m[2] - m[0] for m in line_metrics), default=0)
+        line_h = max((m[3] - m[1] for m in line_metrics), default=font.size)
+        text_h = line_h * len(lines) + line_gap * (len(lines) - 1)
+        content_w = dot_space + text_w
+        card_w = content_w + pad_x * 2
+        card_h = text_h + pad_y * 2
+        entries.append({
+            'item': item, 'index': num, 'text': text, 'lines': lines, 'line_metrics': line_metrics,
+            'line_h': line_h, 'line_gap': line_gap, 'text_h': text_h, 'content_w': content_w,
+            'side': side, 'box': box, 'anchor': anchor, 'color': color, 'tint': tint,
+            'card_w': card_w, 'card_h': card_h, 'pad_x': pad_x, 'pad_y': pad_y, 'dot_space': dot_space,
+        })
+
+    # Uniform card width per side gives the crisp, aligned look of the reference diagram.
+    outer_pad = max(18, round(photo_w * 0.030))
+    leader_gap = max(24, round(photo_w * 0.052))
+    min_card_w = max(96, round(photo_w * 0.16))
+    left_entries = [e for e in entries if e['side'] == 'left']
+    right_entries = [e for e in entries if e['side'] == 'right']
+    left_card_w = max((e['card_w'] for e in left_entries), default=0)
+    right_card_w = max((e['card_w'] for e in right_entries), default=0)
+    if has_left:
+        left_card_w = max(left_card_w, min_card_w)
+    if has_right:
+        right_card_w = max(right_card_w, min_card_w)
+
+    left_margin = (outer_pad + left_card_w + leader_gap) if has_left else outer_pad
+    right_margin = (outer_pad + right_card_w + leader_gap) if has_right else outer_pad
+    vert_pad = max(20, round(photo_h * 0.045))
+
+    card_gap = max(14, round(photo_h * 0.03))
+    needed_side_h = max(
+        sum(e['card_h'] for e in left_entries) + card_gap * max(0, len(left_entries) - 1),
+        sum(e['card_h'] for e in right_entries) + card_gap * max(0, len(right_entries) - 1),
+        0,
+    )
+    canvas_w = photo_w + left_margin + right_margin
+    canvas_h = max(photo_h + vert_pad * 2, needed_side_h + vert_pad * 2)
+    photo_x = left_margin
+    photo_y = (canvas_h - photo_h) // 2
+
+    # Position cards cleanly on each side in canvas coordinates. When a side has 2+ cards, gently bias the top and
+    # bottom cards outward so leader lines form clean angled elbows like the reference design.
+    for side_entries, card_x, card_w in ((left_entries, outer_pad, left_card_w),
+                                         (right_entries, photo_x + photo_w + leader_gap, right_card_w)):
+        ordered = sorted(side_entries, key=lambda e: e['anchor'][1])
+        shifted = []
+        for idx, entry in enumerate(ordered):
+            target_y = entry['anchor'][1] + photo_y
+            if len(ordered) == 2:
+                bias = photo_h * 0.085
+                target_y += -bias if idx == 0 else bias
+            shifted.append({**entry, 'anchor': (entry['anchor'][0] + photo_x, target_y)})
+        tops = _spread_vertical(shifted, vert_pad, canvas_h - vert_pad, card_gap)
+        for entry, top in zip(ordered, tops):
+            entry['rect'] = (card_x, top, card_x + card_w, top + entry['card_h'])
+            entry['canvas_anchor'] = (entry['anchor'][0] + photo_x, entry['anchor'][1] + photo_y)
+
+    return {'canvas_size': (canvas_w, canvas_h), 'photo_pos': (photo_x, photo_y), 'cards': entries}
+
+
+def _draw_thick_polyline(draw, points, color, width):
+    """Polyline with smooth circular joints and rounded caps."""
+    if len(points) < 2:
+        return
+    draw.line(points, fill=color, width=width)
+    r = width / 2.0
+    for x, y in points:
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=color)
+
+
+def draw_items(image, items, card=None, show_boxes=True):
+    """Render recognised foods with color-coded highlights, elbow leader lines, and dish-name-only side callouts.
+
+    When show_boxes is False or items is empty, returns the photo itself (with the green student card outline if any).
+    """
+    photo = image.convert('RGB').copy()
+    photo_w, photo_h = photo.size
+    line = max(3, min(photo_w, photo_h) // 170)
+
     if card is not None:
+        card_draw = ImageDraw.Draw(photo)
         if isinstance(card[0], (list, tuple)):
             points = [tuple(p) for p in card]
         else:
             x0, y0, x1, y1 = card
             points = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-        draw.line(points + points[:1], fill='#3d6b4f', width=line, joint='curve')
-    if not show_boxes:
-        return canvas
-    for index, item in enumerate(items, 1):
-        fill, edge = PILLS[(item.get('number', index) - 1) % len(PILLS)]
-        draw.rounded_rectangle(_rect_box(item['bounding_box']), radius=max(6, line * 3), outline=edge, width=line)
-    tags = tag_layout(draw, font, items, canvas.size, line, has_names)
-    for index, (item, (text, (left, top, right, bottom), offset)) in enumerate(zip(items, tags), 1):
-        fill, edge = PILLS[(item.get('number', index) - 1) % len(PILLS)]
-        draw.rounded_rectangle((left, top, right, bottom), radius=8, fill=fill, outline=edge, width=max(1, line // 2))
-        draw.text((left + offset[0], top + offset[1]), text, font=font, anchor='lt', fill='#1f2a24')
-    return canvas
+        card_draw.line(points + points[:1], fill='#3d6b4f', width=line, joint='curve')
 
+    if not show_boxes or not items:
+        return photo
 
-def tag_layout(draw, font, items, size, line, has_names=True):
-    """[(text, tag rectangle, text offset)] for the numbered food tags.
+    # Subtle translucent tinted region + refined colored outline on the photo so food stays uncluttered.
+    photo_rgba = photo.convert('RGBA')
+    overlay = Image.new('RGBA', photo.size, (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
+    region_line = max(2, round(line * 0.75))
+    for pos, item in enumerate(items, 1):
+        _, color = PILLS[(item.get('number', pos) - 1) % len(PILLS)]
+        x0, y0, x1, y1 = _rect_box(item['bounding_box'])
+        x0, x1 = max(0.0, min(float(photo_w), x0)), max(0.0, min(float(photo_w), x1))
+        y0, y1 = max(0.0, min(float(photo_h), y0)), max(0.0, min(float(photo_h), y1))
+        if x1 - x0 < 2 or y1 - y0 < 2:
+            continue
+        radius = max(12, min(int(min(x1 - x0, y1 - y0) * 0.28), int(min(x1 - x0, y1 - y0) / 2)))
+        odraw.rounded_rectangle((x0, y0, x1, y1), radius=radius, fill=_hex_rgba(color, 28))
+        odraw.rounded_rectangle((x0, y0, x1, y1), radius=radius, outline=(255, 255, 255, 130), width=region_line + 2)
+        odraw.rounded_rectangle((x0, y0, x1, y1), radius=radius, outline=_hex_rgba(color, 195), width=region_line)
+    photo = Image.alpha_composite(photo_rgba, overlay).convert('RGB')
 
-    A tag sits just above its box's top-left corner, stays inside the photo, and moves down when it would cover an
-    earlier tag (boxes that start close together otherwise hide each other's names).
-    """
-    width_limit, height_limit = size
-    placed = []
-    for index, item in enumerate(items, 1):
-        box = item['bounding_box']
-        name = item.get('display_name') if has_names else None
-        index = item.get('number', index)  # the side photo keeps each dish's number from the top photo
-        text = f'{index:02d} {name}' if name else f'{index:02d} {item["detection_id"]}'
-        b = draw.textbbox((0, 0), text, font=font, anchor='lt')
-        width, height = b[2] - b[0] + 16, b[3] - b[1] + 11
-        left = max(0, min(box['x_min'] + line, width_limit - width))
-        top = max(0, min(box['y_min'] - height - 2, height_limit - height))
-        for _ in range(len(placed) + 1):
-            hits = [r for _, r, _ in placed if left < r[2] and r[0] < left + width and top < r[3] and r[1] < top + height]
-            if not hits:
-                break
-            top = min(max(r[3] for r in hits) + 2, height_limit - height)
-        placed.append((text, (left, top, left + width, top + height), (8 - b[0], 5 - b[1])))
-    return placed
+    # Pick a font covering all dish names; size proportional to the photo so side cards stay sharp after scaling.
+    font_size = max(18, round(min(photo_w, photo_h) * 0.048))
+    names = ''.join(str(item.get('display_name') or '') for item in items)
+    font, has_names = label_font(font_size, names) if names else label_font(font_size)
+
+    measure = ImageDraw.Draw(photo)
+    layout = callout_geometry(measure, font, items, photo.size, line, has_names)
+    canvas_w, canvas_h = layout['canvas_size']
+    photo_x, photo_y = layout['photo_pos']
+    cards = layout['cards']
+
+    # Light neutral stage with white framed, rounded, drop-shadowed photo.
+    canvas = Image.new('RGBA', (canvas_w, canvas_h), _hex_rgba('#f4f5f2', 255))
+    photo_radius = max(12, round(min(photo_w, photo_h) * 0.026))
+    frame_pad = max(6, round(min(photo_w, photo_h) * 0.012))
+    blur_r = max(8, round(min(photo_w, photo_h) * 0.018))
+    shadow_dy = max(4, blur_r // 3)
+
+    # Photo drop shadow.
+    shadow = Image.new('RGBA', (canvas_w, canvas_h), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle(
+        (photo_x - frame_pad, photo_y - frame_pad + shadow_dy,
+         photo_x + photo_w + frame_pad, photo_y + photo_h + frame_pad + shadow_dy),
+        radius=photo_radius + frame_pad // 2, fill=(31, 42, 36, 36),
+    )
+    shadow = shadow.filter(ImageFilter.GaussianBlur(blur_r))
+    canvas = Image.alpha_composite(canvas, shadow)
+
+    # White frame behind the rounded photo.
+    frame = Image.new('RGBA', (canvas_w, canvas_h), (0, 0, 0, 0))
+    ImageDraw.Draw(frame).rounded_rectangle(
+        (photo_x - frame_pad, photo_y - frame_pad, photo_x + photo_w + frame_pad, photo_y + photo_h + frame_pad),
+        radius=photo_radius + frame_pad // 2, fill=(255, 255, 255, 255),
+    )
+    canvas = Image.alpha_composite(canvas, frame)
+
+    # Paste rounded meal photo.
+    photo_layer = photo.convert('RGBA')
+    photo_layer.putalpha(_rounded_mask(photo.size, photo_radius))
+    canvas.alpha_composite(photo_layer, (photo_x, photo_y))
+
+    # Draw crisp white-haloed elbow leader lines and anchor dots.
+    leader_w = max(3, round(min(photo_w, photo_h) * 0.0052))
+    halo_w = leader_w + max(4, round(leader_w * 1.1))
+    dot_r = max(6, round(min(photo_w, photo_h) * 0.0115))
+    dot_halo = dot_r + max(3, round(dot_r * 0.45))
+    min_horiz = max(20, round(photo_w * 0.06))
+
+    draw = ImageDraw.Draw(canvas)
+    for entry in cards:
+        ax, ay = entry['canvas_anchor']
+        left, top, right, bottom = entry['rect']
+        ty = (top + bottom) / 2.0
+        tx = right if entry['side'] == 'left' else left
+        dy = abs(ty - ay)
+        if entry['side'] == 'left':
+            avail = max(0.0, ax - (tx + min_horiz))
+            bx = ax - min(dy, avail)
+        else:
+            avail = max(0.0, (tx - min_horiz) - ax)
+            bx = ax + min(dy, avail)
+        pts = [(ax, ay), (bx, ty), (tx, ty)] if abs(bx - ax) > 1 or abs(ty - ay) > 1 else [(ax, ay), (tx, ty)]
+        _draw_thick_polyline(draw, pts, (255, 255, 255, 235), halo_w)
+        _draw_thick_polyline(draw, pts, _hex_rgba(entry['color'], 255), leader_w)
+        draw.ellipse((ax - dot_halo, ay - dot_halo, ax + dot_halo, ay + dot_halo), fill=(255, 255, 255, 255))
+        draw.ellipse((ax - dot_r, ay - dot_r, ax + dot_r, ay + dot_r), fill=_hex_rgba(entry['color'], 255))
+
+    # Card drop shadows in one composite pass.
+    card_radius = max(10, round(font_size * 0.45))
+    card_blur = max(6, round(font_size * 0.32))
+    card_shadow_dy = max(3, card_blur // 3)
+    card_shadow = Image.new('RGBA', (canvas_w, canvas_h), (0, 0, 0, 0))
+    csdraw = ImageDraw.Draw(card_shadow)
+    for entry in cards:
+        l, t, r, b = entry['rect']
+        csdraw.rounded_rectangle((l, t + card_shadow_dy, r, b + card_shadow_dy),
+                                 radius=card_radius, fill=(31, 42, 36, 30))
+    card_shadow = card_shadow.filter(ImageFilter.GaussianBlur(card_blur))
+    canvas = Image.alpha_composite(canvas, card_shadow)
+
+    # Draw floating white dish-name cards (dish name only, plus a small color-matched dot).
+    draw = ImageDraw.Draw(canvas)
+    border_w = max(1, leader_w // 2)
+    accent_r = max(4, round(font_size * 0.16))
+    for entry in cards:
+        l, t, r, b = entry['rect']
+        draw.rounded_rectangle((l, t, r, b), radius=card_radius,
+                               fill=(255, 255, 255, 255), outline=_hex_rgba('#e2e6e1', 255), width=border_w)
+        # Center the [accent dot + dish name] horizontally inside the card for balanced padding.
+        start_x = l + ((r - l) - entry['content_w']) / 2.0
+        dot_cx = start_x + accent_r
+        dot_cy = (t + b) / 2.0
+        draw.ellipse((dot_cx - accent_r, dot_cy - accent_r, dot_cx + accent_r, dot_cy + accent_r),
+                     fill=_hex_rgba(entry['color'], 255))
+        text_x = start_x + entry['dot_space']
+        cur_y = t + (b - t - entry['text_h']) / 2.0
+        for ln, metrics in zip(entry['lines'], entry['line_metrics']):
+            draw.text((text_x - metrics[0], cur_y - metrics[1]), ln, font=font, anchor='lt',
+                      fill=_hex_rgba('#1f2a24', 255))
+            cur_y += entry['line_h'] + entry['line_gap']
+
+    return canvas.convert('RGB')

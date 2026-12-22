@@ -283,6 +283,7 @@ def _match_scaled(small, designs, side, scale, image_size, regions):
         good = [p[0] for p in pairs if len(p) == 2 and p[0].distance < RATIO_TEST * p[1].distance]
         matched.append((design, np.array([m.queryIdx for m in good], int), np.array([m.trainIdx for m in good], int)))
     for method, (x0, y0, x1, y1), model, fewest in regions:
+        best = None
         for design, query, train in matched:
             w, h = design['size']
             src = design['points'][query] if len(query) else np.zeros((0, 2), np.float32)
@@ -300,9 +301,11 @@ def _match_scaled(small, designs, side, scale, image_size, regions):
                 continue
             corners = np.float32([[[0, 0], [w, 0], [w, h], [0, h]]])
             quad = (cv2.perspectiveTransform(corners, matrix)[0] / scale).tolist()
-            if _quad_ok(quad, image_size, side):
-                return {'quad': [[round(x, 1), round(y, 1)] for x, y in quad], 'method': method,
+            if _quad_ok(quad, image_size, side) and (best is None or inliers > best['inliers']):
+                best = {'quad': [[round(x, 1), round(y, 1)] for x, y in quad], 'method': method,
                         'inliers': inliers, 'design': design['name']}
+        if best is not None:
+            return best
     return None
 
 

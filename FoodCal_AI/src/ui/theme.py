@@ -212,8 +212,8 @@ CSS = """
 STEPS = (('01', 'INPUT'), ('02', 'DISH'), ('03', 'VISION'), ('04', 'ESTIMATION'), ('05', 'OUTPUT'))  # step.N.d/.s
 
 MACRO_COLORS = {'protein': '#3d6b4f', 'carb': '#d9a35b', 'fat': '#8fa7c4'}
-PILL_COLORS = (('#dcebd3', '#5f8f52'), ('#fbe7c2', '#c58b2b'), ('#d6e6f5', '#4f7fb0'),
-               ('#f6d9d6', '#b5615a'), ('#e6def3', '#7a64a8'), ('#d9eeeb', '#3f8f86'))
+PILL_COLORS = (('#e6f4df', '#6cb84e'), ('#fdf0e0', '#e5903c'), ('#e2effa', '#5697d1'),
+               ('#f0e5f9', '#9c66c8'), ('#fae5e5', '#d96666'), ('#dff2f0', '#3aa69b'))
 CSS_TEXTS = {'--fc-t-drop-title': 'css.drop_title', '--fc-t-drop-note': 'css.drop_note', '--fc-t-choose': 'css.choose',
              '--fc-t-side-title': 'css.side_title', '--fc-t-side-note': 'css.side_note',
              '--fc-t-drop-title-phone': 'css.drop_title_phone', '--fc-t-drop-note-phone': 'css.drop_note_phone',
@@ -330,9 +330,12 @@ def recipe_list(recipes):
 
 
 def item_header(index, name, meta, hidden=None):
+    fill, edge = PILL_COLORS[(index - 1) % len(PILL_COLORS)]
+    meta_html = f'<div class="fc-meta">{escape(meta)}</div>' if meta else ''
     hidden_html = f'<div class="fc-hidden">{escape(hidden)}</div>' if hidden else ''
-    return (f'<div class="fc-row"><div class="fc-num">{index:02d}</div><div><div class="fc-name">{escape(name)}</div>'
-            f'<div class="fc-meta">{escape(meta)}</div>{hidden_html}</div></div>')
+    return (f'<div class="fc-row"><div class="fc-num" style="background:{fill};border-color:{edge};color:{edge}">'
+            f'{index:02d}</div><div><div class="fc-name">{escape(name)}</div>'
+            f'{meta_html}{hidden_html}</div></div>')
 
 
 NUTRIENT_ORDER = ('sat_fat_g', 'sugar_g', 'fiber_g', 'sodium_mg', 'cholesterol_mg', 'potassium_mg', 'calcium_mg',

@@ -98,10 +98,12 @@ MESSAGES = {
     # Upload-box wording drawn by CSS (theme.lang_css); the phone versions are shorter.
     'css.drop_title': _('把餐點照片拖曳到這裡', 'Drag a meal photo here', '食事の写真をここにドラッグ', '식사 사진을 여기로 끌어오세요',
                         'Seret foto makanan ke sini', 'Kéo ảnh bữa ăn vào đây'),
-    'css.drop_note': _('JPG、PNG、WebP，最多 20 MB · 手機可以直接拍照', 'JPG, PNG, WebP, up to 20 MB · phones can take a photo directly',
-                       'JPG・PNG・WebP、最大 20 MB · スマホならその場で撮影できます', 'JPG, PNG, WebP, 최대 20MB · 휴대폰은 바로 촬영 가능',
-                       'JPG, PNG, WebP, maks. 20 MB · ponsel bisa langsung memotret',
-                       'JPG, PNG, WebP, tối đa 20 MB · điện thoại có thể chụp ngay'),
+    'css.drop_note': _('支援各種圖片檔（自動轉為 JPEG），最多 20 MB · 手機可以直接拍照',
+                       'Any common image file (auto-converted to JPEG), up to 20 MB · phones can take a photo directly',
+                       '各種画像形式に対応（自動で JPEG 変換）、最大 20 MB · スマホならその場で撮影できます',
+                       '다양한 이미지 형식 지원(자동으로 JPEG 변환), 최대 20MB · 휴대폰은 바로 촬영 가능',
+                       'Mendukung berbagai file gambar (otomatis diubah ke JPEG), maks. 20 MB · ponsel bisa langsung memotret',
+                       'Hỗ trợ nhiều định dạng ảnh (tự động đổi sang JPEG), tối đa 20 MB · điện thoại có thể chụp ngay'),
     'css.choose': _('選擇照片', 'Choose a photo', '写真を選ぶ', '사진 선택', 'Pilih foto', 'Chọn ảnh'),
     'css.side_title': _('＋ 加一張側面照（選填）', '+ Add a side photo (optional)', '＋ 側面写真を追加（任意）',
                         '+ 측면 사진 추가(선택)', '+ Tambah foto samping (opsional)', '+ Thêm ảnh chụp nghiêng (không bắt buộc)'),
@@ -111,8 +113,9 @@ MESSAGES = {
                        'Hạ thấp và chụp nghiêng để khẩu phần chính xác hơn'),
     'css.drop_title_phone': _('拍一張或選一張餐點照片', 'Take or choose a meal photo', '食事の写真を撮るか選ぶ',
                               '식사 사진을 찍거나 고르세요', 'Potret atau pilih foto makanan', 'Chụp hoặc chọn ảnh bữa ăn'),
-    'css.drop_note_phone': _('JPG、PNG、WebP，最多 20 MB', 'JPG, PNG, WebP, up to 20 MB', 'JPG・PNG・WebP、最大 20 MB',
-                             'JPG, PNG, WebP, 최대 20MB', 'JPG, PNG, WebP, maks. 20 MB', 'JPG, PNG, WebP, tối đa 20 MB'),
+    'css.drop_note_phone': _('支援各種圖片（自動轉 JPEG），最多 20 MB', 'Any image (auto-converted to JPEG), up to 20 MB',
+                             '各種画像に対応（自動 JPEG 変換）、最大 20 MB', '다양한 이미지 지원(자동 JPEG 변환), 최대 20MB',
+                             'Berbagai gambar (otomatis JPEG), maks. 20 MB', 'Nhiều định dạng ảnh (tự đổi JPEG), tối đa 20 MB'),
     'css.choose_phone': _('拍照或選照片', 'Take or choose', '撮影・選択', '촬영 또는 선택', 'Potret atau pilih', 'Chụp hoặc chọn'),
 
     # ---- Upload step -----------------------------------------------------------------------------------------
@@ -803,15 +806,13 @@ MESSAGES = {
                                  'Foto lebih dari 20 MB; perkecil dulu lalu unggah lagi.',
                                  'Ảnh lớn hơn 20 MB; hãy thu nhỏ rồi tải lên lại.'),
     'err.unsupported_image_signature': _(
-        '只接受 JPG、PNG、WebP。iPhone 的 HEIC 請先轉成 JPG（用手機瀏覽器上傳時通常會自動轉）。',
-        'Only JPG, PNG and WebP are accepted. Convert iPhone HEIC photos to JPG first (uploading from the phone browser '
-        'usually does this for you).',
-        'JPG・PNG・WebP のみ対応しています。iPhone の HEIC は先に JPG に変換してください（スマホのブラウザからアップロードすると通常は自動で変換されます）。',
-        'JPG, PNG, WebP만 지원합니다. iPhone의 HEIC는 먼저 JPG로 바꿔 주세요(휴대폰 브라우저로 올리면 보통 자동으로 바뀝니다).',
-        'Hanya JPG, PNG, dan WebP yang diterima. Ubah foto HEIC iPhone ke JPG dulu (biasanya otomatis bila diunggah '
-        'dari browser ponsel).',
-        'Chỉ nhận JPG, PNG và WebP. Ảnh HEIC của iPhone hãy đổi sang JPG trước (tải lên từ trình duyệt điện thoại '
-        'thường tự đổi).'),
+        '無法讀取這個檔案，請上傳圖片檔（支援 JPG、PNG、WebP、HEIC、BMP、GIF、TIFF 等格式，會自動轉成 JPEG 判斷）。',
+        'Could not read this file as an image (JPG, PNG, WebP, HEIC, BMP, GIF, TIFF and more are supported and '
+        'automatically converted to JPEG).',
+        'このファイルを画像として読み込めませんでした（JPG・PNG・WebP・HEIC・BMP・GIF・TIFF などに対応し、自動で JPEG に変換して判定します）。',
+        '이 파일을 이미지로 읽을 수 없습니다(JPG, PNG, WebP, HEIC, BMP, GIF, TIFF 등을 지원하며 자동으로 JPEG로 변환해 판정합니다).',
+        'File ini tidak dapat dibaca sebagai gambar (mendukung JPG, PNG, WebP, HEIC, BMP, GIF, TIFF, dll., dan otomatis diubah ke JPEG).',
+        'Không thể đọc tệp này như ảnh (hỗ trợ JPG, PNG, WebP, HEIC, BMP, GIF, TIFF… và tự động chuyển sang JPEG để phân tích).'),
     'err.image_too_large': _('照片超過 1 億像素，請縮小後再上傳。',
                              'The photo has more than 100 million pixels; please make it smaller and upload again.',
                              '写真が 1 億画素を超えています。小さくしてからアップロードしてください。',

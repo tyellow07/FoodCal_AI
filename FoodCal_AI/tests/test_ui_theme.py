@@ -69,28 +69,37 @@ class DrawItemsTests(unittest.TestCase):
                   'bounding_box': {'x_min': 100, 'y_min': 150, 'x_max': 400, 'y_max': 450}}]
         card = [[500, 400], [700, 400], [700, 520], [500, 520]]
         drawn = draw_items(image, items, card)
-        self.assertNotEqual(drawn.getpixel((100, 300)), (255, 255, 255))  # box edge
-        self.assertNotEqual(drawn.getpixel((600, 400)), (255, 255, 255))  # card edge
+        self.assertGreater(drawn.width, image.width)  # side margin added for the dish-name callout card
+        self.assertNotEqual(drawn.tobytes(), image.tobytes())
         hidden = draw_items(image, items, card, show_boxes=False)
+        self.assertEqual(hidden.size, image.size)
         self.assertEqual(hidden.getpixel((100, 300)), (255, 255, 255))
         self.assertNotEqual(hidden.getpixel((600, 400)), (255, 255, 255))
         self.assertEqual(image.getpixel((100, 300)), (255, 255, 255))  # the original is untouched
 
     def test_food_tags_do_not_cover_each_other(self):
         from PIL import ImageDraw
-        from src.ui.adapter import label_font, tag_layout
+        from src.ui.adapter import callout_geometry, label_font
         image = Image.new('RGB', (800, 600), 'white')
         items = [{'detection_id': f'G{i}', 'display_name': name,
                   'bounding_box': {'x_min': x, 'y_min': 40, 'x_max': x + 300, 'y_max': 400}}
-                 for i, (name, x) in enumerate((('炒高麗菜', 240), ('醬燒雞肉', 330), ('白斬雞', 790)), 1)]
+                 for i, (name, x) in enumerate((('炒高麗菜', 140), ('滷雞肉', 430), ('白切雞', 160), ('紫米飯', 460)), 1)]
         font, has_cjk = label_font(32)
-        tags = tag_layout(ImageDraw.Draw(image), font, items, image.size, 4, has_cjk)
-        rects = [rect for _, rect, _ in tags]
-        for i, a in enumerate(rects):
-            self.assertTrue(0 <= a[0] and a[2] <= 800 and 0 <= a[1] and a[3] <= 600)  # inside the photo
+        layout = callout_geometry(ImageDraw.Draw(image), font, items, image.size, 4, has_cjk)
+        canvas_w, canvas_h = layout['canvas_size']
+        photo_x, _ = layout['photo_pos']
+        cards = layout['cards']
+        rects = [card['rect'] for card in cards]
+        for i, (card, a) in enumerate(zip(cards, rects)):
+            self.assertTrue(0 <= a[0] and a[2] <= canvas_w and 0 <= a[1] and a[3] <= canvas_h)
+            if card['side'] == 'left':
+                self.assertLess(a[2], photo_x)  # stays in the left margin outside the photo
+            else:
+                self.assertGreater(a[0], photo_x + image.width)  # stays in the right margin outside the photo
             for b in rects[i + 1:]:
                 self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
-        self.assertEqual([text[:2] for text, _, _ in tags], ['01', '02', '03'])
+        # Callout text contains ONLY the dish name (no numbering or extra nutrition metadata).
+        self.assertEqual([card['text'] for card in cards], ['炒高麗菜', '滷雞肉', '白切雞', '紫米飯'])
 
 
 if __name__ == '__main__':

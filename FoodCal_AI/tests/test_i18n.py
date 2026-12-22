@@ -196,9 +196,9 @@ class RecognitionNamesTests(unittest.TestCase):
         self.assertEqual({code for code, _ in NAME_FIELDS}, set(LANGUAGES))
         for _, field in NAME_FIELDS:
             self.assertIn(field, required)
-        self.assertIn('Use notes, in Korean,', instructions('Korean'))
-        self.assertIn('Use notes, in Vietnamese,', side_instructions('Vietnamese'))
-        self.assertIn('Use notes, in Traditional Chinese,', instructions())
+        self.assertIn('strictly in Korean', instructions('Korean'))
+        self.assertIn('strictly in Vietnamese', side_instructions('Vietnamese'))
+        self.assertIn('strictly in Traditional Chinese', instructions())
         food = {'name_zh': '白飯', 'name_en': 'Rice', 'name_ja': 'ごはん', 'name_ko': ' 밥 ', 'name_id': '', 'food_key': 'other',
                 'container': 'plate', 'confidence': 'high', 'box': {'x_min': 100, 'y_min': 100, 'x_max': 500, 'y_max': 500}}
         [item] = items_from_answer({'foods': [food]}, 1000, 1000, prefix='G')
@@ -284,10 +284,11 @@ class LanguageSwitchTests(unittest.TestCase):
         self.assertTrue(any('class="fc-name"' in m.value and 'White rice' in m.value for m in app.markdown))
         self.assertTrue(any('class="fc-panel"' in m.value and 'Nutrition' in m.value and '150 g' in m.value
                             for m in app.markdown))
-        self.assertTrue(any('high confidence' in m.value for m in app.markdown))
+        self.assertFalse(any('high confidence' in m.value for m in app.markdown))
         app.selectbox(key='lang').set_value('ko').run()
-        self.assertTrue(any('class="fc-name"' in m.value and '흰쌀밥' in m.value for m in app.markdown))
-        self.assertTrue(any('흰밥 100%' in m.value for m in app.markdown))  # the ingredient, in Korean
+        self.assertTrue(any('class="fc-name"' in m.value and '흰쌀밥' in m.value and '150 g' in m.value
+                            for m in app.markdown))
+        self.assertFalse(any('흰밥 100%' in m.value for m in app.markdown))
 
     def test_errors_are_kept_as_codes_and_reworded(self):
         app = self.photo_app()

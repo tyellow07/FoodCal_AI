@@ -137,8 +137,9 @@ does not show (oil, sugar, a sauce soaked in). Do not estimate weights, portions
 cutlery, hands, the grey painted-over area and other non-food objects. A self-service (自助餐) plate holds separate
 dishes that touch each other: list every dish on its own. Boxes may overlap where foods touch or lie on top of each
 other, but keep each one tight around its own food. If there is no food, return empty lists. Write all Chinese in
-Traditional Chinese characters as used in Taiwan (繁體中文), never Simplified. Use notes, in {notes_language}, for
-anything uncertain."""
+Traditional Chinese characters as used in Taiwan (繁體中文), never Simplified.
+- notes: MUST be written strictly in {notes_language} (never in English unless {notes_language} is English); keep it short
+  for anything uncertain, or return an empty string "" when nothing is uncertain."""
 
 
 INSTRUCTIONS = instructions()
@@ -345,8 +346,11 @@ def recognize_foods_gemini(image, *, clients, models=None, notes_language='Tradi
     """
     from google.genai import types
     width, height = image.size
-    contents = [types.Part.from_bytes(data=jpeg_bytes(image), mime_type='image/jpeg'),
-                'List the foods visible in this photo.']
+    prompt = (f'List the foods visible in this photo. Write notes strictly in {notes_language} '
+              f'(never English unless {notes_language} is English), or leave notes empty.')
+    if notes_language == 'Traditional Chinese':
+        prompt = '請辨識照片中看得到的食物。notes 欄位請務必只使用台灣繁體中文簡短補充不確定處（絕對不要寫英文），若無需補充請留空字串。'
+    contents = [types.Part.from_bytes(data=jpeg_bytes(image), mime_type='image/jpeg'), prompt]
     response, model, endpoint, latency = _generate(contents, instructions(notes_language), SCHEMA, clients, models)
     answer = _answer_from(response)
     items = items_from_answer(answer, width, height, prefix='G')
@@ -386,7 +390,8 @@ For every listed dish you can see in this side photo, report:
   where it stands on the table; an empty list for dishes on a plate.
 
 Skip listed dishes you cannot see. Report positions only: no sizes, weights or calories. Ignore the grey painted-over
-area, cutlery and hands. Use notes, in {notes_language}, for anything uncertain."""
+area, cutlery and hands. Write notes strictly in {notes_language} (never English unless {notes_language} is English),
+or leave notes empty when nothing is uncertain."""
 
 
 SIDE_INSTRUCTIONS = side_instructions()

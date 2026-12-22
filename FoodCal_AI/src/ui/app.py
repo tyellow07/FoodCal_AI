@@ -337,7 +337,7 @@ def upload_stage(key):
     """No photo yet: one large upload box with the photo tips; the sample photos sit apart below it."""
     with st.container(key='fc_upload'):
         st.markdown(theme.upload_intro(), unsafe_allow_html=True)
-        st.file_uploader(t('upload.label'), type=['png', 'jpg', 'jpeg', 'webp'],
+        st.file_uploader(t('upload.label'), type=None,
                          key=f"upload_{st.session_state.get('upload_generation', 0)}", label_visibility='collapsed')
         st.markdown(theme.photo_tips(), unsafe_allow_html=True)
         if not key and gemini_key() is None:
@@ -521,7 +521,7 @@ def add_dish_picker(image, result):
 def side_drop():
     """Compact upload box for the optional side photo, with how to take it."""
     with st.container(key='fc_side_drop'):
-        st.file_uploader(t('side.upload_label'), type=['png', 'jpg', 'jpeg', 'webp'], key=side_upload_key(),
+        st.file_uploader(t('side.upload_label'), type=None, key=side_upload_key(),
                          label_visibility='collapsed')
     st.caption(t('side.help'))
 
@@ -594,30 +594,28 @@ def dishes_shown(items):
 
 
 def row_meta(row, item):
-    bits = []
-    dish = item.get('dish')
-    if isinstance(dish, dict) and dish_name(dish) and dish_name(dish) != dish_name(item):
-        bits.append(t('meta.in_dish', dish=dish_name(dish)))
-    nutrition = row['nutrition']
-    if nutrition:
-        keys = nutrition.get('part_keys') or [None] * len(nutrition['parts'])
-        parts = join(f"{t('ingredient.' + key, name) if key else name} {share}%"
-                     for (name, share), key in zip(nutrition['parts'], keys))
-        method = (t('method.' + nutrition['method_key'], nutrition['method']) if nutrition.get('method_key') else
-                  nutrition['method'])
-        bits.append(f'{method} · {parts}')
-    if item.get('confidence'):
-        code = 'conf.' + item['confidence']
-        bits.append(t(code) if known(code) else item['confidence'])
+    """Weight only (or why weight cannot be estimated yet), keeping the recognition list uncluttered."""
     if row['grams'] is not None:
-        source = (t('meta.typed') if row['grams_source'] == 'user' else
-                  t('meta.grams_range', low=row['grams']['low'], high=row['grams']['high']))
-        bits.append(f"{source} · {t('meta.visible_kcal', kcal=row['kcal']['mid'] if row['kcal'] else '—')}")
-    if row.get('volume_method') == 'side' and row.get('height_cm'):
-        h = row['height_cm']
-        bits.append(t('meta.side_bowl' if row.get('shape') == 'bowl' else 'meta.side_height', low=h['low'], high=h['high']))
-    bits += [note_text(code) for code in row['notes']]
-    return ' · '.join(bits)
+        if row['grams_source'] == 'user':
+            return f"{row['grams']['mid']} g"
+        return t('meta.grams_range', low=row['grams']['low'], high=row['grams']['high'])
+    return ' · '.join(note_text(code) for code in row['notes'])
+
+
+def localized_notes(text):
+    """Return Gemini's free-text note only when it matches the page script (blocks stray English in CJK pages)."""
+    note = str(text or '').strip()
+    if not note:
+        return ''
+    lang = language()
+    if lang in ('zh-TW', 'ja', 'ko'):
+        has_cjk_or_kana = any(
+            ('\u4e00' <= c <= '\u9fff') or ('\u3040' <= c <= '\u30ff') or ('\uac00' <= c <= '\ud7af')
+            for c in note
+        )
+        if not has_cjk_or_kana and any('A' <= c <= 'Z' or 'a' <= c <= 'z' for c in note):
+            return ''
+    return note
 
 
 def recognition_card(result, rows, items):
@@ -629,20 +627,14 @@ def recognition_card(result, rows, items):
     # The title names the dishes; ingredients without a dish (hand-added foods) are named themselves.
     names = join([dish_name(d) for d in dishes] + [dish_name(i) for i in items if not isinstance(i.get('dish'), dict)])
     st.markdown(f'<div class="fc-dish">{theme.escape(names or t("recog.none"))}</div>'
-                f'<div class="fc-sub">{theme.escape(result.get("notes") or t("recog.sub_default"))}</div>',
+                f'<div class="fc-sub">{theme.escape(localized_notes(result.get("notes")) or t("recog.sub_default"))}</div>',
                 unsafe_allow_html=True)
-    recipes = [(dish_name(d), d['recipe']) for d in dishes if d.get('recipe')]
-    if recipes:
-        st.markdown(theme.recipe_list(recipes), unsafe_allow_html=True)
-    st.markdown(theme.card_head(t('head.grams'), 'Grams'), unsafe_allow_html=True)
+    st.markdown(theme.card_head(t('head.grams'), t('recog.grams_label')), unsafe_allow_html=True)
     manual_ids = {i['detection_id'] for i in st.session_state.get('manual_items', [])}
     for index, (row, item) in enumerate(zip(rows, items), 1):
         left, right = st.columns([3.2, 1.3], vertical_alignment='center')
-        hidden = None
-        if row['hidden_kcal'] is not None and row['hidden_kcal']['high'] > 0:
-            hidden = t('recog.hidden', kcal=row['hidden_kcal']['mid'])
         name = row['name'] + (t('recog.manual_tag') if row['id'] in manual_ids else '')
-        left.markdown(theme.item_header(index, name, row_meta(row, item), hidden), unsafe_allow_html=True)
+        left.markdown(theme.item_header(index, name, row_meta(row, item)), unsafe_allow_html=True)
         placeholder = (t('recog.placeholder_about', grams=row['grams']['mid'])
                        if row['grams'] and row['grams_source'] == 'rough' else t('recog.placeholder_grams'))
         right.number_input(t('recog.grams_label'), min_value=0.0, max_value=5000.0, value=None, step=10.0,
@@ -792,8 +784,9 @@ def side_result(items, rows, side):
     right.markdown(theme.side_table(rows), unsafe_allow_html=True)
     if unseen:
         right.caption(t('side.unseen', names=join(unseen)))
-    if side.get('notes'):
-        right.caption(t('side.gemini_notes', notes=side['notes']))
+    side_notes = localized_notes(side.get('notes'))
+    if side_notes:
+        right.caption(t('side.gemini_notes', notes=side_notes))
 
 
 def dev_mode():
