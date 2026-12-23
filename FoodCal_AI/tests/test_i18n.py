@@ -1,6 +1,7 @@
 """Page languages: complete translations, the fallback order, and a language switch that keeps the visitor's work."""
 from io import BytesIO
 from pathlib import Path
+import re
 from string import Formatter
 import threading
 import unittest
@@ -66,6 +67,15 @@ class TranslationTableTests(LanguageScope):
             prefix, _, code = key.partition('.')
             if prefix in TABLES and key not in OWN_ENTRIES:  # the Chinese in the table has the same placeholders
                 self.assertEqual(fields(TABLES[prefix][code]), next(iter(names.values())), key)
+
+    def test_the_page_recommends_one_angle_for_the_side_photo(self):
+        """It used to say 25 degrees in one place and 20-30 in another."""
+        named = {(key, lang): re.findall(r'([\d–〜~-]*\d) ?[度도°]', text)
+                 for key, texts in MESSAGES.items() for lang, text in texts.items()}
+        self.assertEqual({angle for angles in named.values() for angle in angles}, {'30'})
+        for key in ('step3.2.d', 'css.side_note', 'side.help', 'side.angle', 'err.side_angle', 'err.side_plate'):
+            for lang in LANGUAGES:
+                self.assertEqual(named[key, lang], ['30'], (key, lang))
 
     def test_fallback_order_and_unknown_keys(self):
         self.assertEqual(t('btn.start'), '開始辨識 →')  # default language

@@ -64,12 +64,12 @@ MESSAGES = {
                    'Đặt thẻ chuẩn 85,6 × 54 mm (thẻ sinh viên/thẻ xe buýt…) phẳng cạnh khay rồi chụp thẳng từ trên xuống.'),
     'step3.2.t': _('選配：側面照量厚度', 'Optional: side photo for thickness', '任意：側面写真で厚みを測る',
                    '선택: 측면 사진으로 두께 재기', 'Opsional: foto samping untuk ketebalan', 'Tùy chọn: ảnh nghiêng để đo độ dày'),
-    'step3.2.d': _('手機放低斜拍（約 25 度），量出菜的厚度和碗深；整個盤子或碗要入鏡，卡片可以拿在手上。',
-                   'Hold the phone low (about 25°) to measure how thick the food is and how deep the bowls are. Whole plate or bowl in the frame; the card may be in your hand.',
-                   'スマホを低くして斜め（約 25 度）から撮り、料理の厚みやお椀の深さを測ります。お皿やお椀の全体を入れ、カードは手に持っていてもかまいません。',
-                   '휴대폰을 낮춰 비스듬히(약 25도) 찍어 음식 두께와 그릇 깊이를 잽니다. 접시나 그릇 전체가 나오게 하고, 카드는 손에 들어도 됩니다.',
-                   'Pegang ponsel rendah (sekitar 25°) untuk mengukur ketebalan makanan dan kedalaman mangkuk. Seluruh piring atau mangkuk masuk bingkai; kartu boleh dipegang.',
-                   'Hạ thấp điện thoại (khoảng 25°) để đo độ dày món ăn và độ sâu bát. Cả đĩa hoặc bát phải lọt khung; có thể cầm thẻ trên tay.'),
+    'step3.2.d': _('手機放低斜拍（約 30 度），量出菜的厚度和碗深；整個盤子或碗要入鏡，卡片可以拿在手上。',
+                   'Hold the phone low (about 30°) to measure how thick the food is and how deep the bowls are. Whole plate or bowl in the frame; the card may be in your hand.',
+                   'スマホを低くして斜め（約 30 度）から撮り、料理の厚みやお椀の深さを測ります。お皿やお椀の全体を入れ、カードは手に持っていてもかまいません。',
+                   '휴대폰을 낮춰 비스듬히(약 30도) 찍어 음식 두께와 그릇 깊이를 잽니다. 접시나 그릇 전체가 나오게 하고, 카드는 손에 들어도 됩니다.',
+                   'Pegang ponsel rendah (sekitar 30°) untuk mengukur ketebalan makanan dan kedalaman mangkuk. Seluruh piring atau mangkuk masuk bingkai; kartu boleh dipegang.',
+                   'Hạ thấp điện thoại (khoảng 30°) để đo độ dày món ăn và độ sâu bát. Cả đĩa hoặc bát phải lọt khung; có thể cầm thẻ trên tay.'),
     'step3.3.t': _('查看熱量與微調重量', 'Review calories & adjust grams', 'カロリー確認と重さの微調整',
                    '칼로리 확인 및 무게 미세 조정', 'Lihat kalori & sesuaikan berat', 'Xem calo & điều chỉnh khối lượng'),
     'step3.3.d': _('先看總熱量與三大營養素，再檢視菜色標示圖，可直接修改克數或增刪品項。',
@@ -236,12 +236,12 @@ MESSAGES = {
     'css.choose': _('選擇照片', 'Choose a photo', '写真を選ぶ', '사진 선택', 'Pilih foto', 'Chọn ảnh'),
     'css.side_title': _('＋ 加一張側面照（選填）', '+ Add a side photo (optional)', '＋ 側面写真を追加（任意）',
                         '+ 측면 사진 추가(선택)', '+ Tambah foto samping (opsional)', '+ Thêm ảnh chụp nghiêng (không bắt buộc)'),
-    'css.side_note': _('量菜有多厚：手機放低斜拍（約 25 度），整個盤子或碗入鏡',
-                       'To measure thickness: from low down (about 25°), whole plate in the frame',
-                       '厚みを測る写真：低い位置から（約 25 度）お皿全体を入れて',
-                       '음식 두께를 재는 사진: 휴대폰을 낮춰 비스듬히(약 25도), 접시나 그릇 전체가 나오게',
-                       'Untuk mengukur ketebalan: dari posisi rendah (sekitar 25°), seluruh piring masuk',
-                       'Để đo độ dày: chụp từ thấp (khoảng 25°), cả đĩa lọt khung'),
+    'css.side_note': _('量菜有多厚：手機放低斜拍（約 30 度），整個盤子或碗入鏡',
+                       'To measure thickness: from low down (about 30°), whole plate in the frame',
+                       '厚みを測る写真：低い位置から（約 30 度）お皿全体を入れて',
+                       '음식 두께를 재는 사진: 휴대폰을 낮춰 비스듬히(약 30도), 접시나 그릇 전체가 나오게',
+                       'Untuk mengukur ketebalan: dari posisi rendah (sekitar 30°), seluruh piring masuk',
+                       'Để đo độ dày: chụp từ thấp (khoảng 30°), cả đĩa lọt khung'),
     'css.drop_title_phone': _('拍一張或選一張餐點照片', 'Take or choose a meal photo', '食事の写真を撮るか選ぶ',
                               '식사 사진을 찍거나 고르세요', 'Potret atau pilih foto makanan', 'Chụp hoặc chọn ảnh bữa ăn'),
     'css.drop_note_phone': _(
@@ -718,31 +718,32 @@ MESSAGES = {
     'side.upload_label': _('側面照（選填）', 'Side photo (optional)', '側面写真（任意）', '측면 사진(선택)',
                            'Foto samping (opsional)', 'Ảnh chụp nghiêng (không bắt buộc)'),
     'side.help': _(
-        '側面照用來量菜有多厚。拍完俯視照後菜先不要動，把手機放低再拍一張：鏡頭離桌面約 20 公分（比手機立在桌上高一點）、離盤子約 '
-        '40 公分，大約就是 25 度；整個盤子或碗都要入鏡。卡片放哪裡都可以，拿在手上也行。便當盒沒有圓邊可以當尺，要把卡片平放在旁邊的'
-        '桌上一起拍。',
+        '側面照用來量菜有多厚。拍完俯視照後菜先不要動，把手機放低，從桌面上方約 30 度再拍一張。好記的拍法：鏡頭的高度大約是它到盤子'
+        '中間距離的一半，例如離盤子中間 40 公分，就拿到離桌面 20 公分高（比手機立在桌上高一點）。整個盤子或碗都要入鏡。卡片放哪裡'
+        '都可以，拿在手上也行。便當盒沒有圓邊可以當尺，要把卡片平放在旁邊的桌上一起拍。',
         'The side photo measures how thick the food is. Leave the food as it was in the top-down photo and take another one '
-        'from low down: the lens about 20 cm above the table (a little higher than a phone standing on it) and about 40 cm '
-        'from the plate, which makes about 25°. The whole plate or bowl must be in the frame. The card may be anywhere, '
-        'even in your hand. A lunch box has no round rim to measure by, so lay the card flat on the table next to it and '
-        'keep it in the photo.',
-        '側面写真は料理の厚みを測るためのものです。真上から撮ったあと料理を動かさず、スマホを低くしてもう1枚撮ります。レンズは'
-        'テーブルから約 20 cm（立てたスマホより少し高いくらい）、お皿から約 40 cm、角度にして約 25 度です。お皿やお椀の全体が入るように'
-        'してください。カードはどこにあっても、手に持っていてもかまいません。弁当箱には目安になる丸い縁がないので、カードを横のテーブルに'
-        '平らに置いて一緒に撮ってください。',
-        '측면 사진은 음식이 얼마나 두꺼운지 재는 데 씁니다. 위에서 찍은 뒤 음식을 움직이지 말고 휴대폰을 낮춰 한 장 더 찍으세요. 렌즈는 '
-        '테이블에서 약 20 cm(세워 둔 휴대폰보다 조금 높게), 접시에서 약 40 cm, 각도로는 약 25도입니다. 접시나 그릇 전체가 나와야 합니다. '
-        '카드는 어디에 있어도, 손에 들고 있어도 됩니다. 도시락통에는 기준이 될 둥근 테두리가 없으니 카드를 옆 테이블 위에 평평하게 두고 '
-        '함께 찍으세요.',
+        'from low down, about 30° above the table. An easy way: hold the lens half as high as it is far from the middle of '
+        'the plate, for example 20 cm above the table (a little higher than a phone standing on it) when the middle is '
+        '40 cm away. The whole plate or bowl must be in the frame. The card may be anywhere, even in your hand. A lunch box '
+        'has no round rim to measure by, so lay the card flat on the table next to it and keep it in the photo.',
+        '側面写真は料理の厚みを測るためのものです。真上から撮ったあと料理を動かさず、スマホを低くして、テーブル面から約 30 度でもう1枚'
+        '撮ります。目安として、レンズの高さをお皿の中心までの距離の半分くらいにします。たとえばお皿の中心まで 40 cm なら、テーブルから '
+        '20 cm（立てたスマホより少し高いくらい）です。お皿やお椀の全体が入るようにしてください。カードはどこにあっても、手に持っていても'
+        'かまいません。弁当箱には目安になる丸い縁がないので、カードを横のテーブルに平らに置いて一緒に撮ってください。',
+        '측면 사진은 음식이 얼마나 두꺼운지 재는 데 씁니다. 위에서 찍은 뒤 음식을 움직이지 말고 휴대폰을 낮춰 테이블 위 약 30도에서 한 장 더 '
+        '찍으세요. 쉽게 맞추려면 렌즈 높이를 접시 가운데까지 거리의 절반쯤으로 하세요. 예를 들어 접시 가운데까지 40 cm라면 테이블에서 '
+        '20 cm 높이(세워 둔 휴대폰보다 조금 높게)입니다. 접시나 그릇 전체가 나와야 합니다. 카드는 어디에 있어도, 손에 들고 있어도 됩니다. '
+        '도시락통에는 기준이 될 둥근 테두리가 없으니 카드를 옆 테이블 위에 평평하게 두고 함께 찍으세요.',
         'Foto samping dipakai untuk mengukur ketebalan makanan. Biarkan makanan seperti pada foto dari atas, lalu potret '
-        'sekali lagi dari posisi rendah: lensa sekitar 20 cm di atas meja (sedikit lebih tinggi dari ponsel yang berdiri) '
-        'dan sekitar 40 cm dari piring, kira-kira 25°. Seluruh piring atau mangkuk harus masuk bingkai. Kartu boleh di mana '
-        'saja, juga dipegang. Kotak bekal tidak punya tepi bundar sebagai acuan, jadi letakkan kartu rata di meja di '
-        'sampingnya dan ikut potret.',
+        'sekali lagi dari posisi rendah, sekitar 30° di atas meja. Cara mudahnya: tinggi lensa kira-kira setengah jaraknya '
+        'ke tengah piring, misalnya 20 cm di atas meja (sedikit lebih tinggi dari ponsel yang berdiri) jika jarak ke tengah '
+        'piring 40 cm. Seluruh piring atau mangkuk harus masuk bingkai. Kartu boleh di mana saja, juga dipegang. Kotak bekal '
+        'tidak punya tepi bundar sebagai acuan, jadi letakkan kartu rata di meja di sampingnya dan ikut potret.',
         'Ảnh chụp nghiêng dùng để đo độ dày của món ăn. Giữ nguyên món ăn như trong ảnh chụp từ trên, rồi hạ thấp điện thoại '
-        'chụp thêm một tấm: ống kính cách mặt bàn khoảng 20 cm (cao hơn chiếc điện thoại dựng đứng một chút) và cách đĩa '
-        'khoảng 40 cm, tức góc khoảng 25°. Cả đĩa hoặc bát phải lọt khung. Thẻ để đâu cũng được, kể cả cầm trên tay. Hộp cơm '
-        'không có vành tròn để làm chuẩn, nên hãy đặt thẻ nằm phẳng trên bàn bên cạnh và chụp cùng.'),
+        'chụp thêm một tấm ở góc khoảng 30° so với mặt bàn. Cách dễ nhớ: độ cao của ống kính bằng khoảng một nửa khoảng cách '
+        'từ ống kính đến giữa đĩa, ví dụ cách giữa đĩa 40 cm thì giữ ống kính cách mặt bàn 20 cm (cao hơn chiếc điện thoại '
+        'dựng đứng một chút). Cả đĩa hoặc bát phải lọt khung. Thẻ để đâu cũng được, kể cả cầm trên tay. Hộp cơm không có '
+        'vành tròn để làm chuẩn, nên hãy đặt thẻ nằm phẳng trên bàn bên cạnh và chụp cùng.'),
     'side.unusable': _('這張不能用', 'This one cannot be used', 'この写真は使えません', '이 사진은 쓸 수 없습니다',
                        'Foto ini tidak bisa dipakai', 'Ảnh này không dùng được'),
     'side.note_with_top': _('會和俯視照一起分析', 'analysed together with the top-down photo', '真上からの写真と一緒に解析します',
@@ -801,26 +802,26 @@ MESSAGES = {
                         '측면 사진에서 기준 카드를 찾는 중…', 'Mencari kartu acuan di foto samping…',
                         'Đang tìm thẻ chuẩn trong ảnh chụp nghiêng…'),
     'err.side_angle': _(
-        '這餐沒有圓盤或碗可以當尺，所以側面照裡的比例尺卡片要平放在桌上（不要拿在手上或立起來），手機從桌面上方約 20–30 度拍。',
+        '這餐沒有圓盤或碗可以當尺，所以側面照裡的比例尺卡片要平放在桌上（不要拿在手上或立起來），手機從桌面上方約 30 度拍。',
         'This meal has no round plate or bowl to measure by, so the reference card in the side photo must lie flat on the '
-        'table (not in your hand and not standing up), with the phone about 20–30° above the table.',
+        'table (not in your hand and not standing up), with the phone about 30° above the table.',
         'この食事には目安になる丸いお皿やお椀がありません。側面写真の基準カードはテーブルに平らに置き（手に持ったり立てたりしない）、'
-        'テーブル面から約 20〜30 度で撮ってください。',
+        'テーブル面から約 30 度で撮ってください。',
         '이 식사에는 기준이 될 둥근 접시나 그릇이 없습니다. 측면 사진의 기준 카드를 테이블 위에 평평하게 두고(손에 들거나 세우지 마세요), '
-        '테이블 위 약 20–30도에서 찍으세요.',
+        '테이블 위 약 30도에서 찍으세요.',
         'Makanan ini tidak punya piring atau mangkuk bundar sebagai acuan, jadi kartu acuan di foto samping harus rata di '
-        'meja (jangan dipegang atau diberdirikan), dengan ponsel sekitar 20–30° di atas meja.',
+        'meja (jangan dipegang atau diberdirikan), dengan ponsel sekitar 30° di atas meja.',
         'Bữa ăn này không có đĩa hoặc bát tròn để làm chuẩn, nên thẻ chuẩn trong ảnh chụp nghiêng phải nằm phẳng trên bàn '
-        '(không cầm trên tay hay dựng đứng), điện thoại ở khoảng 20–30° so với mặt bàn.'),
+        '(không cầm trên tay hay dựng đứng), điện thoại ở khoảng 30° so với mặt bàn.'),
     'err.side_plate': _(
-        '從側面照算不出拍攝角度：整個盤子或碗都要入鏡，手機放低，從桌面上方約 20–30 度拍。',
+        '從側面照算不出拍攝角度：整個盤子或碗都要入鏡，手機放低，從桌面上方約 30 度拍。',
         'The camera angle could not be worked out from the side photo: the whole plate or bowl must be in the frame, with '
-        'the phone held low, about 20–30° above the table.',
-        '側面写真から撮影角度を計算できません。お皿やお椀の全体が入るように、スマホを低くしてテーブル面から約 20〜30 度で撮ってください。',
-        '측면 사진에서 촬영 각도를 계산할 수 없습니다. 접시나 그릇 전체가 나오게, 휴대폰을 낮춰 테이블 위 약 20–30도에서 찍으세요.',
+        'the phone held low, about 30° above the table.',
+        '側面写真から撮影角度を計算できません。お皿やお椀の全体が入るように、スマホを低くしてテーブル面から約 30 度で撮ってください。',
+        '측면 사진에서 촬영 각도를 계산할 수 없습니다. 접시나 그릇 전체가 나오게, 휴대폰을 낮춰 테이블 위 약 30도에서 찍으세요.',
         'Sudut pemotretan tidak bisa dihitung dari foto samping: seluruh piring atau mangkuk harus masuk bingkai, dengan '
-        'ponsel rendah, sekitar 20–30° di atas meja.',
-        'Không tính được góc chụp từ ảnh chụp nghiêng: cả đĩa hoặc bát phải lọt khung, hạ thấp điện thoại, ở khoảng 20–30° '
+        'ponsel rendah, sekitar 30° di atas meja.',
+        'Không tính được góc chụp từ ảnh chụp nghiêng: cả đĩa hoặc bát phải lọt khung, hạ thấp điện thoại, ở khoảng 30° '
         'so với mặt bàn.'),
     'err.side_differs': _(
         '側面照和俯視照對不起來：請確認是同一盤菜，而且兩張照片之間菜沒有動過。',
@@ -835,10 +836,10 @@ MESSAGES = {
     'err.side_bad_box': _('比例尺卡片的位置不正確，請重新標記。', 'The reference card marking is not right; please mark it again.',
                       '基準カードの指定が正しくありません。指定し直してください。', '기준 카드 표시가 올바르지 않습니다. 다시 표시하세요.',
                       'Tanda kartu acuan tidak tepat; tandai ulang.', 'Đánh dấu thẻ chuẩn chưa đúng; hãy đánh dấu lại.'),
-    'side.angle': _('側面照：相機仰角約 {deg}°（建議 20–30°）', 'Side photo: camera angle about {deg}° (20–30° recommended)',
-                    '側面写真：カメラの仰角 約 {deg}°（推奨 20〜30°）', '측면 사진: 카메라 각도 약 {deg}°(권장 20–30°)',
-                    'Foto samping: sudut kamera sekitar {deg}° (disarankan 20–30°)',
-                    'Ảnh chụp nghiêng: góc máy khoảng {deg}° (nên 20–30°)'),
+    'side.angle': _('側面照：相機仰角約 {deg}°（建議約 30°）', 'Side photo: camera angle about {deg}° (about 30° recommended)',
+                    '側面写真：カメラの仰角 約 {deg}°（推奨 約 30°）', '측면 사진: 카메라 각도 약 {deg}°(권장 약 30°)',
+                    'Foto samping: sudut kamera sekitar {deg}° (disarankan sekitar 30°)',
+                    'Ảnh chụp nghiêng: góc máy khoảng {deg}° (nên khoảng 30°)'),
     'side.by_plate': _('角度從盤子算出（直徑約 {cm} cm）', 'angle read off the plate (about {cm} cm across)',
                        '角度はお皿から計算（直径 約 {cm} cm）', '각도는 접시로 계산(지름 약 {cm} cm)',
                        'sudut dihitung dari piring (diameter sekitar {cm} cm)',
