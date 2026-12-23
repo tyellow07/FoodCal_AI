@@ -1,7 +1,7 @@
 """Food height and volume from a second photo taken from the side, on top of the top-down rough volume.
 
 One top-down photo gives each dish's footprint (student card as the ruler) but not how thick it is, so the
-single-photo method (rough_volume.py) assumes a thickness per food. A second photo from about 20-30 degrees above the
+single-photo method (rough_volume.py) assumes a thickness per food. A second photo from about 30 degrees above the
 table measures it instead (docs/multi_view_volume_v0.md). Where that camera stood is read off the plate or the rim of
 a bowl (plate_view.py), and only without either off the card, which then has to lie flat on the table:
 
