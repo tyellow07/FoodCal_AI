@@ -352,6 +352,34 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertEqual(options['key'], 'top_labels')
         self.assertEqual(drawn[-1][0][2], [])  # labels off: the photo alone
 
+    def test_outside_callout_labels_used_in_all_six_languages(self):
+        """Every language uses dot + leader line + outside blank-margin pills (never on-photo or numbers-only)."""
+        from src.ui import photo_labels
+        self.assertNotIn('on-photo', photo_labels.CSS)
+        self.assertNotIn('onPhoto', photo_labels.JS)
+        self.assertNotIn('.numbers', photo_labels.CSS)
+        self.assertIn('besidePhoto', photo_labels.JS)
+        self.assertIn('aboveBelowPhoto', photo_labels.JS)
+        self.assertIn('EDGE_X = 16', photo_labels.JS)
+        self.assertIn('EDGE_Y = 10', photo_labels.JS)
+        self.assertIn('-webkit-line-clamp: 2', photo_labels.CSS)
+
+        localized = {
+            'zh-TW': '照燒雞腿肉', 'en': 'Teriyaki chicken thigh', 'ja': '照り焼きチキン',
+            'ko': '데리야끼 닭다리살', 'id': 'Paha ayam teriyaki', 'vi': 'Đùi gà sốt teriyaki',
+        }
+        app = self.photo_app()
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app)
+        app.session_state['result']['items'][0]['names'] = localized
+        app.session_state['result']['items'][0]['display_name'] = localized['zh-TW']
+        for code, expected in localized.items():
+            drawn = []
+            with patch('src.ui.photo_labels.labelled_photo', side_effect=lambda *a, **k: drawn.append((a, k))):
+                app.selectbox(key='lang').set_value(code).run()
+            self.assertFalse(app.exception, msg=code)
+            self.assertEqual(photo_labels.label_items(drawn[-1][0][2], drawn[-1][0][1])[0]['name'], expected)
+
     @staticmethod
     def side_box(app):
         return [u for u in app.file_uploader if u.label == '側面照（選填）']
@@ -1072,6 +1100,48 @@ class OwnKeyHelperTests(unittest.TestCase):
         self.assertTrue(well_formed_key('AIzaSyA-1_b2'))
         for bad in ('', 'AIza key', 'AIza\tkey', '金鑰', 'AIza\x00'):
             self.assertFalse(well_formed_key(bad), repr(bad))
+
+    def test_parse_keys_handles_lists_delimiters_and_deduplication(self):
+        from src.ui.app import parse_keys
+        self.assertEqual(parse_keys(None), ())
+        self.assertEqual(parse_keys('  '), ())
+        self.assertEqual(parse_keys('key1, key2\nkey3;key1'), ('key1', 'key2', 'key3'))
+        self.assertEqual(parse_keys([' key1 ', 'key2, key3', 'key2', '']), ('key1', 'key2', 'key3'))
+
+    def test_multiple_shared_keys_in_secrets_are_passed_and_rotated(self):
+        from src.ui import app as page
+        shared_gemini_clients.cache_clear()
+        self.addCleanup(shared_gemini_clients.cache_clear)
+        with patch.dict(os.environ, {'GEMINI_API_KEY': '', 'GEMINI_API_KEYS': ''}):
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1]/'src/ui/app.py'), default_timeout=10)
+            app.session_state['photo'] = {'raw': image_bytes(), 'name': 'lunch.png', 'source': 'upload'}
+            app.secrets['GEMINI_API_KEY'] = ''
+            app.secrets['GEMINI_API_KEYS'] = ['shared-key-1', 'shared-key-2', 'shared-key-3']
+            app.run()
+            app.checkbox(key='gemini_consent').check().run()
+            seen_orders = []
+
+            def fake_recognize(_photo, *, clients, **_kwargs):
+                seen_orders.append([label for label, _ in clients])
+                return {'model': 'test-model', 'latency_s': 1, 'usage': {}, 'notes': '', 'items': []}
+
+            with patch('src.detection.gemini_vision.recognize_foods_gemini', side_effect=fake_recognize), \
+                    patch('src.detection.gemini_vision.gemini_clients', side_effect=lambda k: [('gemini_api', k)]), \
+                    patch('src.portion.card_locator.load_card_reference', return_value=None), \
+                    patch('src.portion.card_locator.load_card_designs', return_value=[]):
+                next(b for b in app.button if b.label == '開始辨識 →').click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(len(seen_orders), 1)
+            self.assertEqual(set(seen_orders[0]), {'gemini_api', 'gemini_api_2', 'gemini_api_3'})
+            # Calling clients_for repeatedly rotates the starting key across the pool.
+            with patch.object(page, 'own_key', return_value=''), \
+                    patch('src.detection.gemini_vision.gemini_clients', side_effect=lambda k: [('gemini_api', k)]):
+                shared_gemini_clients.cache_clear()
+                first_turn = [k for _, k in page.clients_for(('k1', 'k2', 'k3'))]
+                second_turn = [k for _, k in page.clients_for(('k1', 'k2', 'k3'))]
+                third_turn = [k for _, k in page.clients_for(('k1', 'k2', 'k3'))]
+            self.assertEqual({first_turn[0], second_turn[0], third_turn[0]}, {'k1', 'k2', 'k3'})
+            self.assertEqual(set(first_turn), {'k1', 'k2', 'k3'})
 
 
 if __name__ == '__main__':

@@ -68,6 +68,8 @@ class GeminiVisionTests(unittest.TestCase):
         self.image.info['exif'] = Image.Exif().tobytes()
         gv._ORDER_CACHE.clear()
         gv._LAST_GOOD.clear()
+        gv._QUOTA_COOLDOWN.clear()
+        gv._KEY_COOLDOWN.clear()
         self.state = tempfile.TemporaryDirectory()
         self.addCleanup(self.state.cleanup)
         gv.STATE_PATH = Path(self.state.name) / 'gemini_state.json'
@@ -166,6 +168,46 @@ class GeminiVisionTests(unittest.TestCase):
             self.assertIs(gv.shared_gemini_clients('page-key'), first)
             self.assertEqual(make.call_count, 1)
             self.assertEqual(gv.shared_gemini_clients('new-page-key')[0][0], 'new-page-key')  # a replaced key counts
+
+    def test_multiple_shared_keys_build_distinct_endpoints_and_cache_together(self):
+        gv.shared_gemini_clients.cache_clear()
+        self.addCleanup(gv.shared_gemini_clients.cache_clear)
+        with patch.object(gv, 'gemini_clients', side_effect=lambda key: [('gemini_api', key)]) as make:
+            clients = gv.shared_gemini_clients(('key-1', 'key-2', 'key-3'))
+            self.assertIs(gv.shared_gemini_clients(('key-1', 'key-2', 'key-3')), clients)
+            self.assertEqual(make.call_count, 3)
+            self.assertEqual(clients, [('gemini_api', 'key-1'), ('gemini_api_2', 'key-2'), ('gemini_api_3', 'key-3')])
+
+    def test_quota_limit_falls_over_to_backup_key_before_slower_models_and_cools_down(self):
+        listed = ('gemini-3.5-flash-lite', 'gemini-3.8-flash')
+        first = FakeClient(client_error(429, 'Resource has been exhausted (quota).'), listed=listed)
+        second = FakeClient(reply(food()), reply(food()), listed=listed)
+        result = recognize_foods_gemini(self.image, clients=[('gemini_api', first), ('gemini_api_2', second)])
+        self.assertEqual(result['endpoint'], 'gemini_api_2')
+        self.assertEqual([c['model'] for c in first.calls], ['gemini-3.5-flash-lite'])
+        self.assertEqual([c['model'] for c in second.calls], ['gemini-3.5-flash-lite'])
+        # While first's Flash Lite is cooling down, the next request skips straight to second without retrying first.
+        result2 = recognize_foods_gemini(self.image, clients=[('gemini_api', first), ('gemini_api_2', second)])
+        self.assertEqual(result2['endpoint'], 'gemini_api_2')
+        self.assertEqual(len(first.calls), 1)
+        self.assertEqual(len(second.calls), 2)
+
+    def test_invalid_first_key_skips_its_other_models_and_uses_backup_key(self):
+        listed = ('gemini-3.5-flash-lite', 'gemini-3.8-flash')
+        bad = FakeClient(client_error(400, 'API key not valid.'), listed=listed)
+        good = FakeClient(reply(food()), listed=listed)
+        result = recognize_foods_gemini(self.image, clients=[('gemini_api', bad), ('gemini_api_2', good)])
+        self.assertEqual(result['endpoint'], 'gemini_api_2')
+        self.assertEqual(len(bad.calls), 1)
+        self.assertEqual(len(good.calls), 1)
+
+    def test_all_backup_keys_exhausted_reports_quota_exceeded(self):
+        first = FakeClient(client_error(429, 'quota exceeded'), client_error(429, 'quota exceeded'))
+        second = FakeClient(client_error(429, 'quota exceeded'), client_error(429, 'quota exceeded'))
+        with self.assertRaises(RecognitionError) as caught:
+            recognize_foods_gemini(self.image, clients=[('gemini_api', first), ('gemini_api_2', second)],
+                                   models=('gemini-3.5-flash-lite', 'gemini-3.8-flash'))
+        self.assertEqual(str(caught.exception), 'gemini_quota_exceeded')
 
     def test_components_and_cooking_method_pass_through(self):
         bowl = dict(food(name_zh='滷肉飯', name_en='Braised pork rice', key='braised_pork_over_rice', container='bowl'),

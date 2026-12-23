@@ -19,7 +19,9 @@ the browser's language sets the first one. Session state keeps codes, not worded
 everything already on screen and keeps the photo, grams and consent.
 """
 from importlib import import_module
+import itertools
 import logging
+import re
 import sys
 import threading
 from hashlib import sha256
@@ -149,19 +151,51 @@ def card_references():
     return reference, designs
 
 
-def gemini_key():
-    """Gemini API key from .streamlit/secrets.toml (git-ignored), else the GEMINI_API_KEY environment variable."""
+_SHARED_TURN = itertools.count()
+
+
+def parse_keys(value):
+    """Split a TOML list/tuple or a comma/newline-separated string into unique, non-empty API keys (order kept)."""
+    if value is None:
+        return ()
+    raw_items = [value] if isinstance(value, str) else list(value) if isinstance(value, (list, tuple)) else [str(value)]
+    keys = []
+    for item in raw_items:
+        for part in re.split(r'[\s,;]+', str(item or '').strip()):
+            if part and part not in keys:
+                keys.append(part)
+    return tuple(keys)
+
+
+def gemini_keys():
+    """Shared Gemini API key(s) from .streamlit/secrets.toml (GEMINI_API_KEY / GEMINI_API_KEYS), else env vars."""
     import os
+    from_secrets = ()
     try:
-        key = st.secrets.get('GEMINI_API_KEY')
+        from_secrets = parse_keys([st.secrets.get('GEMINI_API_KEY') or '', *parse_keys(st.secrets.get('GEMINI_API_KEYS'))])
     except Exception:  # no secrets file yet
-        key = None
-    return key or os.environ.get('GEMINI_API_KEY') or None
+        from_secrets = ()
+    if from_secrets:
+        return from_secrets
+    return parse_keys([os.environ.get('GEMINI_API_KEY') or '', *parse_keys(os.environ.get('GEMINI_API_KEYS'))])
+
+
+def gemini_key():
+    """First shared Gemini API key from .streamlit/secrets.toml or environment, or None when none is configured."""
+    keys = gemini_keys()
+    return keys[0] if keys else None
 
 
 def clients_for(key):
-    """What sends this visitor's photo to Gemini: shared by everyone who uses the page's key."""
-    return gemini_clients(key) if own_key() else shared_gemini_clients(key)
+    """What sends this visitor's photo to Gemini: shared by everyone who uses the page's key(s).
+    With multiple shared keys, rotates which key goes first each request while keeping all of them as fallbacks."""
+    if own_key():
+        return gemini_clients(key)
+    clients = shared_gemini_clients(key)
+    if len(clients) <= 1:
+        return clients
+    offset = next(_SHARED_TURN) % len(clients)
+    return clients[offset:] + clients[:offset]
 
 
 def well_formed_key(text):
@@ -175,7 +209,7 @@ def own_key():
 
 
 def api_key():
-    """(key, source) for this run: the visitor's own key when one is typed, else the page's shared key.
+    """(key_or_keys, source) for this run: the visitor's own key when one is typed, else the page's shared key(s).
 
     source is 'own', 'shared' or None (no key at all). A typed key that cannot be a key gives (None, 'own'), so the
     page waits for a corrected one instead of quietly sending the photo with the shared key.
@@ -183,8 +217,10 @@ def api_key():
     typed = own_key()
     if typed:
         return (typed if well_formed_key(typed) else None), 'own'
-    shared = gemini_key()
-    return shared, 'shared' if shared else None
+    shared = gemini_keys()
+    if not shared:
+        return None, None
+    return (shared[0] if len(shared) == 1 else shared), 'shared'
 
 
 def keyed_error(code):

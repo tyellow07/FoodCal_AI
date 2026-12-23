@@ -38,7 +38,7 @@
   - 3.6 Flash 有時會成功，要 12–37 秒。
   - 3.5 Flash Lite 只要 3–9 秒。
 - **連線方式**：Gemini API（AI Studio 金鑰）。Vertex AI express mode 不接受這種金鑰，已經拿掉。
-- **金鑰位置**：寫在 `FoodCal_AI/.streamlit/secrets.toml` 的 `GEMINI_API_KEY = "..."`，或設定環境變數 `GEMINI_API_KEY`。
+- **金鑰位置**：寫在 `FoodCal_AI/.streamlit/secrets.toml` 的 `GEMINI_API_KEY = "..."`，或用 `GEMINI_API_KEYS = ["key1", "key2", ...]`（也可逗號／換行分隔，或設定環境變數 `GEMINI_API_KEY`／`GEMINI_API_KEYS`）放入多把備援金鑰。設定多把共用金鑰時，每次請求會輪流挑選起始金鑰，遇到額度用完（429）或金鑰失效會自動切換到下一把並暫時冷卻受限的金鑰。
   這個檔案不會被加進 Git，金鑰不要貼進對話、程式碼或文件。
 - **使用者自己的金鑰**（2026-11-26）：網頁的「開始辨識」卡片有密碼欄位，使用者可以貼自己的 AI Studio 金鑰。
   有填就優先用它，沒填才用上面的共用金鑰；網頁沒有共用金鑰時這格必填。詳細見 `docs/demo_ui_v0.md`「使用自己的 Gemini API 金鑰」。

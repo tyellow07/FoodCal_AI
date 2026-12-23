@@ -81,7 +81,7 @@ python -m venv .venv
 ```
 
 上傳照片的辨識用 Google Gemini 免費 API（`docs/gemini_vision_v0.md`）：`.venv/bin/python -m pip install -r requirements-vision.txt`，
-在 `.streamlit/secrets.toml` 寫 `GEMINI_API_KEY = "..."`（不會被加進 Git）。使用者也可以在網頁的「開始辨識」卡片貼上自己的
+在 `.streamlit/secrets.toml` 寫 `GEMINI_API_KEY = "..."` 或多把備援 `GEMINI_API_KEYS = ["...", "..."]`（不會被加進 Git，多把金鑰會自動輪替並在遇到額度上限時備援切換）。使用者也可以在網頁的「開始辨識」卡片貼上自己的
 Gemini API 金鑰（沒有共用金鑰時必填），金鑰只放在這次瀏覽的記憶體裡。使用者勾選同意後照片才會送出，學生證會先塗掉。
 免費版條款允許 Google 用送出的內容改進產品。
 

@@ -40,9 +40,13 @@ MODELS = ('gemini-3.5-flash-lite', 'gemini-3.1-flash-lite')  # used only when th
 STATE_PATH = Path(__file__).resolve().parents[2] / 'data/gemini_state.json'
 PER_MODEL_TIMEOUT_MS = 30_000
 TOTAL_BUDGET_S = 75
+QUOTA_COOLDOWN_S = 60
+INVALID_KEY_COOLDOWN_S = 300
 _FLASH = re.compile(r'gemini-(\d+(?:\.\d+)?)-flash')
 _LITE = re.compile(r'gemini-(\d+(?:\.\d+)?)-flash-lite')
 _ORDER_CACHE = {}
+_QUOTA_COOLDOWN = {}  # (endpoint cache key, model) -> monotonic time until which a 429 pair is deferred
+_KEY_COOLDOWN = {}    # endpoint cache key -> monotonic time until which a rejected key is deferred
 # Gemini refuses a schema whose enums branch too much (400 "too much branching for serving"): on 2026-11-26 the
 # 226-key ingredient enum broke every request. So ingredient keys are listed in the instructions and checked on
 # our side (ingredient_key), and every enum left in the schemas stays at most this long (tested).
@@ -191,9 +195,18 @@ def gemini_clients(api_key):
 
 @lru_cache(maxsize=1)
 def shared_gemini_clients(api_key):
-    """gemini_clients for the page's own key: one set for all visitors, as each set takes 1.5 MB. Never for a key a
-    visitor typed, which must not outlive their visit."""
-    return gemini_clients(api_key)
+    """gemini_clients for the page's shared key(s): one set for all visitors, as each set takes ~1.5 MB. Accepts a
+    single key string or a tuple of backup keys. Never for a key a visitor typed, which must not outlive their visit."""
+    if isinstance(api_key, str):
+        return gemini_clients(api_key)
+    keys = tuple(api_key)
+    if len(keys) == 1:
+        return gemini_clients(keys[0])
+    clients = []
+    for index, key in enumerate(keys, 1):
+        for endpoint, client in gemini_clients(key):
+            clients.append((endpoint if index == 1 else f'{endpoint}_{index}', client))
+    return clients
 
 
 def _thinking(model, types):
@@ -317,49 +330,102 @@ def _answer_from(response):
             'plate': answer.get('plate_box_2d')}
 
 
-def _generate(contents, instructions, schema, clients, models=None):
-    """(response, model, endpoint, latency) from the first model that answers; RecognitionError otherwise.
-
-    Models are tried in order: a missing model, a used-up quota or an overloaded model moves on to the next one; a
-    key the endpoint refuses moves on to the next endpoint.
-    """
+def _try_call(endpoint, client, model, contents, instructions, schema, deadline, models_override):
+    """Run one (client, model) attempt: ('ok', payload) on success, ('retry'|'dead', error_code) to fall through."""
     from google.genai import errors, types
+    if time.perf_counter() > deadline:
+        raise RecognitionError('gemini_too_slow')
+    started = time.perf_counter()
+    config = types.GenerateContentConfig(system_instruction=instructions, response_mime_type='application/json',
+                                         response_json_schema=schema, thinking_config=_thinking(model, types))
+    cache_key = _cache_key(endpoint, client)
+    try:
+        response = client.models.generate_content(model=model, contents=contents, config=config)
+    except errors.ClientError as error:
+        code, text = getattr(error, 'code', None), str(error).lower()
+        if code == 404 or 'not found' in text:
+            return 'retry', 'gemini_model_unavailable'
+        if code == 429 or 'resource_exhausted' in text or 'quota' in text:
+            _QUOTA_COOLDOWN[(cache_key, model)] = time.monotonic() + QUOTA_COOLDOWN_S
+            return 'retry', 'gemini_quota_exceeded'
+        if code in (400, 401, 403) and ('api key' in text or 'api_key' in text or 'permission' in text
+                                        or 'unauthenticated' in text or code in (401, 403)):
+            _KEY_COOLDOWN[cache_key] = time.monotonic() + INVALID_KEY_COOLDOWN_S
+            return 'dead', 'gemini_key_invalid'
+        raise RecognitionError('gemini_bad_request') from None
+    except errors.ServerError:
+        return 'retry', 'gemini_service_error'
+    except Exception as error:  # the SDK raises httpx or httpx2 connection errors, depending on its transport
+        if _is_network_error(error):
+            raise RecognitionError('gemini_network_error') from None
+        raise
+    latency = time.perf_counter() - started
+    _QUOTA_COOLDOWN.pop((cache_key, model), None)
+    _KEY_COOLDOWN.pop(cache_key, None)
+    if models_override is None:
+        _LAST_GOOD[cache_key] = model
+        _remember(model)
+    return 'ok', (response, model, endpoint, latency)
+
+
+def _generate(contents, instructions, schema, clients, models=None):
+    """(response, model, endpoint, latency) from the first model/key that answers; RecognitionError otherwise.
+
+    Models are tried tier by tier across keys (Flash Lite across all healthy keys before falling back to slower Flash
+    models). A missing model, a used-up quota or an overloaded model moves on to the next healthy key/model; a key the
+    endpoint refuses is skipped for the rest of the request. Recently rate-limited or rejected pairs are deferred behind
+    fresh ones and only retried if every fresh candidate fails.
+    """
     last = 'gemini_key_invalid'
     deadline = time.perf_counter() + TOTAL_BUDGET_S
-    for endpoint, client in clients:
-        for model in models or models_for(endpoint, client):
-            if time.perf_counter() > deadline:
-                raise RecognitionError('gemini_too_slow')
-            started = time.perf_counter()
-            config = types.GenerateContentConfig(system_instruction=instructions, response_mime_type='application/json',
-                                                 response_json_schema=schema, thinking_config=_thinking(model, types))
-            try:
-                response = client.models.generate_content(model=model, contents=contents, config=config)
-            except errors.ClientError as error:
-                code, text = getattr(error, 'code', None), str(error).lower()
-                if code == 404 or 'not found' in text:
-                    last = 'gemini_model_unavailable'
-                    continue  # try the next model name
-                if code == 429 or 'resource_exhausted' in text or 'quota' in text:
-                    last = 'gemini_quota_exceeded'
-                    continue  # quotas are per model: try the next one
-                if code in (400, 401, 403) and ('api key' in text or 'api_key' in text or 'permission' in text
-                                                or 'unauthenticated' in text or code in (401, 403)):
-                    last = 'gemini_key_invalid'
-                    break  # this endpoint does not accept the key: try the next endpoint
-                raise RecognitionError('gemini_bad_request') from None
-            except errors.ServerError:
-                last = 'gemini_service_error'
-                continue  # overloaded or failing model: try the next one
-            except Exception as error:  # the SDK raises httpx or httpx2 connection errors, depending on its transport
-                if _is_network_error(error):
-                    raise RecognitionError('gemini_network_error') from None
-                raise
-            latency = time.perf_counter() - started
-            if models is None:
-                _LAST_GOOD[_cache_key(endpoint, client)] = model
-                _remember(model)
-            return response, model, endpoint, latency
+    now = time.monotonic()
+    dead, resolved, deferred = set(), {}, []
+
+    def client_models(idx, endpoint, client):
+        if idx not in resolved:
+            resolved[idx] = tuple(models) if models is not None else tuple(models_for(endpoint, client))
+        return resolved[idx]
+
+    tier = 0
+    while True:
+        any_in_tier = False
+        for idx, (endpoint, client) in enumerate(clients):
+            if idx in dead:
+                continue
+            cache_key = _cache_key(endpoint, client)
+            if _KEY_COOLDOWN.get(cache_key, 0) > now:
+                if tier == 0:
+                    deferred.append((idx, endpoint, client, None))
+                continue
+            model_list = client_models(idx, endpoint, client)
+            if tier >= len(model_list):
+                continue
+            any_in_tier = True
+            model = model_list[tier]
+            if _QUOTA_COOLDOWN.get((cache_key, model), 0) > now:
+                deferred.append((idx, endpoint, client, model))
+                continue
+            status, payload = _try_call(endpoint, client, model, contents, instructions, schema, deadline, models)
+            if status == 'ok':
+                return payload
+            last = payload
+            if status == 'dead':
+                dead.add(idx)
+        if not any_in_tier:
+            break
+        tier += 1
+
+    for idx, endpoint, client, model in deferred:
+        if idx in dead:
+            continue
+        for candidate in (model,) if model is not None else client_models(idx, endpoint, client):
+            status, payload = _try_call(endpoint, client, candidate, contents, instructions, schema, deadline, models)
+            if status == 'ok':
+                return payload
+            last = payload
+            if status == 'dead':
+                dead.add(idx)
+                break
     raise RecognitionError(last)
 
 
