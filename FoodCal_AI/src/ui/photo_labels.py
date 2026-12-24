@@ -25,10 +25,16 @@ CSS = """
   padding: 5px 10px; border-radius: 9px; border: 1px solid #E6E2DA; background: #fff; color: #2B2D2A;
   font-size: 14px; font-weight: 600; line-height: 1.28; box-shadow: 0 1px 4px rgba(31, 42, 36, 0.12); }
 .fc-labels .tag i { flex: 0 0 7px; height: 7px; border-radius: 50%; background: var(--dish); }
-.fc-labels .tag span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
-  -webkit-box-orient: vertical; overflow: hidden; word-break: normal; overflow-wrap: break-word; }
+.fc-labels .tag .txt { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.fc-labels .tag .main { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; word-break: normal; overflow-wrap: break-word; }
+.fc-labels .tag.has-sub .main { -webkit-line-clamp: 1; line-clamp: 1; }
+.fc-labels .tag .sub { min-width: 0; font-size: 11.5px; font-weight: 500; color: #636761; line-height: 1.24;
+  display: -webkit-box; -webkit-line-clamp: 1; line-clamp: 1; -webkit-box-orient: vertical;
+  overflow: hidden; text-overflow: ellipsis; word-break: normal; overflow-wrap: break-word; }
 .fc-labels.compact .tag { padding: 4px 7px; gap: 5px; font-size: 12.5px; line-height: 1.24; border-radius: 8px; }
 .fc-labels.compact .tag i { flex: 0 0 6px; height: 6px; }
+.fc-labels.compact .tag .sub { font-size: 10.5px; }
 """
 
 JS = """
@@ -51,12 +57,21 @@ export default function (component) {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('aria-hidden', 'true');
   const tags = items.map((item) => {
-    const [tag, dot, name] = ['div', 'i', 'span'].map((kind) => document.createElement(kind));
-    tag.className = 'tag';
-    tag.title = item.name;
+    const [tag, dot, txt, name] = ['div', 'i', 'div', 'span'].map((kind) => document.createElement(kind));
+    tag.className = item.subtitle ? 'tag has-sub' : 'tag';
+    tag.title = item.subtitle ? `${item.name} — ${item.subtitle}` : item.name;
     tag.style.setProperty('--dish', item.color);
+    txt.className = 'txt';
+    name.className = 'main';
     name.textContent = item.name;  // as text, so a name is never read as HTML
-    tag.append(dot, name);
+    txt.append(name);
+    if (item.subtitle) {
+      const sub = document.createElement('span');
+      sub.className = 'sub';
+      sub.textContent = item.subtitle;
+      txt.append(sub);
+    }
+    tag.append(dot, txt);
     return tag;
   });
   root.replaceChildren(img, svg, ...tags);
@@ -318,9 +333,13 @@ def label_items(items, size):
         xs = sorted(min(max(float(box[k]), 0), width) for k in ('x_min', 'x_max'))
         ys = sorted(min(max(float(box[k]), 0), height) for k in ('y_min', 'y_max'))
         number = item.get('number', place)
-        shown.append({'name': str(item.get('display_name') or item.get('detection_id') or ''), 'number': number,
-                      'box': [round(v, 1) for v in (xs[0], ys[0], xs[1], ys[1])],
-                      'color': COLORS[(number - 1) % len(COLORS)]})
+        entry = {'name': str(item.get('display_name') or item.get('detection_id') or ''), 'number': number,
+                 'box': [round(v, 1) for v in (xs[0], ys[0], xs[1], ys[1])],
+                 'color': COLORS[(number - 1) % len(COLORS)]}
+        subtitle = str(item.get('subtitle') or '').strip()
+        if subtitle:
+            entry['subtitle'] = subtitle
+        shown.append(entry)
     return shown
 
 

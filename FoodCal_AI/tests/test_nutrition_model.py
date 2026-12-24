@@ -5,7 +5,7 @@ import unittest
 from src.portion.nutrition_model import (BONE_IN_REFUSE, COOKING_METHODS, DEFAULT_COMPONENTS, INGREDIENTS, MACROS, MICRO_NOTES, MICROS,
                                          NUTRIENTS, SEASONING_SODIUM, WHOLE_REFUSE, add_nutrients, empty_nutrients,
                                          energy_for_grams, food_nutrition, macros_for_grams, nutrients_for_grams,
-                                         whole_density)
+                                         nutrition_for_ingredients, rebalance_layered_bowl_components, whole_density)
 from src.portion.rough_volume import FOOD_TEMPLATES
 
 D = Decimal
@@ -239,6 +239,79 @@ class NutritionModelTests(unittest.TestCase):
         partial = food_nutrition([('cooked_rice', 80), ('other', 'not-a-number'), ('egg', False), ('durian', 20)], 'none')
         self.assertEqual(partial['known_share'], D('0.80'))
         self.assertEqual(partial['parts'], [('白飯', 80)])
+
+    def test_nutrition_for_ingredients_exact_tfda_honest_cooking_and_partial(self):
+        # Mixed braised/stir-fried rice bowl: rice + egg + pork + leafy greens.
+        hui_fan = [('cooked_rice', 220), ('egg', 60), ('pork', 72), ('leafy_vegetable', 48)]
+        calc = nutrition_for_ingredients(hui_fan, 'stir_fried')
+        self.assertEqual(calc['grams'], D('400'))
+        expected_vis = (D(220) * INGREDIENTS['cooked_rice'][1] + D(60) * INGREDIENTS['egg'][1]
+                        + D(72) * INGREDIENTS['pork'][1] + D(48) * INGREDIENTS['leafy_vegetable'][1]) / 100
+        self.assertEqual(calc['kcal']['mid'], expected_vis.quantize(D('1')))
+        self.assertGreater(calc['hidden_kcal']['mid'], 0)  # oil/sugar kept separate under Honest Calories
+        self.assertGreater(calc['nutrients']['sodium_mg']['hidden'], 0)
+        self.assertGreater(calc['macros']['protein'], 0)
+        self.assertGreater(calc['macros']['carb'], 0)
+        self.assertGreater(calc['macros']['fat'], 0)
+        self.assertFalse(any(v['partial'] for v in calc['nutrients'].values()))
+
+        # Blank TFDA cells (braised_pork_mince has None for sugar/fiber) stay None -> partial ('≥') and no double oil.
+        with_mince = nutrition_for_ingredients([('cooked_rice', 200), ('braised_pork_mince', 50)], 'braised')
+        self.assertTrue(with_mince['nutrients']['sugar_g']['partial'])
+        self.assertTrue(with_mince['nutrients']['fiber_g']['partial'])
+        self.assertEqual(with_mince['known_share'], D('1.00'))
+        # Braising cooking estimate applies only to cooked_rice (includes_cooking=False), not braised_pork_mince (True).
+        only_rice = nutrition_for_ingredients([('cooked_rice', 200)], 'braised')
+        self.assertEqual(with_mince['hidden_kcal'], only_rice['hidden_kcal'])
+
+        # Zeroing the partial ingredient clears its partial flag.
+        zeroed = nutrition_for_ingredients([('cooked_rice', 200), ('braised_pork_mince', 0)], 'braised')
+        self.assertFalse(zeroed['nutrients']['sugar_g']['partial'])
+        self.assertEqual(zeroed['kcal'], only_rice['kcal'])
+
+        # Unknown positive-gram ingredient marks nutrients partial and lowers known_share.
+        with_unknown = nutrition_for_ingredients([('cooked_rice', 150), ('mystery_sauce', 50)], 'none')
+        self.assertEqual(with_unknown['known_share'], D('0.75'))
+        self.assertTrue(all(v['partial'] for v in with_unknown['nutrients'].values()))
+
+    def test_saucy_rice_bowl_with_gravy_sauce_and_thickened_gravy_method(self):
+        """gravy_sauce (includes_cooking=True) and thickened_gravy prevent stir-fry oil bloat on saucy rice bowls."""
+        bowl = [('cooked_rice', 235), ('gravy_sauce', 120), ('beef', 45), ('egg', 45), ('bok_choy', 25)]
+        stewed = nutrition_for_ingredients(bowl, 'thickened_gravy')
+        stir = nutrition_for_ingredients(bowl, 'stir_fried')
+        self.assertEqual(stewed['grams'], D('470'))
+        self.assertLess(stewed['hidden_kcal']['mid'], stir['hidden_kcal']['mid'])
+        self.assertTrue(D('500') <= stewed['kcal']['mid'] + stewed['hidden_kcal']['mid'] <= D('750'))
+        # gravy_sauce already includes cooking, so adding it does not increase recipe hidden_kcal.
+        no_gravy = nutrition_for_ingredients([p for p in bowl if p[0] != 'gravy_sauce'], 'thickened_gravy')
+        self.assertEqual(stewed['hidden_kcal'], no_gravy['hidden_kcal'])
+
+    def test_rebalance_layered_bowl_components_caps_inflated_toppings_only(self):
+        """Top-down view inflates surface toppings on layered rice bowls; single-layer physics caps only overstated shares."""
+        inflated = [('cooked_rice', 20), ('gravy_sauce', 10), ('egg', 30), ('beef', 25), ('bok_choy', 15)]
+        rebalanced = dict(rebalance_layered_bowl_components(inflated, rim_cm=16.0, volume_ml=500.0))
+        toppings = rebalanced['egg'] + rebalanced['beef'] + rebalanced['bok_choy']
+        under = rebalanced['cooked_rice'] + rebalanced['gravy_sauce']
+        self.assertLess(toppings, D('35'))  # capped from 70% down to ~23-24% (one ~1 cm surface layer)
+        self.assertGreater(rebalanced['cooked_rice'], D('45'))
+        self.assertAlmostEqual(float(toppings + under), 100.0, delta=0.5)
+        # Relative ratios among toppings and among base+sauce are preserved.
+        self.assertAlmostEqual(float(rebalanced['egg'] / rebalanced['bok_choy']), 2.0, delta=0.1)
+        self.assertAlmostEqual(float(rebalanced['cooked_rice'] / rebalanced['gravy_sauce']), 2.0, delta=0.1)
+
+        # Already-reasonable topping share (25% <= ~28% default cap) is untouched.
+        balanced = [('cooked_rice', 55), ('gravy_sauce', 20), ('egg', 10), ('beef', 10), ('bok_choy', 5)]
+        self.assertEqual(rebalance_layered_bowl_components(balanced), [(k, D(v)) for k, v in balanced])
+
+        # Mixed bowl without a staple base or without toppings is untouched.
+        soup_only = [('clear_broth', 60), ('beef', 25), ('bok_choy', 15)]
+        self.assertEqual(rebalance_layered_bowl_components(soup_only), [(k, D(v)) for k, v in soup_only])
+
+        # Explicit layer annotations override defaults.
+        custom = [('potato', 20), ('egg', 50), ('beef', 30)]
+        rebal_custom = dict(rebalance_layered_bowl_components(custom, layers={'potato': 'base', 'egg': 'topping',
+                                                                              'beef': 'topping'}))
+        self.assertGreater(rebal_custom['potato'], D('60'))
 
 
 if __name__ == '__main__':

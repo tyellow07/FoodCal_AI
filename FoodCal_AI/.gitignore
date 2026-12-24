@@ -257,3 +257,9 @@
 *.log
 *.key
 *.pem
+
+# Synthetic shooting guide illustrations (no real user photos or card numbers).
+!/src/ui/assets/
+!/src/ui/assets/top_photo_guide.jpg
+!/src/ui/assets/side_photo_guide.jpg
+!/src/ui/assets/profile_photo_guide.jpg

@@ -10,7 +10,8 @@ from PIL import Image
 from src.portion.rough_volume import (FOOD_TEMPLATES, GENERIC_TEMPLATES, REFERENCE_COLUMNS, SHAPE_THICKNESS,
                                       cm_per_px, kcal_for_grams, load_food_reference, rough_portion, rough_volume)
 from src.ui.explain import FOOD_NAMES
-from src.ui.portions import left_out, LOOKS, manual_ingredient, note_text, portion_rows, range_text, read_food_reference_csv
+from src.ui.portions import (LOOKS, allocate_ingredient_grams, ingredient_subtitle, left_out, manual_ingredient,
+                             note_text, portion_rows, range_text, read_food_reference_csv, scale_dish_ingredients)
 
 CARD = [100, 100, 956, 639.8]  # 856 x 539.8 px: exactly 0.01 cm per pixel
 
@@ -225,6 +226,114 @@ class PortionRowsTests(unittest.TestCase):
             path.write_text('food,grams\nx,1\n', encoding='utf-8')
             with self.assertRaises(ValueError):
                 read_food_reference_csv(path)
+
+    def test_allocate_ingredient_grams_sums_exactly_and_folds_diff_into_largest(self):
+        self.assertEqual(allocate_ingredient_grams(100, [('a', 33), ('b', 33), ('c', 34)]), [33, 33, 34])
+        # 101 * (33, 33, 34)% = (33.33, 33.33, 34.34) -> round to (33, 33, 34) = 100, diff +1 absorbed by largest ('c').
+        alloc = allocate_ingredient_grams(101, [('a', 33), ('b', 33), ('c', 34)])
+        self.assertEqual(sum(alloc), 101)
+        self.assertEqual(alloc, [33, 33, 35])
+        # Negative rounding diff: 101 split equally (1, 1, 1) -> (34, 34, 34) = 102, diff -1 absorbed by first largest.
+        equal_alloc = allocate_ingredient_grams(101, [('a', 1), ('b', 1), ('c', 1)])
+        self.assertEqual(sum(equal_alloc), 101)
+        self.assertEqual(equal_alloc, [33, 34, 34])
+        # 400 g Hui Fan split: 55% / 15% / 18% / 12% -> exact integers 220, 60, 72, 48.
+        self.assertEqual(allocate_ingredient_grams(400, [('r', 55), ('e', 15), ('p', 18), ('v', 12)]), [220, 60, 72, 48])
+        # Odd total with rounding remainder folds remainder into largest share ('r').
+        odd = allocate_ingredient_grams(333, [('r', 55), ('e', 15), ('p', 18), ('v', 12)])
+        self.assertEqual(sum(odd), 333)
+        self.assertTrue(all(isinstance(v, int) and v >= 0 for v in odd))
+        self.assertEqual(allocate_ingredient_grams(0, [('r', 55), ('e', 45)]), [0, 0])
+        self.assertEqual(allocate_ingredient_grams(None, [('r', 55), ('e', 45)]), [None, None])
+
+    def test_single_and_missing_components_fallback_to_one_ingredient(self):
+        rice = {**item('G1', 'cooked_rice_region', [0, 0, 1000, 1000]),
+                'display_name': '白飯', 'components': [('cooked_rice', 100)], 'cooking_method': 'none'}
+        custom_ref = {**item('G2', 'custom_cake', [0, 0, 1000, 1000]), 'display_name': '起司蛋糕', 'container': 'plate'}
+        ref = {'custom_cake': {'density': Decimal('0.8'), 'kcal_per_100g': Decimal('300')}}
+        rows, _, _ = portion_rows([rice, custom_ref], CARD, ref, {})
+        # Single-component dish -> 1 ingredient entry matching dish total; subtitle omitted when identical to dish name.
+        self.assertEqual(len(rows[0]['ingredients']), 1)
+        self.assertEqual(rows[0]['ingredients'][0]['estimated_grams'], int(rows[0]['grams']['mid']))
+        self.assertEqual(ingredient_subtitle(rows[0]), '')
+        # Dish without components/recipe -> falls back to 1 ingredient row representing the dish itself.
+        self.assertEqual(len(rows[1]['ingredients']), 1)
+        self.assertEqual(rows[1]['ingredients'][0]['name'], '起司蛋糕')
+        self.assertEqual(rows[1]['ingredients'][0]['estimated_grams'], int(rows[1]['grams']['mid']))
+
+    def test_ingredient_edits_recalculate_total_kcal_nutrients_cooking_and_scaling(self):
+        hui_fan = {
+            **item('G1', 'other', [0, 0, 1200, 1200]),
+            'display_name': '什錦燴飯',
+            'container': 'bowl',
+            'components': [('cooked_rice', 55), ('egg', 15), ('pork', 18), ('leafy_vegetable', 12)],
+            'cooking_method': 'stir_fried',
+        }
+        [base], _, _ = portion_rows([hui_fan], CARD, {}, {})
+        self.assertEqual(len(base['ingredients']), 4)
+        self.assertEqual(sum(i['estimated_grams'] for i in base['ingredients']), int(base['grams']['mid']))
+        self.assertIn('白飯', ingredient_subtitle(base))
+        self.assertIn('蛋', ingredient_subtitle(base))
+
+        # 1. Edit a single ingredient (rice -> 150 g): dish total, kcal, macros, nutrients and cooking oil update.
+        orig_other = sum(i['estimated_grams'] for i in base['ingredients'][1:])
+        [edited], _, _ = portion_rows([hui_fan], CARD, {}, {}, None, {'G1': {'grams': {'c0': 150}}})
+        self.assertEqual(edited['grams']['mid'], Decimal(150 + orig_other))
+        self.assertEqual(edited['grams_source'], 'user')
+        self.assertTrue(edited['ingredients'][0]['is_edited'])
+        self.assertFalse(edited['ingredients'][1]['is_edited'])
+        self.assertNotEqual(edited['kcal']['mid'], base['kcal']['mid'])
+        self.assertGreater(edited['hidden_kcal']['mid'], 0)
+
+        # 2. Add an ingredient with blank TFDA cells (braised_pork_mince, 50 g) -> updates total & flags partial ('≥').
+        [added], _, _ = portion_rows(
+            [hui_fan], CARD, {}, {}, None,
+            {'G1': {'grams': {'u1': 50}, 'added': [{'id': 'u1', 'ingredient_key': 'braised_pork_mince', 'grams': 50}]}},
+        )
+        self.assertEqual(added['grams']['mid'], base['grams']['mid'] + Decimal(50))
+        self.assertTrue(added['nutrients']['sugar_g']['partial'])
+        self.assertTrue(added['nutrients']['fiber_g']['partial'])
+
+        # 3. Remove an ingredient (egg = c1) -> drops egg grams and recalculates.
+        egg_g = base['ingredients'][1]['estimated_grams']
+        [removed], _, _ = portion_rows([hui_fan], CARD, {}, {}, None, {'G1': {'removed': {'c1'}}})
+        self.assertEqual(len(removed['ingredients']), 3)
+        self.assertEqual(removed['grams']['mid'], base['grams']['mid'] - Decimal(egg_g))
+
+        # 4. Zero an ingredient (c1 = 0 g) -> equivalent gram total and omitted from photo subtitle.
+        [zeroed], _, _ = portion_rows([hui_fan], CARD, {}, {}, None, {'G1': {'grams': {'c1': 0}}})
+        self.assertEqual(zeroed['grams']['mid'], base['grams']['mid'] - Decimal(egg_g))
+        self.assertNotIn('蛋', ingredient_subtitle(zeroed))
+
+        # 5. Direct total override (300 g) scales all 4 ingredients proportionally to integers summing to 300.
+        [scaled_row], _, _ = portion_rows([hui_fan], CARD, {}, {'G1': 300})
+        self.assertEqual(scaled_row['grams']['mid'], Decimal(300))
+        self.assertEqual(sum(i['grams'] for i in scaled_row['ingredients']), 300)
+        self.assertEqual([i['grams'] for i in scaled_row['ingredients']], [165, 45, 54, 36])
+        self.assertEqual(sum(scale_dish_ingredients(base['ingredients'], 250).values()), 250)
+
+    def test_layered_bowl_rebalancing_only_applies_to_layered_bowls_and_keeps_user_edits(self):
+        # Identical bowl box + inflated 2D topping shares (egg 30%, beef 25%, bok_choy 15% = 70% toppings).
+        inflated = {
+            'detection_id': 'G1', 'class_name': 'beef_egg_rice', 'display_name': '滑蛋牛肉燴飯',
+            'container': 'bowl', 'cooking_method': 'thickened_gravy',
+            'components': [('cooked_rice', 20), ('gravy_sauce', 10), ('egg', 30), ('beef', 25), ('bok_choy', 15)],
+            'bounding_box': {'x_min': 0, 'y_min': 0, 'x_max': 1600, 'y_max': 1600},
+        }
+        [layered], _, _ = portion_rows([{**inflated, 'bowl_structure': 'layered'}], CARD, {}, {})
+        [mixed], _, _ = portion_rows([{**inflated, 'bowl_structure': 'mixed'}], CARD, {}, {})
+        [plate], _, _ = portion_rows([{**inflated, 'container': 'plate', 'bowl_structure': 'layered'}], CARD, {}, {})
+        g_by_key = lambda row: {i['ingredient_key']: i['grams'] for i in row['ingredients']}
+        lay_g, mix_g, plt_g = g_by_key(layered), g_by_key(mixed), g_by_key(plate)
+        # Layered bowl caps combined toppings (~1 cm surface layer) and increases rice share compared to mixed/plate.
+        self.assertLess(lay_g['egg'] + lay_g['beef'] + lay_g['bok_choy'],
+                        mix_g['egg'] + mix_g['beef'] + mix_g['bok_choy'])
+        self.assertGreater(lay_g['cooked_rice'], mix_g['cooked_rice'])
+        self.assertGreater(plt_g['egg'] / sum(plt_g.values()), 0.25)  # plate dishes stay untouched
+        # User edits override rebalanced estimates cleanly.
+        [user_edited], _, _ = portion_rows([{**inflated, 'bowl_structure': 'layered'}], CARD, {}, {}, None,
+                                           {'G1': {'grams': {'c2': 120}}})
+        self.assertEqual(g_by_key(user_edited)['egg'], 120)
 
 
 if __name__ == '__main__':

@@ -321,6 +321,8 @@ def bowl_view(rim_cm, rim_px, bowl_px, size, lens=None, cup=False):
             raise ValueError('side_bowl_not_measurable')
     up, away = distance * sin + height, distance * cos  # from the table under the bowl
     elevation, distance = math.degrees(math.atan2(up, away)), math.hypot(up, away)
-    if not ELEVATION_LIMITS_DEG[0] <= elevation <= ELEVATION_LIMITS_DEG[1]:
+    # Rim elevation (< ELEVATION_LIMITS_DEG[1]) is checked above; adding bowl height shifts table-level elevation up
+    # by ~5-10 deg when the phone is close, so allow that shift rather than refusing valid 40-48 deg side photos.
+    if not ELEVATION_LIMITS_DEG[0] <= elevation <= ELEVATION_LIMITS_DEG[1] + 10.0:
         raise ValueError('side_bowl_not_measurable')
     return {'cm_per_px': distance / focal, 'elevation_deg': elevation, 'camera_cm': distance}

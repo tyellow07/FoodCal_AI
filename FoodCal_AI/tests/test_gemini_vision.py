@@ -12,7 +12,7 @@ from PIL import Image
 
 from src.detection import gemini_vision as gv
 from src.detection.claude_vision import MAX_SIDE, RecognitionError
-from src.detection.gemini_vision import SCHEMA, mask_card, model_order, recognize_foods_gemini
+from src.detection.gemini_vision import SCHEMA, mask_card, model_order, recognize_foods_gemini, recognize_profile_view
 from src.portion.nutrition_model import INGREDIENTS
 
 MODELS = ('gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite')
@@ -309,6 +309,60 @@ class GeminiVisionTests(unittest.TestCase):
         self.assertEqual(masked.getpixel((100, 100)), (128, 128, 128))
         self.assertEqual(masked.getpixel((300, 200)), (250, 10, 10))
         self.assertEqual(photo.getpixel((100, 100)), (250, 10, 10))
+
+    def test_recognize_foods_parses_bowl_structure_and_component_layers(self):
+        bowl = {
+            **food(name_zh='滑蛋牛肉燴飯', name_en='Beef egg rice bowl', key='beef_egg_rice', container='bowl'),
+            'bowl_structure': 'layered',
+            'cooking_method': 'thickened_gravy',
+            'components': [
+                {'ingredient': 'cooked_rice', 'share_percent': 50, 'layer': 'base'},
+                {'ingredient': 'gravy_sauce', 'share_percent': 20, 'layer': 'sauce'},
+                {'ingredient': 'egg', 'share_percent': 15, 'layer': 'topping'},
+                {'ingredient': 'beef', 'share_percent': 15, 'layer': 'topping'},
+            ],
+        }
+        mixed = {
+            **food(name_zh='炒飯', name_en='Fried rice', key='fried_rice', container='bowl'),
+            'bowl_structure': 'mixed',
+            'components': [{'ingredient': 'cooked_rice', 'share_percent': 80}, {'ingredient': 'egg', 'share_percent': 20}],
+        }
+        res = run(FakeClient(reply(bowl, mixed)), self.image)
+        first, second = res['items']
+        self.assertEqual(first['bowl_structure'], 'layered')
+        self.assertEqual(first['component_layers'],
+                         {'cooked_rice': 'base', 'gravy_sauce': 'sauce', 'egg': 'topping', 'beef': 'topping'})
+        self.assertEqual(second['bowl_structure'], 'mixed')
+        self.assertNotIn('component_layers', second)
+
+    def test_recognize_profile_view_parses_container_base_and_optional_food(self):
+        answer = {
+            'dishes': [
+                {'number': 1, 'food_box_2d': [], 'container_box_2d': [300, 150, 700, 750],
+                 'base_box_2d': [650, 260, 700, 640]},
+                {'number': 2, 'food_box_2d': [500, 780, 680, 950], 'container_box_2d': [], 'base_box_2d': []},
+                {'number': 9, 'food_box_2d': [100, 100, 200, 200], 'container_box_2d': [], 'base_box_2d': []},
+            ],
+            'notes': '',
+        }
+        client = FakeClient(reply(text=json.dumps(answer)))
+        out = recognize_profile_view(
+            Image.new('RGB', (1000, 800), 'white'),
+            [('G1', '滑蛋牛肉燴飯', 'bowl'), ('G2', '燙青菜', 'plate')],
+            clients=[('gemini_api', client)],
+            models=('gemini-3.5-flash-lite',),
+        )
+        self.assertEqual(out['boxes']['G1'], {
+            'food': None,
+            'container': [150.0, 240.0, 750.0, 560.0],
+            'base': [260.0, 520.0, 640.0, 560.0],
+        })
+        self.assertEqual(out['boxes']['G2'], {
+            'food': [780.0, 400.0, 950.0, 544.0],
+            'container': None,
+            'base': None,
+        })
+        self.assertNotIn('G9', out['boxes'])
 
 
 if __name__ == '__main__':

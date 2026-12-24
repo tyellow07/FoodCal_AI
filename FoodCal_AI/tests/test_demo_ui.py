@@ -257,6 +257,8 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertTrue(any('平放比例尺卡片拍俯視照' in m.value and '選配：側面照量厚度' in m.value
                             and '查看熱量與微調重量' in m.value for m in app.markdown))
+        for guide_title in ('① 正面俯視照（必拍）', '② 斜視照', '③ 垂直平視照'):
+            self.assertTrue(any(guide_title in m.value for m in app.markdown), guide_title)
         labels = [e.label for e in app.expander]
         self.assertEqual(labels, ['常見問題（FAQ）', '估算原則與隱私保護說明'])
         for q in ('一定要用學生證嗎？', '為什麼使用卡片而不是硬幣？', '卡片位置會影響熱量嗎？', '需要傳到電腦才能用嗎？'):
@@ -383,6 +385,60 @@ class StreamlitOfflineTests(unittest.TestCase):
     @staticmethod
     def side_box(app):
         return [u for u in app.file_uploader if u.label == '側面照（選填）']
+
+    @staticmethod
+    def profile_box(app):
+        return [u for u in app.file_uploader if u.label == '垂直平視照（選填）']
+
+    def test_vertical_profile_photo_manual_card_portrait_landscape_and_removal(self):
+        app = self.photo_app()
+        app.secrets['GEMINI_API_KEY'] = 'test-key'
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app)
+        app.session_state['result']['items'][0].update(container='bowl', display_name='滑蛋牛肉燴飯')
+        app.run()
+        self.assertEqual(len(self.profile_box(app)), 1)
+        self.profile_box(app)[0].set_value(('profile.png', image_bytes(), 'image/png')).run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state['profile_photo']['name'], 'profile.png')
+
+        # Auto card search finds nothing -> waits for manual 4 corners.
+        with patch('src.portion.card_locator.find_card', return_value=None):
+            next(b for b in app.button if b.label == '分析垂直平視照 →').click().run()
+        self.assertTrue(app.session_state['profile']['need_card'])
+        self.assertTrue(any('直立的標準卡片' in i.value for i in app.info))
+        tag = str(app.session_state['input_key'][0])[:12]
+
+        # Tilted / square card is rejected without calling Gemini.
+        app.session_state['profile_card_' + tag] = {'corners': [[50, 50], [200, 50], [200, 200], [50, 200]]}
+        app.run()
+        with patch('src.detection.gemini_vision.recognize_profile_view') as ask:
+            next(b for b in app.button if b.label == '用這四個角繼續 →').click().run()
+        ask.assert_not_called()
+        self.assertTrue(any('卡片看起來太斜' in e.value for e in app.error))
+
+        # Upright portrait card (54 x 85.6 ratio) succeeds and updates the page with vertical measurements.
+        app.session_state['profile_card_' + tag] = {'corners': [[40, 100], [148, 100], [148, 271], [40, 271]]}
+        app.run()
+        profile_answer = {
+            'boxes': {'G1': {'food': None, 'container': [220, 140, 560, 280], 'base': [280, 265, 500, 280]}},
+            'notes': '', 'model': 'test-model', 'latency_s': 1,
+        }
+        with patch('src.detection.gemini_vision.gemini_clients', return_value=[]), \
+                patch('src.detection.gemini_vision.recognize_profile_view', return_value=profile_answer) as ask:
+            next(b for b in app.button if b.label == '用這四個角繼續 →').click().run()
+        self.assertFalse(app.exception)
+        ask.assert_called_once()
+        self.assertEqual(app.session_state['profile']['geometry']['orientation'], 'portrait')
+        page = self.page_text(app)
+        self.assertIn('已量垂直高度', page)
+        self.assertIn('多視角整合', page)
+        self.assertIn('卡片直立（高 8.6 cm）', page)
+
+        # Removing the vertical profile photo restores the upload dropzone.
+        next(b for b in app.button if b.label == '刪除垂直平視照').click().run()
+        self.assertNotIn('profile_photo', app.session_state)
+        self.assertEqual(len(self.profile_box(app)), 1)
 
     def test_original_files_leave_the_server_once_prepared(self):
         """Streamlit keeps uploads until the tab is closed; 40 visitors' phone photos would not fit the public site."""
@@ -662,7 +718,10 @@ class StreamlitOfflineTests(unittest.TestCase):
         unknown = {'detection_id': 'G2', 'class_name': 'other', 'display_name': '仙草凍', 'components': [('other', 100)]}
         with patch('src.ui.grams_field.grams_field') as field_drawn:
             app = self.grams_app(unknown)
-        self.assertEqual([c.args[0][-3:] for c in field_drawn.call_args_list], ['_G1'])  # a weight would not help it
+        drawn_keys = [c.args[0] for c in field_drawn.call_args_list]
+        self.assertTrue(any(k.endswith('_G1') for k in drawn_keys))
+        self.assertTrue(any('_G1_c0' in k for k in drawn_keys))
+        self.assertFalse(any('_G2' in k for k in drawn_keys))  # a weight would not help G2
         self.assertIn('食材表裡還沒有，沒算進合計', self.page_text(app))
         self.type_grams(app, G1=150)
         page = self.page_text(app)
@@ -758,6 +817,97 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertIsNone(app.session_state['plate_mode'])
         self.assertEqual(app.session_state['card_source'], 'manual')
         self.assertEqual(app.session_state['card_box'], [[40.0, 20.0], [300.0, 60.0], [290.0, 220.0], [30.0, 180.0]])
+
+    def test_mixed_dish_ingredient_editing_state_and_two_way_sync(self):
+        """Mixed dishes expand into editable ingredient rows; edits persist across reruns, toggles, and language switches."""
+        hui_fan = {
+            'detection_id': 'G1', 'class_name': 'other', 'display_name': '什錦燴飯', 'container': 'bowl',
+            'bounding_box': {'x_min': 180, 'y_min': 100, 'x_max': 460, 'y_max': 380},
+            'components': [('cooked_rice', 55), ('egg', 15), ('pork', 18), ('leafy_vegetable', 12)],
+            'cooking_method': 'stir_fried',
+        }
+        app = self.photo_app()
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app)
+        app.session_state['result'] = {**app.session_state['result'], 'items': [hui_fan]}
+        app.run()
+        self.assertFalse(app.exception)
+        tag = str(app.session_state['input_key'][0])[:12]
+        page = self.page_text(app)
+        for text in ('什錦燴飯', '食材明細', '白飯', '蛋', '豬肉', '葉菜', '烹調／食譜推估'):
+            self.assertIn(text, page)
+
+        # Edit ingredient #1 (rice -> 180 g), then ingredient #2 (egg -> 75 g): ingredient #1 stays 180 g!
+        app.session_state[f'ing_grams_{tag}_G1_c0'] = {'grams': 180, 'seq': 1}
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state['dish_edits']['G1']['ing_grams']['c0'], 180)
+        self.assertIn('已手動調整', self.page_text(app))
+
+        app.session_state[f'ing_grams_{tag}_G1_c1'] = {'grams': 75, 'seq': 1}
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state['dish_edits']['G1']['ing_grams']['c0'], 180)
+        self.assertEqual(app.session_state['dish_edits']['G1']['ing_grams']['c1'], 75)
+
+        # Toggle photo boxes and switch language: both edited ingredient weights remain intact.
+        app.toggle(key='show_boxes').set_value(False).run()
+        app.selectbox(key='lang').set_value('en').run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state['dish_edits']['G1']['ing_grams']['c0'], 180)
+        self.assertEqual(app.session_state['dish_edits']['G1']['ing_grams']['c1'], 75)
+        self.assertIn('Ingredients', self.page_text(app))
+        app.selectbox(key='lang').set_value('zh-TW').run()
+
+        # Edit dish total directly (300 g): all 4 ingredients scale proportionally to sum to 300.
+        app.session_state[f'grams_{tag}_G1'] = {'grams': 300, 'seq': 1}
+        app.run()
+        self.assertFalse(app.exception)
+        ing_map = app.session_state['dish_edits']['G1']['ing_grams']
+        self.assertEqual(sum(ing_map[k] for k in ('c0', 'c1', 'c2', 'c3')), 300)
+
+        # Remove ingredient c3 (leafy_vegetable), add an ingredient via "+ 新增食材", then reset back to estimate.
+        next(b for b in app.button if b.key == f'ing_del_{tag}_G1_c3').click().run()
+        self.assertIn('c3', app.session_state['dish_edits']['G1']['removed'])
+        next(b for b in app.button if b.key == f'ing_open_add_{tag}_G1').click().run()
+        next(b for b in app.button if b.key == f'ing_add_ok_{tag}_G1').click().run()
+        self.assertEqual(len(app.session_state['dish_edits']['G1']['added']), 1)
+        next(b for b in app.button if b.key == f'ing_reset_{tag}_G1').click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state['dish_edits']['G1']['ing_grams'], {})
+        self.assertEqual(app.session_state['dish_edits']['G1']['removed'], set())
+        self.assertEqual(app.session_state['dish_edits']['G1']['added'], [])
+        self.assertIsNone(app.session_state['dish_edits']['G1']['total_override'])
+
+    def test_photo_callout_subtitles_in_all_six_languages(self):
+        """Outer photo callout pills carry concise localized ingredient subtitles in all 6 languages with 2-line bounds."""
+        from src.ui import photo_labels
+        from src.ui.i18n import LANGUAGES
+        hui_fan = {
+            'detection_id': 'G1', 'class_name': 'other', 'display_name': '什錦燴飯', 'container': 'bowl',
+            'bounding_box': {'x_min': 180, 'y_min': 100, 'x_max': 460, 'y_max': 380},
+            'components': [('cooked_rice', 55), ('egg', 15), ('pork', 18), ('leafy_vegetable', 12)],
+            'cooking_method': 'stir_fried',
+        }
+        with patch('src.ui.photo_labels.labelled_photo') as drawn:
+            app = self.photo_app()
+            app.checkbox(key='gemini_consent').check().run()
+            self.recognised(app)
+            app.session_state['result'] = {**app.session_state['result'], 'items': [hui_fan]}
+            for code in LANGUAGES:
+                app.selectbox(key='lang').set_value(code).run()
+                self.assertFalse(app.exception, code)
+                shown_items = drawn.call_args.args[2]
+                labels = photo_labels.label_items(shown_items, (640, 480))
+                self.assertEqual(len(labels), 1, code)
+                self.assertTrue(labels[0].get('subtitle'), f'missing subtitle for {code}')
+                self.assertIn(' · ', labels[0]['subtitle'], code)
+        # CSS & JS enforce max 2 lines total (1-line main + 1-line subtitle) and never overlap the photo.
+        self.assertIn('.tag.has-sub .main', photo_labels.CSS)
+        self.assertIn('.tag .sub', photo_labels.CSS)
+        self.assertIn('text-overflow: ellipsis', photo_labels.CSS)
+        self.assertIn('EDGE_X = 16', photo_labels.JS)
+        self.assertNotIn('onPhoto', photo_labels.JS)
 
     def test_missing_card_points_to_the_button_under_the_photo(self):
         app = self.photo_app()

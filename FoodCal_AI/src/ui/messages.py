@@ -64,12 +64,12 @@ MESSAGES = {
                    'Đặt thẻ chuẩn 85,6 × 54 mm (thẻ sinh viên/thẻ xe buýt…) phẳng cạnh khay rồi chụp thẳng từ trên xuống.'),
     'step3.2.t': _('選配：側面照量厚度', 'Optional: side photo for thickness', '任意：側面写真で厚みを測る',
                    '선택: 측면 사진으로 두께 재기', 'Opsional: foto samping untuk ketebalan', 'Tùy chọn: ảnh nghiêng để đo độ dày'),
-    'step3.2.d': _('手機放低斜拍（約 30 度），量出菜的厚度和碗深；整個盤子或碗要入鏡，卡片可以拿在手上。',
-                   'Hold the phone low (about 30°) to measure how thick the food is and how deep the bowls are. Whole plate or bowl in the frame; the card may be in your hand.',
-                   'スマホを低くして斜め（約 30 度）から撮り、料理の厚みやお椀の深さを測ります。お皿やお椀の全体を入れ、カードは手に持っていてもかまいません。',
-                   '휴대폰을 낮춰 비스듬히(약 30도) 찍어 음식 두께와 그릇 깊이를 잽니다. 접시나 그릇 전체가 나오게 하고, 카드는 손에 들어도 됩니다.',
-                   'Pegang ponsel rendah (sekitar 30°) untuk mengukur ketebalan makanan dan kedalaman mangkuk. Seluruh piring atau mangkuk masuk bingkai; kartu boleh dipegang.',
-                   'Hạ thấp điện thoại (khoảng 30°) để đo độ dày món ăn và độ sâu bát. Cả đĩa hoặc bát phải lọt khung; có thể cầm thẻ trên tay.'),
+    'step3.2.d': _('手機放低斜拍（約 30 度）量碗內滿度，並可加拍直立卡片的垂直平視照精準量碗高；兩張皆為選配。',
+                   'Hold the phone low (about 30°) to measure fill depth, and optionally add an eye-level profile photo with an upright card for exact bowl height.',
+                   'スマホを低く斜め（約 30 度）から撮って深さを測り、必要に応じてカードを立てた真横写真も追加できます（いずれも任意）。',
+                   '휴대폰을 낮춰 비스듬히(약 30도) 찍어 깊이를 재고, 원하면 카드를 세운 수평 측면 사진도 추가해 그릇 높이를 정밀 측정할 수 있습니다.',
+                   'Potret rendah sekitar 30° untuk mengukur isi, dan opsional tambah foto sejajar mata dengan kartu tegak untuk tinggi mangkuk presisi.',
+                   'Chụp thấp khoảng 30° để đo độ đầy, và tùy chọn thêm ảnh ngang tầm mắt đặt thẻ dựng đứng để đo chính xác chiều cao bát.'),
     'step3.3.t': _('查看熱量與微調重量', 'Review calories & adjust grams', 'カロリー確認と重さの微調整',
                    '칼로리 확인 및 무게 미세 조정', 'Lihat kalori & sesuaikan berat', 'Xem calo & điều chỉnh khối lượng'),
     'step3.3.d': _('先看總熱量與三大營養素，再檢視菜色標示圖，可直接修改克數或增刪品項。',
@@ -80,6 +80,40 @@ MESSAGES = {
                    'Xem tổng calo và 3 nhóm chất trước, rồi đối chiếu ảnh gắn nhãn và sửa số gam hoặc thêm/bớt món.'),
 
     # Homepage collapsible sections (FAQ, privacy & principles).
+    'guide.title': _('拍攝教學與範例', 'Shooting guide & examples', '撮影ガイドと実例', '촬영 가이드 및 예시',
+                     'Panduan & contoh pemotretan', 'Hướng dẫn & ảnh mẫu chụp'),
+    'guide.lead': _('先看這三張範例照（俯視必拍；斜視與垂直平視皆選配，越齊全越準），點圖片右上角可放大檢視。',
+                    'Check these three examples (top-down required; oblique & eye-level profile optional for higher accuracy) — click any image to zoom in.',
+                    'まずはこの 3 枚の見本を確認してください（真上は必須、斜め・真横は任意で追加するほど正確になります）。画像をタップで拡大できます。',
+                    '먼저 아래 세 예시를 확인하세요(위에서 찍기 필수, 비스듬한 측면·수평 정면은 선택이며 함께 쓰면 더 정확합니다). 이미지를 누르면 확대됩니다.',
+                    'Lihat tiga contoh ini (dari atas wajib; miring & sejajar mata opsional agar makin akurat) — klik gambar untuk memperbesar.',
+                    'Xem ba ảnh mẫu này (chụp từ trên bắt buộc; chụp nghiêng & ngang tầm mắt tùy chọn để chính xác hơn) — nhấn ảnh để phóng to.'),
+    'guide.top_title': _('① 正面俯視照（必拍）', '1. Top-down photo (required)', '① 真上からの写真（必須）',
+                         '① 정면 위에서 찍기 (필수)', '1. Foto dari atas (wajib)', '1. Ảnh chụp từ trên xuống (bắt buộc)'),
+    'guide.top_caption': _('手機與桌面平行、從正上方垂直俯拍，標準卡片平放餐盤旁。',
+                           'Hold the phone flat directly above the meal, with a standard card flat beside the plate.',
+                           'スマホをテーブルと平行にして真上から撮り、標準カードを横に平置きします。',
+                           '휴대폰을 테이블과 평행하게 두고 바로 위에서 찍으며, 표준 카드를 접시 옆에 평평히 놓으세요.',
+                           'Pegang ponsel sejajar meja tepat dari atas, dengan kartu standar datar di samping piring.',
+                           'Giữ điện thoại song song mặt bàn chụp thẳng từ trên xuống, đặt thẻ chuẩn phẳng cạnh đĩa.'),
+    'guide.side_title': _('② 斜視照（選配，看碗內滿度）', '2. Oblique photo (optional, fill depth)', '② 斜め側面写真（任意・深さ確認）',
+                          '② 비스듬한 측면 사진 (선택·깊이 확인)', '2. Foto miring (opsional, cek isi)',
+                          '2. Ảnh chụp nghiêng (tùy chọn, đo độ đầy)'),
+    'guide.side_caption': _('拍完俯視照先別動菜，從桌面上方約 30° 斜拍，讓整個盤／碗與碗內高度都入鏡。',
+                            'Keep the food untouched and add one oblique shot at about 30° so the whole bowl/plate and fill level are visible.',
+                            '料理を動かさずテーブル上約 30° から斜めに追加撮影。器全体と中身の高さを入れてください。',
+                            '음식을 그대로 두고 테이블 위 약 30°에서 비스듬히 찍어 그릇 전체와 담긴 높이가 보이게 하세요.',
+                            'Jangan ubah makanan; tambah foto miring sekitar 30° agar seluruh wadah dan ketinggian isinya terlihat.',
+                            'Giữ nguyên món ăn và chụp nghiêng khoảng 30° để thấy cả bát/đĩa và mức đầy bên trong.'),
+    'guide.profile_title': _('③ 垂直平視照（選配，量碗高）', '3. Eye-level profile (optional, height)', '③ 真横写真（任意・高さ測定）',
+                             '③ 수평 측면 사진 (선택·높이 측정)', '3. Foto sejajar mata (opsional, tinggi)',
+                             '3. Ảnh ngang tầm mắt (tùy chọn, chiều cao)'),
+    'guide.profile_caption': _('手機貼近桌面水平平視，將標準卡片較寬的正面朝向鏡頭、緊貼碗旁垂直立起（橫立／直立皆可），精準量碗高與碗底寬。',
+                               'Hold the phone level near table height with a standard card standing upright right beside the bowl, broad flat face facing the lens (not the thin edge), for exact bowl height and taper.',
+                               'スマホをテーブル付近で水平に構え、標準カードの広い面をカメラに向けて器のすぐ横に垂直に立てて撮影（細い側面は不可）。器の高さと底幅を正確に測れます。',
+                               '휴대폰을 식탁 높이에 수평으로 맞추고 표준 카드의 넓은 앞·뒷면이 카메라를 향하도록 그릇 바로 옆에 수직으로 세워 찍으세요(얇은 옆면 금지). 그릇 높이와 바닥 폭을 정확히 잽니다.',
+                               'Pegang ponsel sejajar meja dengan sisi lebar kartu standar menghadap langsung ke kamera dan berdiri tegak di samping mangkuk (bukan sisi tipisnya) untuk mengukur tinggi dan alas mangkuk.',
+                               'Đặt điện thoại ngang sát mặt bàn và dựng thẻ chuẩn thẳng đứng ngay cạnh bát sao cho mặt rộng của thẻ hướng thẳng vào ống kính (không quay cạnh mỏng) để đo chính xác chiều cao và đáy bát.'),
     'home.faq_title': _('常見問題（FAQ）', 'Frequently asked questions (FAQ)', 'よくある質問（FAQ）', '자주 묻는 질문(FAQ)',
                         'Pertanyaan umum (FAQ)', 'Câu hỏi thường gặp (FAQ)'),
     'home.privacy_title': _('估算原則與隱私保護說明', 'Estimation principles & privacy', '推定の原則とプライバシー保護',
@@ -242,6 +276,15 @@ MESSAGES = {
                        '음식 두께를 재는 사진: 휴대폰을 낮춰 비스듬히(약 30도), 접시나 그릇 전체가 나오게',
                        'Untuk mengukur ketebalan: dari posisi rendah (sekitar 30°), seluruh piring masuk',
                        'Để đo độ dày: chụp từ thấp (khoảng 30°), cả đĩa lọt khung'),
+    'css.profile_title': _('＋ 加一張垂直平視照（選填，精準量碗高）', '+ Add an eye-level profile photo (optional)',
+                           '＋ 真横写真を追加（任意・正確な高さ）', '+ 수평 측면 사진 추가(선택·정밀 높이)',
+                           '+ Tambah foto sejajar mata (opsional)', '+ Thêm ảnh ngang tầm mắt (không bắt buộc)'),
+    'css.profile_note': _('卡片寬面朝向鏡頭、緊貼碗旁垂直立起，手機貼桌面水平平視拍攝',
+                          'Stand a card upright beside the bowl with its broad flat face toward the lens, and shoot horizontally at table level',
+                          'カードの広い面をカメラに向けて器の横に垂直に立て、テーブル付近から真横に撮影',
+                          '카드의 넓은 면이 카메라를 향하게 그릇 옆에 수직으로 세우고 식탁 높이에서 수평 촬영',
+                          'Dirikan kartu tegak di samping mangkuk dengan sisi lebar menghadap lensa, lalu potret mendatar setinggi meja',
+                          'Dựng thẻ thẳng đứng sát bát với mặt rộng hướng về ống kính, rồi chụp ngang tầm mặt bàn'),
     'css.drop_title_phone': _('拍一張或選一張餐點照片', 'Take or choose a meal photo', '食事の写真を撮るか選ぶ',
                               '식사 사진을 찍거나 고르세요', 'Potret atau pilih foto makanan', 'Chụp hoặc chọn ảnh bữa ăn'),
     'css.drop_note_phone': _(
@@ -403,6 +446,16 @@ MESSAGES = {
         'sekitar 5–30 detik lebih lama).',
         'Ảnh chụp từ trên xuống được nhận diện trước, sau đó ảnh chụp nghiêng dùng để đo độ dày (gọi Gemini thêm '
         'một lần, lâu hơn khoảng 5–30 giây).'),
+    'start.profile_caption': _(
+        '會先辨識俯視照，再以垂直平視照的直立卡片精準量碗高與碗底寬（多一次 Gemini，約多 5–30 秒）。',
+        'The top-down photo is recognised first, then the eye-level profile photo measures exact bowl height and taper '
+        'from the upright card (one more Gemini call, about 5–30 s extra).',
+        'まず真上からの写真を認識し、次に真横写真の立てたカードで器の高さと底幅を正確に測ります（Gemini をもう1回使い 5〜30 秒ほどかかります）。',
+        '먼저 위에서 찍은 사진을 인식한 뒤 수평 측면 사진의 세운 카드로 그릇 높이와 바닥 폭을 정확히 잽니다(Gemini 1회 추가, 약 5–30초 소요).',
+        'Foto dari atas dikenali dulu, lalu foto sejajar mata mengukur tinggi dan alas mangkuk secara presisi dari kartu '
+        'tegak (satu panggilan Gemini lagi, sekitar 5–30 detik).',
+        'Ảnh từ trên xuống được nhận diện trước, sau đó ảnh ngang tầm mắt đo chính xác chiều cao và đáy bát từ thẻ dựng '
+        'đứng (gọi Gemini thêm 1 lần, khoảng 5–30 giây).'),
     'btn.change_photo': _('換照片', 'Change', '写真変更', '사진 변경', 'Ganti', 'Đổi ảnh'),
     'btn.cancel': _('取消', 'Cancel', 'キャンセル', '취소', 'Batal', 'Hủy'),
     'btn.remove': _('移除', 'Remove', '削除', '삭제', 'Hapus', 'Gỡ'),
@@ -573,6 +626,24 @@ MESSAGES = {
                         '「{label}」を一時的に外しました（チェックを外すと戻ります）', '"{label}" 잠시 뺌(체크를 풀면 다시 추가)',
                         '"{label}" dilewati dulu (hapus centang untuk menambahkannya lagi)',
                         'Đã tạm bỏ "{label}" (bỏ chọn để thêm lại)'),
+    'ing.list_head': _('食材明細', 'Ingredients', '食材の内訳', '재료 내역', 'Rincian bahan', 'Chi tiết nguyên liệu'),
+    'ing.edited_badge': _('已手動調整', 'Edited', '手動調整', '직접 수정', 'Diubah', 'Đã chỉnh'),
+    'ing.added_badge': _('手動新增', 'Added', '追加', '추가됨', 'Ditambah', 'Đã thêm'),
+    'ing.add_btn': _('＋ 新增食材', '+ Add ingredient', '＋ 食材を追加', '+ 재료 추가', '+ Tambah bahan', '+ Thêm nguyên liệu'),
+    'ing.reset_btn': _('重設為估計值', 'Reset estimate', '推定値に戻す', '추정값으로 초기화', 'Reset perkiraan', 'Đặt lại ước tính'),
+    'ing.remove_help': _('移除此食材', 'Remove this ingredient', 'この食材を外す', '이 재료 제거', 'Hapus bahan ini',
+                         'Xóa nguyên liệu này'),
+    'ing.pick_label': _('選擇食材', 'Ingredient', '食材を選ぶ', '재료 선택', 'Pilih bahan', 'Chọn nguyên liệu'),
+    'ing.grams_input': _('克數 (g)', 'Grams (g)', '重さ (g)', '무게 (g)', 'Berat (g)', 'Khối lượng (g)'),
+    'ing.confirm_add': _('加入食材', 'Add', '追加する', '추가', 'Tambahkan', 'Thêm vào'),
+    'ing.empty': _('已移除全部食材，可點下方新增或重設。', 'All ingredients removed. Add one below or reset.',
+                   '食材がすべて外されました。下から追加するか元に戻せます。', '모든 재료가 제거되었습니다. 아래에서 추가하거나 초기화하세요.',
+                   'Semua bahan dihapus. Tambah di bawah atau reset.',
+                   'Đã xóa hết nguyên liệu. Hãy thêm bên dưới hoặc đặt lại.'),
+    'ing.cooking_note': _('烹調／食譜推估（油、糖等）：＋{kcal} kcal', 'Cooking estimate (oil, sugar): +{kcal} kcal',
+                          '調理・レシピ推定（油・砂糖など）：＋{kcal} kcal', '조리·레시피 추정(기름·설탕 등): +{kcal} kcal',
+                          'Perkiraan memasak (minyak, gula): +{kcal} kcal',
+                          'Ước tính nấu nướng (dầu, đường): +{kcal} kcal'),
     'recog.grams_caption': _('克數框不填就用粗估；知道實際重量就直接填。',
                              'Leave the gram box empty to use the rough estimate; type the real weight if you know it.',
                              'グラム欄が空なら概算を使います。実際の重さが分かれば入力してください。',
@@ -890,6 +961,116 @@ MESSAGES = {
         'Với món có trong ảnh chụp nghiêng, độ dày đo được (với bát là độ sâu và mức đầy) thay cho độ dày mặc định; món mỏng '
         'còn tham khảo độ dày thường gặp. Vẫn là ước tính sơ bộ: mới kiểm chứng trên cảnh mô phỏng, chưa kiểm chứng bằng bữa '
         'ăn thật có cân.'),
+
+    # ---- Eye-level vertical profile photo (3rd view) ---------------------------------------------------------
+    'profile.name': _('垂直平視照', 'Eye-level profile photo', '真横写真', '수평 측면 사진',
+                      'Foto sejajar mata', 'Ảnh ngang tầm mắt'),
+    'profile.upload_label': _('垂直平視照（選填）', 'Eye-level profile photo (optional)', '真横写真（任意）',
+                              '수평 측면 사진(선택)', 'Foto sejajar mata (opsional)',
+                              'Ảnh ngang tầm mắt (không bắt buộc)'),
+    'profile.guide_title': _('直立卡片拍攝教學', 'Upright card shooting guide', '真横撮影のコツ', '수평 촬영 가이드',
+                             'Panduan foto kartu tegak', 'Hướng dẫn chụp thẻ dựng đứng'),
+    'profile.help': _(
+        '垂直平視照直接量出碗的外高、碗底寬度與平盤菜堆最高點，完全不受斜角透視壓縮影響。把標準卡片較寬的正面朝向鏡頭、'
+        '緊貼碗旁垂直立在桌上（切勿用細邊對著鏡頭；橫立或直立都可以，手輕扶頂緣避免遮住四個角），手機貼近桌面水平對準碗身正側面拍一張。'
+        '若同時有拍斜視照，系統會自動用垂直平視照鎖定碗高與碗形，再結合斜視照判讀碗內滿度。',
+        'The eye-level profile photo directly measures exact outer bowl height, base width, and dish peak height without '
+        'oblique perspective distortion. Stand a standard card upright on the table right next to the bowl with its broad '
+        'flat face turned squarely toward the lens (never edge-on; landscape or portrait both work — steady its top edge '
+        'lightly without covering the four corners), and hold the phone level near table height shooting straight sideways. '
+        'If you also added an oblique photo, the app fuses exact bowl height from here with fill depth from the oblique shot.',
+        '真横写真は斜め撮影の遠近歪みを受けず、器の外高・底幅・料理の高さを直接測れます。標準カードの広い面をカメラ正面に向けて器のすぐ横に'
+        '垂直に立て（細い辺をカメラに向けないでください。縦・横どちらでも可、四隅を隠さないよう上端を軽く支える）、スマホをテーブル近くで'
+        '水平に構えて真横から撮ります。斜め写真もある場合は、真横写真の正確な器高と斜め写真の中身の深さを自動で統合します。',
+        '수평 측면 사진은 비스듬한 원근 왜곡 없이 그릇 바깥 높이, 바닥 폭, 음식 높이를 직접 잽니다. 표준 카드의 넓은 면이 카메라를 정면으로 '
+        '향하도록 그릇 바로 옆 식탁에 수직으로 세우고(얇은 옆면이 렌즈를 향하지 않게 주의, 가로·세로 무관, 네 모서리가 가리지 않게 위쪽 끝만 '
+        '살짝 받치기) 휴대폰을 식탁 높이에 수평으로 맞춰 정측면에서 찍으세요. 비스듬한 측면 사진도 함께 올리면 여기서 잰 그릇 높이와 측면 사진의 '
+        '담긴 깊이를 자동 결합합니다.',
+        'Foto sejajar mata mengukur langsung tinggi luar mangkuk, lebar alas, dan puncak makanan tanpa distorsi sudut miring. '
+        'Dirikan kartu standar tegak di meja tepat di samping mangkuk dengan sisi lebarnya menghadap langsung ke lensa kamera '
+        '(jangan sisi tipisnya; mendatar atau tegak boleh, pegang tipis tepi atasnya tanpa menutup keempat sudut) lalu potret '
+        'mendatar setinggi meja. Jika foto miring juga diunggah, sistem menggabungkan tinggi akurat dari sini dengan tingkat isi '
+        'dari foto miring.',
+        'Ảnh ngang tầm mắt đo trực tiếp chiều cao ngoài của bát, chiều rộng đáy và độ cao món ăn mà không bị méo phối cảnh góc '
+        'nghiêng. Dựng thẻ chuẩn thẳng đứng trên bàn ngay sát bát sao cho mặt rộng của thẻ hướng thẳng vào ống kính (không quay '
+        'cạnh mỏng về ống kính; ngang hay dọc đều được, đỡ nhẹ mép trên không che 4 góc) và đặt điện thoại ngang sát mặt bàn '
+        'chụp thẳng từ bên cạnh. Nếu có thêm ảnh nghiêng, hệ thống tự kết hợp chiều cao bát chuẩn từ ảnh này với mức đầy từ ảnh nghiêng.'),
+    'profile.note_with_top': _('會和俯視照一起分析', 'analysed together with the top-down photo', '真上からの写真と一緒に解析します',
+                               '위에서 찍은 사진과 함께 분석합니다', 'dianalisis bersama foto dari atas',
+                               'sẽ phân tích cùng ảnh chụp từ trên xuống'),
+    'profile.note_pending': _('還沒分析', 'not analysed yet', 'まだ解析していません', '아직 분석 전', 'belum dianalisis', 'chưa phân tích'),
+    'profile.note_need_card': _('要先標記垂直平視照裡的直立卡片', 'mark the upright card in the profile photo first',
+                                '先に真横写真の立てたカードを指定してください', '먼저 수평 사진의 세운 카드를 표시하세요',
+                                'tandai dulu kartu tegak di foto sejajar mata',
+                                'cần đánh dấu thẻ dựng đứng trong ảnh ngang trước'),
+    'profile.note_unmeasured': _('沒有量到垂直高度', 'vertical height not measured', '高さを測れませんでした',
+                                 '수직 높이를 재지 못함', 'tinggi vertikal tidak terukur', 'không đo được chiều cao'),
+    'profile.info_need_card': _(
+        '沒有自動找到直立的標準卡片：請在垂直平視照上點卡片的四個角（橫立／直立系統會自動判斷），再按「用這四個角繼續」。',
+        'The upright reference card was not found automatically: click its four corners on the profile photo (landscape '
+        'or portrait is detected automatically), then press "Continue with these corners".',
+        '立てた基準カードを自動で見つけられませんでした。真横写真の上でカードの四隅をクリックし（縦・横は自動判定）、「この四隅で続ける」を押してください。',
+        '세워 둔 기준 카드를 자동으로 찾지 못했습니다. 수평 측면 사진에서 카드의 네 모서리를 클릭한 뒤(가로·세로 자동 판별) "이 네 모서리로 계속"을 누르세요.',
+        'Kartu tegak tidak ditemukan otomatis: klik keempat sudutnya di foto sejajar mata (orientasi mendatar/tegak terdeteksi '
+        'otomatis), lalu tekan "Lanjut dengan sudut ini".',
+        'Không tự tìm thấy thẻ dựng đứng: bấm vào bốn góc thẻ trên ảnh ngang tầm mắt (hệ thống tự nhận diện ngang hay dọc), '
+        'rồi bấm "Tiếp tục với các góc này".'),
+    'btn.profile_go': _('分析垂直平視照 →', 'Analyse profile photo →', '真横写真を解析 →', '수평 사진 분석 →',
+                        'Analisis foto sejajar mata →', 'Phân tích ảnh ngang tầm mắt →'),
+    'btn.profile_retry': _('再分析一次 →', 'Analyse again →', 'もう一度解析 →', '다시 분석 →', 'Analisis lagi →', 'Phân tích lại →'),
+    'btn.profile_remove': _('刪除垂直平視照', 'Delete profile photo', '真横写真を削除', '수평 사진 삭제',
+                            'Hapus foto sejajar mata', 'Xóa ảnh ngang tầm mắt'),
+    'btn.profile_retake': _('刪除並換一張垂直平視照', 'Delete and choose another profile photo', '削除して別の真横写真を選ぶ',
+                            '삭제하고 다른 수평 사진 선택', 'Hapus dan pilih foto sejajar mata lain',
+                            'Xóa và chọn ảnh ngang tầm mắt khác'),
+    'btn.profile_card_go': _('用這四個角繼續 →', 'Continue with these corners →', 'この四隅で続ける →', '이 네 모서리로 계속 →',
+                             'Lanjut dengan sudut ini →', 'Tiếp tục với các góc này →'),
+    'spin.profile': _('Gemini 看垂直平視照中…', 'Gemini is reading the eye-level profile photo…', 'Gemini が真横写真を確認中…',
+                      'Gemini가 수평 측면 사진을 보는 중…', 'Gemini sedang melihat foto sejajar mata…',
+                      'Gemini đang xem ảnh ngang tầm mắt…'),
+    'spin.profile_card': _('尋找垂直平視照裡的直立卡片中…', 'Looking for the upright card in the profile photo…',
+                           '真横写真の立てたカードを探しています…', '수평 측면 사진에서 세운 카드를 찾는 중…',
+                           'Mencari kartu tegak di foto sejajar mata…', 'Đang tìm thẻ dựng đứng trong ảnh ngang tầm mắt…'),
+    'chip.profile_measured': _('已量垂直高度', 'Height measured', '高さ測定済み', '수직 높이 측정됨',
+                               'Tinggi terukur', 'Đã đo chiều cao'),
+    'chip.three_view': _('三視角融合', '3-view fused', '3視点統合', '3시점 통합', 'Gabungan 3 sudut', 'Kết hợp 3 góc nhìn'),
+    'table.with_profile': _('多視角整合', 'With profile', '真横統合', '수평 통합', 'Dengan profil', 'Thêm ảnh ngang'),
+    'profile.orient_landscape': _('橫立', 'landscape', '横置き', '가로 세움', 'mendatar', 'đặt ngang'),
+    'profile.orient_portrait': _('直立', 'portrait', '縦置き', '세로 세움', 'tegak', 'đặt dọc'),
+    'profile.summary': _('垂直平視照：卡片{orient}（高 {cm} cm） · {card} · 模型 {model} · {seconds} 秒',
+                         'Profile photo: card {orient} ({cm} cm tall) · {card} · model {model} · {seconds} s',
+                         '真横写真：カード{orient}（高さ {cm} cm） · {card} · モデル {model} · {seconds} 秒',
+                         '수평 측면 사진: 카드 {orient}(높이 {cm} cm) · {card} · 모델 {model} · {seconds}초',
+                         'Foto sejajar mata: kartu {orient} (tinggi {cm} cm) · {card} · model {model} · {seconds} dtk',
+                         'Ảnh ngang tầm mắt: thẻ {orient} (cao {cm} cm) · {card} · mô hình {model} · {seconds} giây'),
+    'profile.unseen': _('垂直平視照沒看到：{names}（改用其他視角估）', 'Not seen in profile photo: {names} (using other views)',
+                        '真横写真に写っていない：{names}（他の視点で推定）', '수평 사진에 안 보임: {names}(다른 시점으로 추정)',
+                        'Tidak terlihat di foto sejajar mata: {names} (pakai sudut lain)',
+                        'Không thấy trong ảnh ngang tầm mắt: {names} (dùng góc nhìn khác)'),
+    'profile.none_measurable': _('垂直平視照裡沒有可以量的菜。', 'No dish in the profile photo could be measured.',
+                                 '真横写真に測れる料理がありません。', '수평 측면 사진에서 잴 수 있는 요리가 없습니다.',
+                                 'Tidak ada hidangan di foto sejajar mata yang bisa diukur.',
+                                 'Không có món nào trong ảnh ngang tầm mắt đo được.'),
+    'profile.table_note': _(
+        '垂直平視照以直立標準卡片直接量測容器外高、碗底寬與菜高；若同時有斜視照，會鎖定此處的精準碗形再讀碗內滿度。',
+        'The eye-level profile photo directly scales container outer height, base taper, and food height from the upright '
+        'card; when paired with an oblique photo, it locks bowl geometry here and reads fill depth from the oblique view.',
+        '真横写真では立てた標準カードから器の外高・底幅・料理の高さを直接計測します。斜め写真と併用すると、正確な器形状に中身の深さを組み合わせて計算します。',
+        '수평 측면 사진은 세운 표준 카드로 용기 바깥 높이·바닥 폭·음식 높이를 직접 잽니다. 비스듬한 측면 사진과 함께 쓰면 정밀한 그릇 모양에 담긴 깊이를 결합해 계산합니다.',
+        'Foto sejajar mata mengukur langsung tinggi luar wadah, bentuk alas, dan tinggi makanan dari kartu tegak; bila dipadukan '
+        'dengan foto miring, bentuk mangkuk dikunci dari sini dan tingkat isi dibaca dari foto miring.',
+        'Ảnh ngang tầm mắt đo trực tiếp chiều cao ngoài bát, độ thuôn đáy và chiều cao món ăn từ thẻ dựng đứng; khi kết hợp '
+        'ảnh nghiêng, hình dáng bát được khóa tại đây và đọc độ đầy từ ảnh nghiêng.'),
+    'err.profile_card_tilted': _(
+        '卡片看起來太斜或長寬比例不像標準卡片（85.6 × 54 mm）：請把卡片垂直立在桌面上正對鏡頭，或重新點選卡片四個角。',
+        'The card looks too tilted or does not match standard card proportions (85.6 × 54 mm): stand the card upright '
+        'facing the lens, or mark its four corners again.',
+        'カードが傾きすぎているか、標準カード（85.6 × 54 mm）の比率と合いません。カメラに向けて垂直に立てるか、四隅を指定し直してください。',
+        '카드가 너무 기울었거나 표준 카드 비율(85.6 × 54 mm)과 맞지 않습니다. 렌즈를 향해 수직으로 세우거나 네 모서리를 다시 표시하세요.',
+        'Kartu tampak terlalu miring atau tidak sesuai proporsi kartu standar (85,6 × 54 mm): dirikan kartu tegak menghadap '
+        'lensa, atau tandai ulang keempat sudutnya.',
+        'Thẻ có vẻ quá nghiêng hoặc không khớp tỉ lệ thẻ chuẩn (85,6 × 54 mm): hãy dựng thẻ thẳng hướng về ống kính, hoặc '
+        'đánh dấu lại bốn góc thẻ.'),
 
     # ---- Errors ----------------------------------------------------------------------------------------------
     'err.gemini_key_invalid': _(
@@ -1237,6 +1418,8 @@ MESSAGES = {
                              'Sosis Taiwan', 'Lạp xưởng Đài Loan'),
     'ingredient.curry_sauce': _o('Curry sauce (without toppings)', 'カレーソース（具なし）', '카레 소스(건더기 제외)',
                                  'Saus kari (tanpa isi)', 'Nước sốt cà ri (không có cái)'),
+    'ingredient.gravy_sauce': _o('Savory thickened gravy / donburi sauce', 'あんかけ・丼のたれ', '걸쭉한 덮밥 소스',
+                                 'Saus kental / kuah siram nasi', 'Nước sốt sệt / sốt cơm chan'),
     'ingredient.carrot': _o('Carrot', 'にんじん', '당근',
                             'Wortel', 'Cà rốt'),
     'ingredient.broccoli': _o('Broccoli', 'ブロッコリー', '브로콜리',
@@ -1327,8 +1510,8 @@ MESSAGES = {
                           'Daging bebek (matang)', 'Thịt vịt (chín)'),
     'ingredient.char_siu': _o('Char siu (barbecued pork)', 'チャーシュー', '차슈(중국식 바비큐 돼지고기)',
                               'Char siu (babi panggang merah)', 'Xá xíu'),
-    'ingredient.beef_slices': _o('Sliced beef (hot pot, gyudon)', '牛薄切り肉（しゃぶしゃぶ・牛丼）', '얇게 썬 소고기(샤부샤부·규동)',
-                                 'Irisan daging sapi (hot pot, gyudon)', 'Thịt bò thái lát (lẩu, cơm bò)'),
+    'ingredient.beef_slices': _o('Fatty marbled sliced beef (hot pot)', '牛バラ薄切り肉（しゃぶしゃぶ用）', '차돌·우삼겹 슬라이스(샤부샤부용)',
+                                 'Irisan daging sapi berlemak (hot pot)', 'Thịt bò ba chỉ thái lát (lẩu)'),
     'ingredient.beef_tendon': _o('Beef tendon (braised)', '牛すじ（煮込み）', '소 힘줄(조림)',
                                  'Urat sapi (semur)', 'Gân bò (kho)'),
     'ingredient.pork_liver': _o('Pork liver (cooked)', '豚レバー（加熱）', '돼지 간(익힌 것)',
@@ -1628,6 +1811,8 @@ MESSAGES = {
     'method.pan_fried': _o('Pan-fried', '焼き', '부침', 'Goreng sedikit minyak', 'Chiên áp chảo'),
     'method.deep_fried': _o('Deep-fried', '揚げ', '튀김', 'Goreng rendam minyak', 'Chiên ngập dầu'),
     'method.braised': _o('Braised in soy', '醤油煮込み', '간장 조림', 'Semur kecap', 'Kho / om'),
+    'method.thickened_gravy': _o('Braised in thickened gravy', 'あんかけ・とろみ煮', '걸쭉한 소스 조림',
+                                 'Masak saus kental', 'Sốt sệt / om sệt'),
     'method.soup': _o('Soup', 'スープ煮', '국/탕', 'Sup', 'Nấu canh'),
     'method.sweet_sauce': _o('Sweet and sour / sweet sauce', '甘酢・甘いソース', '탕수/달콤한 소스', 'Asam manis / saus manis',
                              'Chua ngọt / sốt ngọt'),

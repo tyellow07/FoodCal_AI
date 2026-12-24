@@ -75,8 +75,10 @@ SCHEMA = {
                 'components': {'type': 'array', 'items': {
                     'type': 'object',
                     'properties': {'ingredient': {'type': 'string'},  # a key from the instructions; see MAX_ENUM
-                                   'share_percent': {'type': 'integer'}},
+                                   'share_percent': {'type': 'integer'},
+                                   'layer': {'type': 'string', 'enum': ['base', 'sauce', 'topping']}},
                     'required': ['ingredient', 'share_percent']}},
+                'bowl_structure': {'type': 'string', 'enum': ['layered', 'mixed']},
                 'cooking_method': {'type': 'string', 'enum': sorted(COOKING_METHODS)},
                 'shape': {'type': 'string', 'enum': ['mound', 'flat', 'whole']},
             },
@@ -117,20 +119,33 @@ Then list the foods (foods), every visible ingredient of those dishes, each with
   (cooked_rice_region is plain cooked rice, cooked_noodle_region plain noodles, visible_fried_egg a fried egg.)
 - container: "bowl" when the food is served in a bowl, "cup" for a drink in a cup, glass or bottle, otherwise "plate".
 - box_2d: [ymin, xmin, ymax, xmax] of the tightest box around this food, normalised to 0-{GRID}; for a bowl or a drink,
-  box the bowl or cup opening (the rim) as seen from above.
+  box the ENTIRE outer rim all the way around (top, bottom, left and right) as seen from above, not only the food inside.
 - confidence: high, medium or low.
 - components: what the food is made of, as ingredient keys with your estimate of each one's share of its weight in
   percent (about 100 in total). Usually one key at 100; several only for mixed foods and bowls (count the broth of
-  soups). Write each key exactly as listed below; use "other" for anything not listed. For a drink, count the ice
+  soups, and for saucy/gravy rice bowls such as 燴飯, 蓋飯, 丼飯 or 咖哩飯, include the visible liquid sauce/gravy share
+  using gravy_sauce or curry_sauce — typically 20-35% of the bowl — instead of inflating solid meat/egg shares to fill
+  100%). For layered rice or noodle bowls (燴飯, 蓋飯, 丼飯, 滷肉飯, 雞肉飯, 咖哩飯), toppings like scrambled egg,
+  meat slices, braised pork or vegetables form ONLY ONE THIN SURFACE LAYER (~0.8-1.2 cm thick, typically 15-28% of the
+  whole bowl's weight combined), while the steamed rice base and soaked sauce underneath make up ~72-85% of the bowl:
+  do NOT mistake 2D top-surface area coverage for 3D weight percentage! Also set each component's optional layer to
+  "base" (rice/noodles underneath), "sauce" (liquid gravy/broth/curry), or "topping" (surface meat/egg/vegetables).
+- bowl_structure: for container "bowl", set "layered" when toppings sit as a surface layer on top of rice or noodles
+  (燴飯, 蓋飯, 丼飯, 滷肉飯, 雞肉飯, 咖哩飯), and "mixed" when ingredients are evenly mixed or mostly liquid
+  (炒飯, 粥, 湯麵, 牛肉麵, 羹湯, 沙拉). For plate/cup items, use "mixed".
+  Write each key exactly as listed below; use "other" for anything not listed. For a drink, count the ice
   cubes you can see as ice and the pearls as tapioca_pearls; a shop milk tea is milk_tea unless it is labelled 鮮奶
-  (fresh milk). Pick a meat's cut or organ when you can tell it (pork_jowl, beef_brisket, chicken_gizzard), otherwise
-  the plain chicken, pork, beef or duck. Likewise pick the fish or seafood when you can tell it (tilapia, saury,
+  (fresh milk). Pick a meat's cut or organ when you can tell it (pork_jowl, beef_brisket, chicken_gizzard); use
+  beef_slices only for visibly fatty marbled hotpot/gyudon beef belly, and plain beef for lean beef slices or chunks.
+  Likewise pick the fish or seafood when you can tell it (tilapia, saury,
   salmon_sashimi, oyster, crab_stick), otherwise the plain fish, shrimp or squid. Likewise name the vegetable or
   mushroom when you can tell it (cabbage, cauliflower, water_spinach, luffa, king_oyster_mushroom), otherwise
   leafy_vegetable, gourd_vegetable or mushroom; dry seaweed sheets are nori, seaweed in soup is wakame or kelp. Keys:
 {chr(10).join(f'  {key} = {INGREDIENTS[key][0]}' for key in sorted(INGREDIENTS))}
 - cooking_method: how this ingredient is cooked in its dish's usual recipe (the recipe above), checked against what
-  you see (照燒 is sweet_sauce, 白切 is boiled_or_steamed, 滷 is braised); one of the keys below. Plain rice is none.
+  you see (照燒 is sweet_sauce, 白切 is boiled_or_steamed, 滷 is braised; use stir_fried for dry stir-fries, fried rice
+  and fried noodles like 炒青菜/炒飯/炒麵, and thickened_gravy for saucy thickened/stewed dishes like 燴飯/滑蛋燴飯/勾芡蓋飯);
+  one of the keys below. Plain rice is none.
   For a drink, the sweetness: read it from the cup sticker or label (全糖, 少糖, 半糖, 微糖, 無糖) when you can, use
   drink_sugar_unknown for a shop drink whose sweetness you cannot read, and none for plain milk, black coffee or
   water. Raw fruit is none. A dessert in syrup (豆花, 仙草, 紅豆湯, 刨冰) is sweet_soup; count shaved ice as ice, plus
@@ -559,3 +574,77 @@ def recognize_side_view(image, dishes, *, clients, models=None, notes_language='
     notes = answer.get('notes')
     return {'boxes': boxes, 'plate': _pixel_box(answer.get('plate_box_2d'), width, height),
             'notes': notes.strip() if isinstance(notes, str) else '', **_meta(response, model, endpoint, latency)}
+
+
+PROFILE_SCHEMA = {
+    'type': 'object',
+    'properties': {
+        'dishes': {'type': 'array', 'items': {
+            'type': 'object',
+            'properties': {
+                'number': {'type': 'integer'},
+                'food_box_2d': BOX_OR_NONE,
+                'container_box_2d': BOX_OR_NONE,
+                'base_box_2d': BOX_OR_NONE,
+            },
+            'required': ['number', 'food_box_2d', 'container_box_2d', 'base_box_2d']}},
+        'notes': {'type': 'string'},
+    },
+    'required': ['dishes', 'notes'],
+}
+
+
+def profile_instructions(notes_language='Traditional Chinese'):
+    """Eye-level vertical profile instructions: measure exact vertical bowl wall, flat base width, and plate peak height."""
+    return f"""You see an eye-level horizontal side-profile photo of a meal, taken straight sideways near table height
+to measure the exact vertical height of each bowl, cup, or dish (with a standard card standing upright beside it).
+The user lists the dishes already identified from above with their numbers.
+
+For every listed dish you can see in this horizontal side-profile photo, report:
+- number: the dish's number from the list.
+- container_box_2d: for a dish in a bowl or cup, [ymin, xmin, ymax, xmax] normalised to 0-{GRID} of the tightest box
+  around the ENTIRE outer silhouette of the bowl or cup, from the very top edge of the rim down to the bottom foot
+  resting on the table (exclude cardboard coasters or trays underneath). An empty list for dishes on a flat plate.
+- base_box_2d: for a dish in a bowl or cup, the tightest box around ONLY the flat bottom foot/base touching the table
+  (so its width gives the bowl's bottom diameter). An empty list for plate dishes or when the base is hidden.
+- food_box_2d: for a plate dish, the tightest box around the food from where it rests on the plate up to its highest
+  peak. For a bowl or cup, box the visible food ONLY if it rises above the rim (an empty list when all food sits
+  inside the bowl below the rim).
+
+Skip listed dishes you cannot see. Report positions only: no sizes, weights or calories. Ignore the grey painted-over
+card area, cutlery and hands. Write notes strictly in {notes_language} (never English unless {notes_language} is English),
+or leave notes empty when nothing is uncertain."""
+
+
+PROFILE_INSTRUCTIONS = profile_instructions()
+
+
+def recognize_profile_view(image, dishes, *, clients, models=None, notes_language='Traditional Chinese'):
+    """{'boxes': {detection_id: {'food': box|None, 'container': box|None, 'base': box|None}}, 'notes', model meta}.
+
+    image: the eye-level vertical profile photo, already card-masked. dishes: [(detection_id, name, container)].
+    """
+    from google.genai import types
+    width, height = image.size
+    listing = '\n'.join(f'{index:02d} {name} ({container})' for index, (_, name, container) in enumerate(dishes, 1))
+    contents = [_photo_part(image, types), 'Dishes from the photo taken from above:\n' + listing]
+    response, model, endpoint, latency = _generate(contents, profile_instructions(notes_language), PROFILE_SCHEMA,
+                                                   clients, models)
+    answer = _parse_json(response)
+    if not isinstance(answer, dict) or not isinstance(answer.get('dishes'), list):
+        raise RecognitionError('gemini_answer_unreadable')
+    boxes = {}
+    for entry in answer['dishes']:
+        if not isinstance(entry, dict) or not isinstance(entry.get('number'), int):
+            continue
+        if not 1 <= entry['number'] <= len(dishes):
+            continue
+        food = _pixel_box(entry.get('food_box_2d'), width, height)
+        container = _pixel_box(entry.get('container_box_2d'), width, height)
+        base = _pixel_box(entry.get('base_box_2d'), width, height)
+        if food is None and container is None:
+            continue
+        boxes[dishes[entry['number'] - 1][0]] = {'food': food, 'container': container, 'base': base}
+    notes = answer.get('notes')
+    return {'boxes': boxes, 'notes': notes.strip() if isinstance(notes, str) else '',
+            **_meta(response, model, endpoint, latency)}

@@ -102,13 +102,23 @@ def _clamp(value):
 
 
 def _composition(food):
-    """Optional components [(ingredient key, share percent)] and cooking method from a vision answer."""
+    """Optional components [(ingredient key, share percent)], layer roles, bowl_structure and cooking method."""
     out = {}
-    parts = [(c.get('ingredient'), c.get('share_percent')) for c in food.get('components') or [] if isinstance(c, dict)]
-    parts = [(k, int(v)) for k, v in parts
-             if isinstance(k, str) and not isinstance(v, bool) and isinstance(v, (int, float)) and 0 < v <= 100]
+    parts, layers = [], {}
+    for c in food.get('components') or []:
+        if not isinstance(c, dict):
+            continue
+        k, v = c.get('ingredient'), c.get('share_percent')
+        if isinstance(k, str) and not isinstance(v, bool) and isinstance(v, (int, float)) and 0 < v <= 100:
+            parts.append((k, int(v)))
+            if c.get('layer') in ('base', 'sauce', 'topping'):
+                layers[k] = c['layer']
     if parts:
         out['components'] = parts
+    if layers:
+        out['component_layers'] = layers
+    if food.get('bowl_structure') in ('layered', 'mixed'):
+        out['bowl_structure'] = food['bowl_structure']
     if isinstance(food.get('cooking_method'), str):
         out['cooking_method'] = food['cooking_method']
     if food.get('shape') in ('mound', 'flat', 'whole'):  # piled, flat or whole: picks the volume and height model

@@ -52,7 +52,7 @@ INGREDIENTS = {
     'chicken_cutlet': ('雞排肉（熟，不含裹粉）', D('277'), D('0.85'), False, 'TFDA I0404402 雞排（肉雞，生）208 ÷ 約 0.75'),
     'pork': ('豬肉（熟）', D('283'), D('0.85'), False, 'TFDA I03104 豬絞肉平均值（生）212 ÷ 約 0.75；部位不明時用肥瘦平均的絞肉；梅花、五花、瘦肉另有項目'),
     'braised_pork_mince': ('肉燥', D('397'), D('0.95'), True, 'TFDA P1000301 肉燥 397'),
-    'beef': ('牛肉（熟）', D('199'), D('0.85'), False, 'TFDA I0108301 牛後腿腱子心（生）139 ÷ 約 0.70'),
+    'beef': ('牛肉（熟，瘦／一般牛肉片）', D('199'), D('0.85'), False, 'TFDA I0108301 牛後腿腱子心（生）139 ÷ 約 0.70'),
     'fish': ('魚肉（熟）', D('149'), D('0.85'), False, 'TFDA J0414201 高麗馬加鰆（生）119 ÷ 約 0.80'),
     'thick_soup': ('羹湯（含肉羹）', D('80'), D('1.05'), True, '假設值：TFDA R5900101 肉羹 247 約佔 1/4，其餘為勾芡湯'),
     'clear_broth': ('清湯', D('9'), D('1.0'), False, 'TFDA I0420601 雞胸骨湯 9'),
@@ -107,6 +107,7 @@ INGREDIENTS = {
     'pork_meatball': ('貢丸', D('244'), D('1.0'), False, 'TFDA R5400201 冷凍貢丸 244；密度：假設值'),
     'sausage': ('香腸', D('354'), D('1.0'), False, 'TFDA R5300201 香腸（生）354；密度：假設值'),
     'curry_sauce': ('咖哩醬（不含料）', D('80'), D('1.05'), True, 'TFDA P0200501 咖哩塊 515 × 15.5%（好侍佛蒙特 230 g 一盒配水 1250 mL）；密度：假設值'),
+    'gravy_sauce': ('燴飯／蓋飯醬汁（勾芡／丼汁）', D('45'), D('1.05'), True, '水為基底之勾芡醬汁（水＋醬油＋太白粉約 5–8%＋少量糖油），對照 USDA SR Legacy 6119 牛肉肉汁 31 kcal 與勾芡湯汁估算 45 kcal；密度：比照羹湯 1.05'),
     # Vegetables (raw values; cooking oil and salt come from the method)
     'carrot': ('紅蘿蔔', D('39'), D('0.66'), False, 'TFDA E02001 胡蘿蔔平均值 39；密度：USDA 11125 熟胡蘿蔔 1 大匙 9.7 g'),
     'broccoli': ('青花菜（綠花椰）', D('38'), D('0.66'), False, 'TFDA E5800402 青花菜（2021 年）38；密度：USDA 11091 熟青花菜 1/2 杯 78 g'),
@@ -156,7 +157,7 @@ INGREDIENTS = {
     'chicken_breast': ('雞胸肉（熟）', D('156'), D('0.85'), False, 'TFDA I0402402 去皮清肉（肉雞，生）117 ÷ 約 0.75'),
     'duck': ('鴨肉（熟）', D('376'), D('0.85'), False, 'TFDA I0504101 鴨腿（生）282 ÷ 約 0.75'),
     'char_siu': ('叉燒', D('253'), D('0.9'), True, 'TFDA R5100101 叉燒肉 253；密度：假設值'),
-    'beef_slices': ('牛肉片（火鍋、牛丼）', D('333'), D('0.85'), False, 'TFDA I01101 牛肉火鍋片平均值（生）250 ÷ 約 0.75'),
+    'beef_slices': ('牛肉火鍋片（雪花／五花肥牛）', D('333'), D('0.85'), False, 'TFDA I01101 牛肉火鍋片平均值（生）250 ÷ 約 0.75'),
     'beef_tendon': ('牛筋（滷）', D('119'), D('0.9'), True, 'TFDA R5101001 滷牛筋 119；密度：假設值'),
     'pork_liver': ('豬肝（熟）', D('183'), D('0.9'), False, 'TFDA I0320801 豬肝（生）137 ÷ 約 0.75；密度：假設值'),
     'mackerel': ('鯖魚（烤）', D('412'), D('0.85'), False, 'TFDA J0414803 鯖魚（烤 150 度 10 分）412'),
@@ -409,6 +410,7 @@ MACROS = {
     'pork_meatball': (D('16.6'), D('20.3'), D('0')),
     'sausage': (D('17'), D('26.3'), D('12.3')),
     'curry_sauce': (D('0.9'), D('5.3'), D('7')),
+    'gravy_sauce': (D('1.2'), D('0.8'), D('8.0')),
     # Vegetables (raw values; cooking oil and salt come from the method)
     'carrot': (D('1.1'), D('0.1'), D('8.9')),
     'broccoli': (D('3.4'), D('0.4'), D('6.5')),
@@ -719,6 +721,7 @@ MICROS = {
     'pork_meatball': (D('0'), D('1.5'), D('7.4'), D('42'), D('580'), D('195'), D('6'), D('0.7')),
     'sausage': (None, D('10.2'), D('10'), D('62'), D('1026'), D('284'), D('2'), D('1.6')),
     'curry_sauce': (D('0.76'), D('1.55'), D('3.1'), D('7.4'), D('647.9'), D('42.2'), D('12.9'), D('0.2')),
+    'gravy_sauce': (D('0.1'), D('2.5'), D('0.2'), D('0'), D('600'), D('45'), D('8'), D('0.4')),
     # Vegetables (raw values; cooking oil and salt come from the method)
     'carrot': (D('2.6'), D('6.3'), D('0'), D('0'), D('89'), D('198'), D('27'), D('0.3')),
     'broccoli': (D('2.8'), D('1.8'), D('0.2'), D('0'), D('13'), D('349'), D('30'), D('1.2')),
@@ -1023,6 +1026,7 @@ MICRO_NOTES = {
     'pork_meatball': '碳水 0 g；' + ANIMAL_NO_FIBER,
     'sausage': '膳食纖維沒有資料（加工肉品）',
     'curry_sauce': '咖哩塊 × 230/(230+1250)',
+    'gravy_sauce': '水為基底之勾芡醬汁／丼汁估算（含醬油鈉與少量糖、澱粉）',
     # Vegetables (raw values; cooking oil and salt come from the method)
     'carrot': PLANT_NO_CHOLESTEROL,
     'broccoli': 'E5800402 各項都有資料',
@@ -1262,6 +1266,8 @@ COOKING_METHODS = {
     'pan_fried': ('煎', (D(2), D(5)), (D(0), D(0)), 'TFDA 荷包蛋加 1 小匙油 192 vs 不加油 162 kcal，約多 3.4 g 油'),
     'deep_fried': ('炸', (D(10), D(20)), (D(0), D(0)), '炸雞排、裹粉炸物吸油約 10–20%（The Standard）；裹粉炸魚約 12%（美國專利）'),
     'braised': ('滷／紅燒', (D(0), D(2)), (D(2), D(4)), '滷肉食譜每 600 g 豬肉用約 60 g 冰糖、80 g 醬油（三立新聞）；肉約吸收 1/4–1/2'),
+    'thickened_gravy': ('燴／勾芡', (D('0.5'), D('2.5')), (D('0.5'), D('1.5')),
+                        '以高湯／水加太白粉勾芡燴煮（如燴飯、滑蛋燴飯、勾芡蓋飯），用油低於乾炒（約 0.5–2.5 g 油 / 100 g），微甜調味（約 0.5–1.5 g 糖 / 100 g）'),
     'soup': ('煮湯', (D('0.5'), D(2)), (D(0), D('0.5')), '假設值：湯面浮油'),
     'sweet_sauce': ('糖醋／甜醬', (D(2), D(5)), (D(5), D(10)), '假設值：糖醋醬含糖高'),
     # Drink sweetness (手搖飲甜度): added sugar per 100 g of what is in the cup, ice included. TFDA measured large
@@ -1302,6 +1308,8 @@ SEASONING_SODIUM = {
     'deep_fried': ((D(0), D('0.5') * _SALT), '假設醃料 0–0.5 g 鹽；裹粉本身的鈉已算在裹粉食材'),
     'braised': ((D(187) - D(69), D(1278) - D(124)),
                 'TFDA：R5101101 滷豬腳 187 − I0322201 生豬後腳 69 = 118；K0120102 雞滷蛋（現煮）1278 − K0111101 雞水煮蛋 124 = 1154'),
+    'thickened_gravy': ((D('0.5') * _SALT, D('1.0') * _SALT),
+                        '勾芡／燴煮之醬油與鹽調味，假設每 100 g 固體約 0.5–1 g 鹽（約 197–393 mg 鈉）'),
     'soup': ((D('0.5') * _SALT, 1 * _SALT), '假設每 100 g 湯 0.5–1 g 鹽；對照 TFDA R2100401 擔仔麵（去湯）312 mg'),
     'sweet_sauce': ((D('0.10') * 1858, D('0.20') * 1858), '假設醬汁佔 10–20% × TFDA P1003401 糖醋醬 1858 mg / 100 g'),
     **{key: ((D(0), D(0)), '飲料不加鹽') for key in ('drink_no_sugar', 'drink_light_sugar', 'drink_half_sugar',
@@ -1513,3 +1521,184 @@ def add_nutrients(total, part):
     return {key: {**{field: total[key][field] + part[key][field] for field in ('visible', 'hidden', 'hidden_low',
                                                                               'hidden_high')},
                   'partial': total[key]['partial'] or part[key]['partial']} for key in total}
+
+
+def nutrition_for_ingredients(ingredient_grams, method='none', whole=False):
+    """Exact TFDA nutrition from [(ingredient_key, grams), ...], with recipe-based cooking additions kept apart.
+
+    Returns {'grams', 'kcal', 'hidden_kcal', 'macros', 'nutrients', 'nutrition', 'known_share'}.
+    Blank TFDA nutrient cells stay None (never 0) and flag that nutrient partial ('≥').
+    """
+    parsed = []
+    for entry in ingredient_grams or []:
+        if not isinstance(entry, (list, tuple)) or len(entry) != 2:
+            continue
+        key, raw_grams = entry
+        if isinstance(raw_grams, bool) or raw_grams is None:
+            continue
+        try:
+            grams = D(str(raw_grams).strip())
+        except ArithmeticError:
+            continue
+        if grams.is_finite() and grams >= 0:
+            parsed.append((key, grams))
+
+    known = [(key, g) for key, g in parsed if key in INGREDIENTS]
+    total_all = sum((g for _, g in parsed), D(0))
+    total_known = sum((g for _, g in known), D(0))
+    method_key = method if method in COOKING_METHODS else 'none'
+    oil, sugar = COOKING_METHODS[method_key][1:3]
+    sodium = SEASONING_SODIUM[method_key][0]
+
+    visible_kcal = hidden_low = hidden_high = D(0)
+    protein = fat = carb = D(0)
+    hidden_fat = hidden_sugar = D(0)
+    hidden_sat_low = hidden_sat_high = D(0)
+    hidden_sug_low = hidden_sug_high = D(0)
+    hidden_sod_low = hidden_sod_high = D(0)
+    micros = {k: D(0) for k, *_ in NUTRIENTS}
+    partial = set()
+
+    for key, grams in known:
+        if grams == 0:
+            continue
+        factor = grams / 100
+        _, kcal_100, _, includes_cooking, _ = INGREDIENTS[key]
+        visible_kcal += factor * kcal_100
+        p, f, c = MACROS[key]
+        protein += factor * p
+        fat += factor * f
+        carb += factor * c
+        for (nut_key, *_), value in zip(NUTRIENTS, MICROS[key]):
+            if value is None:
+                partial.add(nut_key)
+            else:
+                micros[nut_key] += factor * value
+        if not includes_cooking:
+            hidden_low += factor * (oil[0] * OIL_KCAL_PER_G + sugar[0] * SUGAR_KCAL_PER_G)
+            hidden_high += factor * (oil[1] * OIL_KCAL_PER_G + sugar[1] * SUGAR_KCAL_PER_G)
+            hidden_fat += factor * (oil[0] + oil[1]) / 2
+            hidden_sugar += factor * (sugar[0] + sugar[1]) / 2
+            hidden_sat_low += factor * oil[0] * OIL_SAT_FAT_PER_G
+            hidden_sat_high += factor * oil[1] * OIL_SAT_FAT_PER_G
+            hidden_sug_low += factor * sugar[0]
+            hidden_sug_high += factor * sugar[1]
+            hidden_sod_low += factor * sodium[0]
+            hidden_sod_high += factor * sodium[1]
+
+    if total_known < total_all:
+        partial.update(k for k, *_ in NUTRIENTS)
+
+    vis_q = visible_kcal.quantize(D('1'))
+    hid_lo_q, hid_hi_q = _bounds(hidden_low, hidden_high)
+    hid_mid_q = ((hidden_low + hidden_high) / 2).quantize(D('1'))
+    recipe = {
+        'sugar_g': (hidden_sug_low, hidden_sug_high),
+        'sat_fat_g': (hidden_sat_low, hidden_sat_high),
+        'sodium_mg': (hidden_sod_low, hidden_sod_high),
+    }
+    nutrients = {}
+    for nut_key, _, _, step in NUTRIENTS:
+        low, high = recipe.get(nut_key, (D(0), D(0)))
+        nutrients[nut_key] = {
+            'visible': _q(micros[nut_key], step),
+            'hidden': _q((low + high) / 2, step),
+            'hidden_low': _q(low, step),
+            'hidden_high': _q(high, step),
+            'partial': nut_key in partial,
+        }
+
+    positive_known = [(key, g) for key, g in known if g > 0]
+    compat_nutrition = food_nutrition(positive_known, method_key, whole=whole) if positive_known else None
+    known_share = (total_known / total_all).quantize(D('0.01')) if total_all > 0 else D('1.00')
+    return {
+        'grams': total_all.quantize(D('1')),
+        'kcal': {'low': vis_q, 'mid': vis_q, 'high': vis_q},
+        'hidden_kcal': {'low': hid_lo_q, 'mid': hid_mid_q, 'high': hid_hi_q},
+        'macros': {
+            'protein': protein.quantize(D('0.1')),
+            'carb': (carb + hidden_sugar).quantize(D('0.1')),
+            'fat': (fat + hidden_fat).quantize(D('0.1')),
+        },
+        'nutrients': nutrients,
+        'nutrition': compat_nutrition,
+        'known_share': known_share,
+    }
+
+
+# Layered bowl physics: toppings spread on top of a rice/noodle bowl (e.g. 燴飯, 蓋飯, 丼飯, 滷肉飯) form one thin
+# surface layer (~0.8-1.2 cm thick) rather than filling the full depth of the bowl, so 2D surface coverage tends to
+# overstate topping weight share. Only applied to bowls explicitly marked 'layered' with both a staple base and solid
+# toppings; mixed bowls (fried rice, soups, congee) and plate dishes are untouched.
+BASE_STAPLE_KEYS = frozenset({
+    'cooked_rice', 'brown_rice', 'noodles', 'instant_noodles', 'rice_noodles',
+    'pasta', 'udon', 'glass_noodles', 'flat_rice_noodles', 'congee', 'sticky_rice',
+})
+SAUCE_LIQUID_KEYS = frozenset({
+    'gravy_sauce', 'curry_sauce', 'tomato_sauce', 'cream_sauce', 'pesto',
+    'black_pepper_sauce', 'mushroom_sauce', 'coconut_milk', 'clear_broth', 'thick_soup',
+})
+LAYER_THICKNESS_CM = 1.0
+LAYER_COVERAGE_SHARE = 0.75
+INNER_RIM_AREA_RATIO = 0.78  # inner opening area vs outer rim circle on typical bowls
+TOPPING_SHARE_BOUNDS = (0.18, 0.42)
+DEFAULT_LAYERED_TOPPING_CAP = 0.28
+
+
+def component_layer(key, declared=None):
+    """'base', 'sauce', or 'topping' for one component inside a layered bowl."""
+    if declared in ('base', 'sauce', 'topping'):
+        return declared
+    if key in BASE_STAPLE_KEYS:
+        return 'base'
+    if key in SAUCE_LIQUID_KEYS:
+        return 'sauce'
+    return 'topping'
+
+
+def rebalance_layered_bowl_components(components, *, rim_cm=None, volume_ml=None, layers=None):
+    """Cap combined solid-topping share of a layered rice/noodle bowl to one physical surface layer (~1 cm thick).
+
+    components: [(ingredient_key, share), ...]. layers: optional {ingredient_key: 'base'|'sauce'|'topping'}.
+    Preserves relative ratios among toppings and among base+sauce; leaves already-reasonable shares untouched.
+    """
+    parsed = []
+    for entry in components or []:
+        if not isinstance(entry, (list, tuple)) or len(entry) != 2:
+            continue
+        key, raw_share = entry
+        share = _positive_share(raw_share)
+        if share is not None:
+            parsed.append((key, share))
+    if not parsed:
+        return []
+    layer_map = layers or {}
+    tagged = [(key, share, component_layer(key, layer_map.get(key))) for key, share, in parsed]
+    total = sum((s for _, s, _ in tagged), D(0))
+    if total <= 0:
+        return [(k, s) for k, s, _ in tagged]
+    base_sum = sum((s for _, s, role in tagged if role == 'base'), D(0))
+    under_sum = sum((s for _, s, role in tagged if role in ('base', 'sauce')), D(0))
+    topping_sum = sum((s for _, s, role in tagged if role == 'topping'), D(0))
+    if base_sum <= 0 or topping_sum <= 0:
+        return [(k, s) for k, s, _ in tagged]
+
+    if rim_cm is not None and volume_ml is not None and float(rim_cm) > 0 and float(volume_ml) > 0:
+        import math
+        inner_area = INNER_RIM_AREA_RATIO * math.pi * (float(rim_cm) / 2) ** 2
+        layer_ml = inner_area * LAYER_COVERAGE_SHARE * LAYER_THICKNESS_CM
+        cap_frac = min(TOPPING_SHARE_BOUNDS[1], max(TOPPING_SHARE_BOUNDS[0], layer_ml / float(volume_ml)))
+    else:
+        cap_frac = DEFAULT_LAYERED_TOPPING_CAP
+
+    cap = D(str(round(cap_frac, 4))) * total
+    if topping_sum <= cap:
+        return [(k, s) for k, s, _ in tagged]
+
+    top_scale = cap / topping_sum
+    under_scale = (total - cap) / under_sum
+    rebalanced = []
+    for key, share, role in tagged:
+        scaled = share * (top_scale if role == 'topping' else under_scale)
+        rebalanced.append((key, scaled.quantize(D('0.1'), rounding=ROUND_HALF_UP)))
+    return rebalanced

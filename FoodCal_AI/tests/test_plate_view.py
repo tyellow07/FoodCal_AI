@@ -167,6 +167,14 @@ class BowlViewTests(unittest.TestCase):
             with self.subTest(code=code), self.assertRaisesRegex(ValueError, code):
                 self.view(scene, **changes)
 
+    def test_bowl_view_accepts_42_to_45_degree_rim_elevation_near_camera(self):
+        """A ~43 deg rim view near the camera shifts table-level elevation slightly over 50 deg and stays usable."""
+        rim = [809.0, 62.2, 1642.5, 634.8]        # asin(572.6 / 833.5) = 43.4 deg
+        bowl = [809.0, 62.2, 1642.5, 669.3]
+        view = bowl_view(16.8, rim, bowl, (2048, 1152), lens=0.75)
+        self.assertTrue(45.0 <= view['elevation_deg'] <= 58.0, view)
+        self.assertGreater(view['cm_per_px'], 0.01)
+
 
 class ViewHeightTests(unittest.TestCase):
     """Heights from a dish's place on the plate, against shapes whose outline is known exactly."""

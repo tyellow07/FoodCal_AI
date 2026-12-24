@@ -18,6 +18,7 @@ Every text is in the visitor's language (i18n.py, messages.py), picked at the to
 the browser's language sets the first one. Session state keeps codes, not worded messages, so a switch rewords
 everything already on screen and keeps the photo, grams and consent.
 """
+from functools import lru_cache
 from importlib import import_module
 import itertools
 import logging
@@ -36,28 +37,29 @@ from src.ui import theme
 from src.ui.adapter import HEAVY_WORK, open_photo, prepare_photo
 from src.ui.explain import dish_name, food_name, ingredient_name, method_name
 from src.ui.i18n import DEFAULT, FALLBACK, LANGUAGES, NOTES_LANGUAGE, from_locale, join, known, language, set_language, t
-from src.ui.portions import (LOOKS, left_out, manual_ingredient, note_text, portion_rows, read_food_reference_csv,
-                             served_in, side_views, with_rim)
+from src.ui.portions import (LOOKS, dish_components, ingredient_subtitle, left_out, manual_ingredient, note_text,
+                             portion_rows, read_food_reference_csv, scale_dish_ingredients, served_in, side_views,
+                             with_rim)
 from src.portion.card_locator import find_card, load_card_designs, load_card_features, load_card_reference
 from src.ui.corner_picker import box_picker, corner_picker
-from src.ui.grams_field import STEP_GRAMS, grams_field, typed_grams
-from src.ui.photo_labels import COLORS, labelled_photo
+from src.ui.grams_field import STEP_GRAMS, grams_field, typed_grams, typed_signal
+from src.ui.photo_labels import COLORS, data_url, labelled_photo
 from src.ui.result_image import save_button
-from src.portion.multi_view import marked_card_geometry, side_view_geometry
+from src.portion.multi_view import marked_card_geometry, side_view_geometry, vertical_card_scale
 from src.portion.nutrition_model import (COOKING_METHODS, INGREDIENTS, add_nutrients, empty_nutrients, macros_for_grams,
                                          nutrients_for_grams)
 from src.portion.rough_volume import FOOD_TEMPLATES, cm_per_px
 from src.detection.claude_vision import RecognitionError
-from src.detection.gemini_vision import (gemini_clients, recognize_foods_gemini, recognize_side_view, seal_photo,
-                                         shared_gemini_clients)
+from src.detection.gemini_vision import (gemini_clients, recognize_foods_gemini, recognize_profile_view,
+                                         recognize_side_view, seal_photo, shared_gemini_clients)
 
 ROOT = Path(__file__).resolve().parents[2]
 LOG = logging.getLogger('foodcal')  # the server's own log; never a photo, a key or anything a visitor typed
 PHOTO_ERRORS = ('invalid_upload_size', 'unsupported_image_signature', 'image_too_large', 'invalid_image_content')
-SESSION_KEYS = ('result', 'input_key', 'card_box', 'card_source', 'card_auto', 'manual_items', 'photo', 'preview',
-                'side', 'side_photo', 'plate_mode')
-PER_PHOTO_KEYS = ('result', 'preview', 'card_box', 'card_source', 'card_auto', 'manual_items', 'side', 'side_photo',
-                  'plate_mode')
+SESSION_KEYS = ('result', 'input_key', 'card_box', 'card_source', 'card_auto', 'manual_items', 'dish_edits',
+                'photo', 'preview', 'side', 'side_photo', 'profile', 'profile_photo', 'plate_mode')
+PER_PHOTO_KEYS = ('result', 'preview', 'card_box', 'card_source', 'card_auto', 'manual_items', 'dish_edits',
+                  'side', 'side_photo', 'profile', 'profile_photo', 'plate_mode')
 SAMPLE_NAMES = ('campus_buffet', 'white_rice')  # sample photo stems with a name in messages.py (sample.<stem>)
 FOOD_REFERENCE_PATH = ROOT / 'data/food_reference/food_reference.csv'
 CARD_REFERENCE_DIR = ROOT / 'data/card_reference'
@@ -65,6 +67,10 @@ CARD_REFERENCE_DIR = ROOT / 'data/card_reference'
 # computers without the card's pictures go by, the public site among them.
 CARD_FEATURES = ROOT / 'src/portion/card_features.txt'
 SAMPLES_DIR = ROOT / 'data/samples'  # optional local sample photos (Git-ignored)
+ASSETS_DIR = ROOT / 'src/ui/assets'
+TOP_GUIDE_PATH = ASSETS_DIR / 'top_photo_guide.jpg'
+SIDE_GUIDE_PATH = ASSETS_DIR / 'side_photo_guide.jpg'
+PROFILE_GUIDE_PATH = ASSETS_DIR / 'profile_photo_guide.jpg'
 OWN_KEY = 'own_api_key'  # session state only: the visitor's own Gemini key is never written anywhere
 KEY_ERRORS = ('gemini_key_invalid', 'gemini_quota_exceeded', 'gemini_model_unavailable')  # another key can help
 RETAKE = ('side_angle', 'side_plate', 'side_differs')  # what only another side photo can mend
@@ -288,6 +294,33 @@ def remove_side():
     st.rerun()
 
 
+def profile_upload_key():
+    """Key of the eye-level vertical profile photo upload box."""
+    return f"profile_upload_{input_tag()}_{st.session_state.get('profile_generation', 0)}"
+
+
+def stage_profile_photo():
+    """Keep a newly chosen eye-level vertical profile photo (decoded once) in session state."""
+    uploaded = st.session_state.get(profile_upload_key())
+    if not isinstance(uploaded, UploadedFile):
+        return
+    try:
+        staged = prepare_photo(uploaded.getvalue())
+    except (ValueError, OSError) as error:
+        staged = {'error': photo_error(error)}
+    st.session_state['profile_photo'] = {'name': uploaded.name, **staged}
+    st.session_state.pop('profile', None)
+    forget_upload(uploaded)
+
+
+def remove_profile():
+    """Forget the vertical profile photo and what it measured; a fresh upload box replaces it."""
+    st.session_state.pop('profile_photo', None)
+    st.session_state.pop('profile', None)
+    st.session_state['profile_generation'] = st.session_state.get('profile_generation', 0) + 1
+    st.rerun()
+
+
 def preview_image(raw):
     """The chosen photo as prepare_photo keeps it, or {'error': code}; made once per photo."""
     preview = st.session_state.get('preview')
@@ -312,6 +345,96 @@ def current_items(result):
     return kept, skipped, kept + st.session_state.get('manual_items', [])
 
 
+def _dish_state(dish_id):
+    """Per-dish edit & sync state stored in session_state['dish_edits'] (cleared when photo changes)."""
+    edits = st.session_state.setdefault('dish_edits', {})
+    return edits.setdefault(dish_id, {
+        'ing_grams': {},
+        'removed': set(),
+        'added': [],
+        'next_added': 1,
+        'total_override': None,
+        'last_total_sig': (None, None),
+        'last_ing_sig': {},
+        'total_rev': 0,
+        'ing_rev': 0,
+        'adding': False,
+    })
+
+
+def _active_ing_ids(item, state):
+    components, _ = dish_components(item)
+    base_ids = [f'c{i}' for i in range(len(components))] if components else ['c0']
+    active = [i for i in base_ids if i not in state['removed']]
+    active += [entry['id'] for entry in state['added'] if entry['id'] not in state['removed']]
+    return active
+
+
+def _edits_payload(state):
+    if not (state['ing_grams'] or state['removed'] or state['added']):
+        return None
+    return {'grams': dict(state['ing_grams']), 'removed': set(state['removed']), 'added': list(state['added'])}
+
+
+def _sync_edits_before_compute(items, card_box, reference, side, profile=None):
+    """Synchronize two-way edits between each dish's total grams box and its per-ingredient boxes."""
+    tag = input_tag()
+    typed_totals, ing_edits, synced_from_ing = {}, {}, set()
+    for item in items:
+        did = item['detection_id']
+        state = _dish_state(did)
+        w_total_sig = typed_signal(f'grams_{tag}_{did}')
+        w_total = w_total_sig[0]
+        active_ids = _active_ing_ids(item, state)
+        changed_ings = []
+        for ing_id in active_ids:
+            w_ing_sig = typed_signal(f'ing_grams_{tag}_{did}_{ing_id}')
+            if w_ing_sig != state['last_ing_sig'].get(ing_id, (None, None)):
+                changed_ings.append((ing_id, w_ing_sig))
+
+        if changed_ings:
+            added_by_id = {e['id']: e for e in state['added']}
+            for ing_id, w_ing_sig in changed_ings:
+                w_ing = w_ing_sig[0]
+                state['last_ing_sig'][ing_id] = w_ing_sig
+                if ing_id in added_by_id:
+                    added_by_id[ing_id]['grams'] = 0 if w_ing is None else w_ing
+                    state['ing_grams'][ing_id] = 0 if w_ing is None else w_ing
+                elif w_ing is None:
+                    state['ing_grams'].pop(ing_id, None)
+                else:
+                    state['ing_grams'][ing_id] = w_ing
+            state['total_override'] = None
+            synced_from_ing.add(did)
+        elif w_total_sig != state['last_total_sig']:
+            state['last_total_sig'] = w_total_sig
+            if w_total is None:
+                state['total_override'] = None
+                state['ing_grams'].clear()
+                for entry in state['added']:
+                    entry['grams'] = 0
+                state['ing_rev'] += 1
+            else:
+                state['total_override'] = w_total
+                # Proportionally scale all active ingredients so their integer grams sum exactly to w_total.
+                prev_edits = _edits_payload(state)
+                [preview_row], _, _ = portion_rows([item], card_box, reference, {}, side,
+                                                   {did: prev_edits} if prev_edits else None, profile)
+                scaled = scale_dish_ingredients(preview_row['ingredients'], w_total)
+                added_by_id = {e['id']: e for e in state['added']}
+                for ing_id, g in scaled.items():
+                    state['ing_grams'][ing_id] = g
+                    if ing_id in added_by_id:
+                        added_by_id[ing_id]['grams'] = g
+                state['ing_rev'] += 1
+
+        payload = _edits_payload(state)
+        if payload:
+            ing_edits[did] = payload
+        typed_totals[did] = state['total_override']
+    return typed_totals, ing_edits, synced_from_ing
+
+
 def compute(result):
     """Portion rows, total, macros and other nutrients for the current photo, from session widget values.
 
@@ -324,13 +447,33 @@ def compute(result):
         st.error(t('reference.bad_format', error=str(error)))
         reference = {}
     _, _, items = current_items(result)
-    tag = input_tag()
-    typed = {item['detection_id']: typed_grams(f"grams_{tag}_{item['detection_id']}") for item in items}
-    rows, total, _ = portion_rows(items, st.session_state.get('card_box'), reference, typed, side_args())
+    card_box, side, profile = st.session_state.get('card_box'), side_args(), profile_args()
+    typed, ing_edits, synced_from_ing = _sync_edits_before_compute(items, card_box, reference, side, profile)
+    rows, total, _ = portion_rows(items, card_box, reference, typed, side, ing_edits, profile)
+
+    # Keep dish total display synchronized when driven by per-ingredient edits, additions, or removals.
+    for row in rows:
+        did = row['id']
+        state = _dish_state(did)
+        if did in ing_edits:
+            new_total = int(row['grams']['mid']) if row['grams'] is not None else None
+            if did in synced_from_ing or state['total_override'] != new_total:
+                state['total_override'] = new_total
+                state['total_rev'] += 1
+        elif did in synced_from_ing:
+            # User cleared the last ingredient edit back to empty: return dish total to rough estimate.
+            if state['total_override'] is not None:
+                state['total_override'] = None
+            state['total_rev'] += 1
+
     macros = {'protein': 0, 'carb': 0, 'fat': 0}
     nutrients = empty_nutrients()
     for row in rows:
-        if row['nutrition'] is not None and row['grams'] is not None:
+        if row['macros'] is not None and row['nutrients'] is not None:
+            for name, value in row['macros'].items():
+                macros[name] += value
+            nutrients = add_nutrients(nutrients, row['nutrients'])
+        elif row['nutrition'] is not None and row['grams'] is not None:
             for name, value in macros_for_grams(row['grams'], row['nutrition']).items():
                 macros[name] += value
             nutrients = add_nutrients(nutrients, nutrients_for_grams(row['grams'], row['nutrition']))
@@ -359,7 +502,7 @@ def start_recognition(raw, key):
         st.session_state['gemini_error'] = keyed_error(str(error))
         return
     for name in PER_PHOTO_KEYS:
-        if name not in ('preview', 'side_photo'):  # the photos stay; a side photo is analysed right below
+        if name not in ('preview', 'side_photo', 'profile_photo'):  # photos stay; extra views are analysed below
             st.session_state.pop(name, None)
     st.session_state['card_auto'] = card or False
     if card:
@@ -368,6 +511,8 @@ def start_recognition(raw, key):
                                   'key_source': 'own' if own_key() else 'shared', **found}
     if 'image' in (st.session_state.get('side_photo') or {}) and found.get('items'):
         analyse_side_photo(found['items'], key)
+    if 'image' in (st.session_state.get('profile_photo') or {}) and found.get('items'):
+        analyse_profile_photo(found['items'], key)
 
 
 def home_info_section():
@@ -381,8 +526,34 @@ def home_info_section():
             st.caption(t('home.privacy_body'))
 
 
+@lru_cache(maxsize=4)
+def guide_data_url(path):
+    """Inline JPEG data URL for a bundled shooting guide illustration, or None if missing."""
+    return data_url(path.read_bytes()) if path.is_file() else None
+
+
+def shooting_guides_section():
+    """Homepage visual shooting guides: top-down (required), oblique (~30°), and eye-level vertical profile examples."""
+    guides = [
+        (TOP_GUIDE_PATH, 'guide.top_title', 'guide.top_caption'),
+        (SIDE_GUIDE_PATH, 'guide.side_title', 'guide.side_caption'),
+        (PROFILE_GUIDE_PATH, 'guide.profile_title', 'guide.profile_caption'),
+    ]
+    available = [(p, title_key, cap_key) for p, title_key, cap_key in guides if p.is_file()]
+    if not available:
+        return
+    with st.container(key='fc_guides'):
+        st.markdown(theme.guides_intro(), unsafe_allow_html=True)
+        columns = st.columns(len(available), gap='medium')
+        for column, (path, title_key, cap_key) in zip(columns, available):
+            with column:
+                st.markdown(f'<div class="fc-guide-head">{theme.escape(t(title_key))}</div>', unsafe_allow_html=True)
+                st.image(str(path), width='stretch')
+                st.markdown(f'<div class="fc-guide-cap">{theme.escape(t(cap_key))}</div>', unsafe_allow_html=True)
+
+
 def upload_stage(key):
-    """No photo yet: one large upload box with photo tips, sample quick-pick cards, and collapsible FAQ/info."""
+    """No photo yet: one large upload box with photo tips, visual shooting guides, samples, and collapsible FAQ/info."""
     with st.container(key='fc_upload'):
         st.markdown(theme.upload_intro(), unsafe_allow_html=True)
         st.file_uploader(t('upload.label'), type=None,
@@ -390,6 +561,7 @@ def upload_stage(key):
         st.markdown(theme.photo_tips(), unsafe_allow_html=True)
         if not key and gemini_key() is None:
             st.info(t('key.missing'))  # the visitor's own key goes in the next step
+    shooting_guides_section()
     samples = sample_photos()
     if samples:
         st.markdown(theme.or_divider(), unsafe_allow_html=True)
@@ -456,8 +628,9 @@ def plate_card(result, raw, items, rows, key):
         elif mode == 'add':
             add_dish_picker(preview, result)
         else:
-            result_photo(preview, items)
+            result_photo(preview, items, rows)
             side_section(items, rows, key)
+            profile_section(items, rows, key)
         return
     if 'error' in preview:
         st.error(error_text(preview['error']))
@@ -466,11 +639,16 @@ def plate_card(result, raw, items, rows, key):
     st.caption(t('photo.waiting', name=photo_name(photo)))
 
 
-def result_photo(photo, items):
-    """The recognised photo with the food names and single-line action buttons (debug details live at bottom)."""
+def result_photo(photo, items, rows=None):
+    """The recognised photo with dish names + concise ingredient subtitles and single-line action buttons."""
     shown = items if st.session_state.get('show_boxes', True) else []
-    labelled_photo(photo['shown'], photo['size'], [{**item, 'display_name': dish_name(item)} for item in shown],
-                   key='top_labels', alt=t('head.plate'))
+    row_by_id = {r['id']: r for r in (rows or [])}
+    labelled = []
+    for item in shown:
+        row = row_by_id.get(item['detection_id'])
+        sub = ingredient_subtitle(row) if row else ''
+        labelled.append({**item, 'display_name': dish_name(item), **({'subtitle': sub} if sub else {})})
+    labelled_photo(photo['shown'], photo['size'], labelled, key='top_labels', alt=t('head.plate'))
     no_card = st.session_state.get('card_box') is None
     if no_card:
         st.warning(t('warn.no_card'))
@@ -566,11 +744,12 @@ def add_dish_picker(photo, result):
 
 
 def side_drop():
-    """Compact upload box for the optional side photo, with shooting-angle instructions tucked in a compact tip."""
+    """Compact upload box for the optional side photo, with shooting-angle instructions and visual guide tucked in a tip."""
     with st.container(key='fc_side_drop'):
         st.file_uploader(t('side.upload_label'), type=None, key=side_upload_key(),
                          label_visibility='collapsed')
-    st.markdown(theme.side_tip(t('side.guide_title'), t('side.help')), unsafe_allow_html=True)
+    st.markdown(theme.side_tip(t('side.guide_title'), t('side.help'),
+                               guide_data_url(SIDE_GUIDE_PATH), t('guide.side_title')), unsafe_allow_html=True)
 
 
 def side_staged(staged, note, remove_key, retake=False):
@@ -586,6 +765,31 @@ def side_staged(staged, note, remove_key, retake=False):
             info.error(error_text(staged['error']))
         if info.button(t('btn.side_retake') if retake or staged.get('error') else t('btn.side_remove'), key=remove_key):
             remove_side()
+
+
+def profile_drop():
+    """Compact upload box for the optional 3rd eye-level vertical profile photo, with visual shooting guide tucked in a tip."""
+    with st.container(key='fc_profile_drop'):
+        st.file_uploader(t('profile.upload_label'), type=None, key=profile_upload_key(),
+                         label_visibility='collapsed')
+    st.markdown(theme.side_tip(t('profile.guide_title'), t('profile.help'),
+                               guide_data_url(PROFILE_GUIDE_PATH), t('guide.profile_title')), unsafe_allow_html=True)
+
+
+def profile_staged(staged, note, remove_key, retake=False):
+    """A chosen eye-level vertical profile photo: thumbnail, name, state, and delete/retake button."""
+    with st.container(key='fc_profile_staged'):
+        thumb, info = st.columns([1, 2.4], vertical_alignment='center')
+        if 'shown' in staged:
+            thumb.image(staged['shown'], width='stretch')
+        info.markdown(theme.side_staged(staged['name'], t('side.unusable') if staged.get('error') else note,
+                                        title_key='profile.name'),
+                      unsafe_allow_html=True)
+        if staged.get('error'):
+            info.error(error_text(staged['error']))
+        if info.button(t('btn.profile_retake') if retake or staged.get('error') else t('btn.profile_remove'),
+                       key=remove_key):
+            remove_profile()
 
 
 def key_field():
@@ -639,6 +843,13 @@ def start_card(raw, key):
             st.caption(t('start.side_caption'))
     else:
         side_drop()
+    staged_profile = st.session_state.get('profile_photo')
+    if staged_profile:
+        profile_staged(staged_profile, t('profile.note_with_top'), 'profile_remove_start')
+        if not staged_profile.get('error'):
+            st.caption(t('start.profile_caption'))
+    else:
+        profile_drop()
     if shared:
         key_field()
     if st.button(t('btn.change_photo'), key='change_photo_start', width='stretch'):
@@ -693,6 +904,21 @@ def localized_notes(text):
     return note
 
 
+def _reset_dish_edits(dish_id, item):
+    tag = input_tag()
+    state = _dish_state(dish_id)
+    prev_ids = set(_active_ing_ids(item, state)) | set(state['ing_grams']) | set(state['last_ing_sig']) | state['removed']
+    state['ing_grams'].clear()
+    state['removed'].clear()
+    state['added'].clear()
+    state['total_override'] = None
+    state['last_total_sig'] = typed_signal(f'grams_{tag}_{dish_id}')
+    state['last_ing_sig'] = {ing_id: typed_signal(f'ing_grams_{tag}_{dish_id}_{ing_id}') for ing_id in prev_ids}
+    state['adding'] = False
+    state['total_rev'] += 1
+    state['ing_rev'] += 1
+
+
 def recognition_card(result, rows, items):
     tag = input_tag()
     st.markdown(theme.card_head(t('head.recognition'), t('recog.grams_label')), unsafe_allow_html=True)
@@ -702,28 +928,140 @@ def recognition_card(result, rows, items):
     if not items:
         st.markdown(f'<div class="fc-dish">{theme.escape(names or t("recog.none"))}</div>', unsafe_allow_html=True)
     manual_ids = {i['detection_id'] for i in st.session_state.get('manual_items', [])}
+    ingredient_keys = list(INGREDIENTS)
     for index, (row, item) in enumerate(zip(rows, items), 1):
-        left, right = st.columns([3.2, 1.3])
-        name = row['name'] + (t('recog.manual_tag') if row['id'] in manual_ids else '')
-        left.markdown(theme.item_header(index, name, row_meta(row)), unsafe_allow_html=True)
-        if 'kcal_missing' not in row['notes']:  # a weight would change nothing for a dish without calorie data
-            rough = row['grams']['mid'] if row['grams'] and row['grams_source'] == 'rough' else None
-            with right:
-                grams_field(f"grams_{tag}_{row['id']}", rough,
+        did = row['id']
+        state = _dish_state(did)
+        name = row['name'] + (t('recog.manual_tag') if did in manual_ids else '')
+        can_weigh = 'kcal_missing' not in row['notes']
+        hidden_mid = int(row['hidden_kcal']['mid']) if row.get('hidden_kcal') else 0
+        hidden_line = t('ing.cooking_note', kcal=hidden_mid) if (can_weigh and hidden_mid > 0) else None
+        is_edited = bool(row.get('ingredients_edited') or state['ing_grams'] or state['removed']
+                         or state['added'] or state['total_override'] is not None)
+
+        with st.container(key=f'fc_dish_{tag}_{did}'):
+            # 1. Dish header: number, name, range/total kcal, separate orange cooking note, and dish total control.
+            with st.container(key=f'fc_dh_{tag}_{did}'):
+                left, right = st.columns([3.2, 1.3])
+                left.markdown(
+                    theme.item_header(index, name, row_meta(row), hidden_line,
+                                      edited_badge=t('ing.edited_badge') if is_edited else None),
+                    unsafe_allow_html=True,
+                )
+                if can_weigh:
+                    rough = row['grams']['mid'] if row['grams'] and row['grams_source'] == 'rough' else None
+                    with right:
+                        grams_field(
+                            f'grams_{tag}_{did}', rough,
                             hint=t('recog.placeholder_grams') if rough is None else
                             t('recog.placeholder_about', grams=rough),
                             label=f"{name} · {t('recog.grams_label')}",
-                            less=t('recog.grams_less', step=STEP_GRAMS), more=t('recog.grams_more', step=STEP_GRAMS))
-        if row['id'] in manual_ids:
-            if right.button(t('btn.remove'), key=f"manual_remove_{tag}_{row['id']}", width='stretch'):
-                st.session_state['manual_items'] = [i for i in st.session_state.get('manual_items', [])
-                                                    if i['detection_id'] != row['id']]
-                st.rerun()
-        else:
-            right.checkbox(t('recog.wrong'), key=f"skip_{tag}_{row['id']}")
+                            less=t('recog.grams_less', step=STEP_GRAMS),
+                            more=t('recog.grams_more', step=STEP_GRAMS),
+                            value=state['total_override'],
+                            rev=state['total_rev'],
+                            unit='g',
+                        )
+                if did in manual_ids:
+                    if right.button(t('btn.remove'), key=f'manual_remove_{tag}_{did}', width='stretch'):
+                        st.session_state['manual_items'] = [i for i in st.session_state.get('manual_items', [])
+                                                            if i['detection_id'] != did]
+                        st.session_state.get('dish_edits', {}).pop(did, None)
+                        st.rerun()
+                else:
+                    right.checkbox(t('recog.wrong'), key=f'skip_{tag}_{did}')
+
+            # 2. Expanded per-ingredient rows with individual editable grams and minimal remove button.
+            ingredients = row.get('ingredients') or []
+            if can_weigh or state['added'] or state['removed']:
+                st.markdown(f'<div class="fc-ing-head">{theme.escape(t("ing.list_head"))}</div>',
+                            unsafe_allow_html=True)
+                if not ingredients:
+                    st.markdown(f'<div class="fc-ing-empty">{theme.escape(t("ing.empty"))}</div>',
+                                unsafe_allow_html=True)
+                for ing in ingredients:
+                    ing_id = ing['id']
+                    est_g = ing['estimated_grams']
+                    ing_val = ing['user_grams'] if ing['is_edited'] else None
+                    est_hint = (t('recog.placeholder_about', grams=est_g)
+                                if est_g is not None else t('recog.placeholder_grams'))
+                    with st.container(key=f'fc_ir_{tag}_{did}_{ing_id}'):
+                        c_name, c_grams, c_del = st.columns([2.6, 1.5, 0.42])
+                        c_name.markdown(
+                            theme.ingredient_row_label(
+                                ing['name'],
+                                edited=ing['is_edited'] and ing['source'] == 'detected',
+                                added=ing['source'] == 'user_added',
+                                zero=ing['grams'] == 0,
+                            ),
+                            unsafe_allow_html=True,
+                        )
+                        with c_grams:
+                            grams_field(
+                                f'ing_grams_{tag}_{did}_{ing_id}', est_g,
+                                hint=est_hint,
+                                label=f"{ing['name']} · {t('recog.grams_label')}",
+                                less=t('recog.grams_less', step=STEP_GRAMS),
+                                more=t('recog.grams_more', step=STEP_GRAMS),
+                                value=ing_val,
+                                rev=state['ing_rev'],
+                                compact=True,
+                                unit='g',
+                            )
+                        if c_del.button('×', key=f'ing_del_{tag}_{did}_{ing_id}', help=t('ing.remove_help'),
+                                        width='stretch'):
+                            if ing['source'] == 'user_added':
+                                state['added'] = [e for e in state['added'] if e['id'] != ing_id]
+                            else:
+                                state['removed'].add(ing_id)
+                            state['ing_grams'].pop(ing_id, None)
+                            state['last_ing_sig'][ing_id] = typed_signal(f'ing_grams_{tag}_{did}_{ing_id}')
+                            state['total_override'] = None
+                            state['total_rev'] += 1
+                            st.rerun()
+
+            # 3. Inline "+ Add ingredient" form (when open) + bottom action bar.
+            if state['adding']:
+                with st.container(key=f'fc_add_{tag}_{did}'):
+                    pick_col, g_col = st.columns([2.2, 1.1])
+                    chosen_key = pick_col.selectbox(
+                        t('ing.pick_label'), ingredient_keys, format_func=ingredient_name,
+                        key=f'ing_pick_{tag}_{did}_{language()}',
+                    )
+                    add_grams = g_col.number_input(
+                        t('ing.grams_input'), min_value=0, max_value=5000, value=50, step=STEP_GRAMS,
+                        key=f'ing_add_g_{tag}_{did}',
+                    )
+                    ok_col, cancel_col = st.columns(2)
+                    if ok_col.button(t('ing.confirm_add'), type='primary', key=f'ing_add_ok_{tag}_{did}',
+                                     width='stretch'):
+                        new_id = f"u{state['next_added']}"
+                        state['next_added'] += 1
+                        grams_int = int(add_grams)
+                        state['added'].append({'id': new_id, 'ingredient_key': chosen_key, 'grams': grams_int})
+                        state['ing_grams'][new_id] = grams_int
+                        state['last_ing_sig'][new_id] = typed_signal(f'ing_grams_{tag}_{did}_{new_id}')
+                        state['total_override'] = None
+                        state['total_rev'] += 1
+                        state['adding'] = False
+                        st.rerun()
+                    if cancel_col.button(t('btn.cancel'), key=f'ing_add_cancel_{tag}_{did}', width='stretch'):
+                        state['adding'] = False
+                        st.rerun()
+
+            with st.container(key=f'fc_da_{tag}_{did}'):
+                a_add, a_reset = st.columns(2)
+                if a_add.button(t('ing.add_btn'), key=f'ing_open_add_{tag}_{did}', width='stretch'):
+                    state['adding'] = not state['adding']
+                    st.rerun()
+                if a_reset.button(t('ing.reset_btn'), key=f'ing_reset_{tag}_{did}', disabled=not is_edited,
+                                  width='stretch'):
+                    _reset_dish_edits(did, item)
+                    st.rerun()
+
     _, skipped, _ = current_items(result)
     for item in skipped:
-        st.checkbox(t('recog.excluded', label=dish_name(item)), key=f"skip_{tag}_{item['detection_id']}")
+        st.checkbox(t('recog.excluded', label=dish_name(item)), key=f'skip_{tag}_{item["detection_id"]}')
 
 
 def empty_nutrition_reason(rows):
@@ -766,7 +1104,8 @@ def picture_data(items, rows, total, macros, size):
 
     def dish(number, row, item):
         counted, kcal = row['kcal'] is not None, dish_kcal(row)
-        grams = macros_for_grams(row['grams'], row['nutrition']) if counted and row['nutrition'] else {}
+        grams = row['macros'] if (counted and row.get('macros') is not None) else (
+            macros_for_grams(row['grams'], row['nutrition']) if counted and row['nutrition'] else {})
         return {'number': number, 'name': row['name'], 'color': COLORS[(number - 1) % len(COLORS)],
                 'note': grams_text(row) if counted else t('image.not_counted'),
                 'cells': [str(grams.get(k, '—')) for k in theme.MACRO_COLORS] + (
@@ -968,6 +1307,117 @@ def side_result(items, rows, side, photo):
         st.caption(t('side.unseen', names=join(unseen)))
 
 
+def profile_args():
+    """Eye-level vertical profile arguments for portion_rows, or None before one was analysed."""
+    profile = st.session_state.get('profile') or {}
+    if profile.get('boxes') is None or profile.get('geometry') is None:
+        return None
+    return {'geometry': profile['geometry'], 'boxes': profile['boxes']}
+
+
+def run_profile_view(card, source, items, key):
+    """Validate upright vertical card scale, mask the card, ask Gemini for bowl/plate silhouette boxes, and store outcome."""
+    profile = {'card': card, 'card_source': source}
+    try:
+        geometry = vertical_card_scale(card)
+    except ValueError as error:
+        code = str(error).split(':')[0]
+        profile['error'] = 'profile_card_tilted' if code == 'card_box_shape_not_a_card' else 'side_bad_box'
+        profile['need_card'] = True
+        st.session_state['profile'] = profile
+        return
+    dishes = [(i['detection_id'], dish_name(i), served_in(i)) for i in items]
+    try:
+        with st.spinner(t('spin.profile')):
+            with HEAVY_WORK:
+                outgoing = seal_photo(open_photo(st.session_state['profile_photo']['image']), _quad(card))
+            found = recognize_profile_view(outgoing, dishes, clients=clients_for(key),
+                                           notes_language=NOTES_LANGUAGE[language()])
+    except RecognitionError as error:
+        profile['error'] = keyed_error(str(error))
+        st.session_state['profile'] = profile
+        return
+    st.session_state['profile'] = {**profile, 'geometry': geometry, **found}
+
+
+def analyse_profile_photo(items, key):
+    """Find the upright card in the vertical profile photo, or ask the user to mark its four corners."""
+    with st.spinner(t('spin.profile_card')), HEAVY_WORK:
+        reference, designs = card_references()
+        card = find_card(open_photo(st.session_state['profile_photo']['image']), reference, designs, side=False)
+    if card:
+        run_profile_view(card['quad'], 'auto', items, key)
+    else:
+        st.session_state['profile'] = {'card': None, 'need_card': True}
+
+
+def profile_section(items, rows, key):
+    """Under the oblique side photo section: optional 3rd eye-level vertical profile photo with upright card."""
+    if not items:
+        return
+    tag = input_tag()
+    profile = st.session_state.get('profile') or {}
+    staged = st.session_state.get('profile_photo')
+    args = profile_args() or {}
+    error = profile.get('error')
+    measured = bool(args) and not error
+    is_three_view = measured and any(r.get('volume_method') == '3view' for r in rows)
+    chip = t('chip.three_view') if is_three_view else t('chip.profile_measured') if measured else t('chip.optional')
+    st.markdown('<div class="fc-divider"></div>' + theme.card_head(t('profile.name'), chip), unsafe_allow_html=True)
+    if measured:
+        profile_result(items, rows, profile, staged)
+        if st.button(t('btn.profile_remove'), key='profile_clear_' + tag):
+            remove_profile()
+        return
+    if not staged:
+        profile_drop()
+        return
+    note = t('profile.note_pending' if not profile else 'profile.note_need_card' if profile.get('need_card') else
+             'profile.note_unmeasured')
+    profile_staged(staged, note, 'profile_remove_' + tag, retake=error == 'profile_card_tilted')
+    if staged.get('error'):
+        return
+    consent = st.session_state.get('gemini_consent')
+    if not consent:
+        consent = st.checkbox(t('consent.label'), key='gemini_consent')
+    if error:
+        st.error(error_text(error))
+        if error.startswith(KEY_ERRORS):
+            key_field()
+    if profile.get('need_card'):
+        st.info(t('profile.info_need_card'))
+        box = corner_picker(staged['shown'], staged['size'], key='profile_card_' + tag, labels=corner_labels(), side=False)
+        if slow_button(t('btn.profile_card_go'), 'profile_card_go_' + tag, box is None or not (consent and key)):
+            run_profile_view(box, 'manual', items, key)
+            st.rerun()
+    else:
+        if slow_button(t('btn.profile_retry') if error else t('btn.profile_go'), 'profile_go_' + tag,
+                       not (consent and key)):
+            analyse_profile_photo(items, key)
+            st.rerun()
+
+
+def profile_result(items, rows, profile, photo):
+    """The eye-level vertical profile photo with measured dishes and top-only vs multi-view comparison table."""
+    numbered, unseen = [], []
+    for index, item in enumerate(items, 1):
+        name = dish_name(item)
+        seen = profile['boxes'].get(item['detection_id'])
+        box = (seen.get('food') or seen.get('container')) if seen else None
+        if box:
+            numbered.append({'detection_id': item['detection_id'], 'display_name': name, 'number': index,
+                             'bounding_box': dict(zip(('x_min', 'y_min', 'x_max', 'y_max'), box))})
+        else:
+            unseen.append(name)
+    labelled_photo(photo['shown'], photo['size'], numbered, key='profile_labels', alt=t('profile.name'))
+    why = [(row['name'], note_text(code)) for row in rows for code in row['notes'] if 'side_' in code]
+    st.markdown(theme.side_table(rows, why, methods=('profile', '3view'), col_key='table.with_profile',
+                                 empty_key='profile.none_measurable', note_key='profile.table_note'),
+                unsafe_allow_html=True)
+    if unseen:
+        st.caption(t('profile.unseen', names=join(unseen)))
+
+
 def dev_mode():
     """True with ?dev=1 in the address: the team's view with Gemini's raw answer."""
     return st.query_params.get('dev') == '1'
@@ -1030,6 +1480,17 @@ def side_caption(args):
     return [' · '.join([*parts, t('side.model', model=side.get('model'), seconds=side.get('latency_s'))])]
 
 
+def profile_caption(args):
+    """[one line on the vertical profile photo: card orientation & height, masked note, model], or []."""
+    profile, geom = st.session_state.get('profile') or {}, args.get('geometry')
+    if not geom:
+        return []
+    orient = t('profile.orient_' + geom.get('orientation', 'landscape'))
+    card_note = t('side.card_hidden', card=t('side.card_' + (profile.get('card_source') or 'manual')))
+    return [t('profile.summary', orient=orient, cm=f"{geom['card_height_cm']:.1f}", card=card_note,
+              model=profile.get('model'), seconds=profile.get('latency_s'))]
+
+
 def result_footer_expanders(result, total):
     """Collapsible bottom sections on the result page: engineering telemetry and consolidated data/source notes."""
     notes = localized_notes(result.get('notes'))
@@ -1041,6 +1502,7 @@ def result_footer_expanders(result, total):
             if notes:
                 lines.append(notes)
             lines += side_caption(side_args() or {})
+            lines += profile_caption(profile_args() or {})
             body = ''.join(f'<div>{theme.escape(line)}</div>' for line in lines)
             st.markdown(f'<div class="fc-detail-list">{body}</div>', unsafe_allow_html=True)
         with st.expander(t('result.source_title'), icon=':material/description:'):
@@ -1081,6 +1543,7 @@ def main():
     raw = photo_bytes()
     if raw:
         stage_side_photo()
+        stage_profile_photo()
     result = st.session_state.get('result')
     items, rows, total, macros = [], [], None, {}
     if result:

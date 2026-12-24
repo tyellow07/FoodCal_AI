@@ -20,7 +20,8 @@ from src.evaluation import multi_view_sim as sim
 from src.portion.card_locator import SIDE_SQUASHES, load_card_reference, locate_card
 from src.portion.multi_view import (CARD_LONG_CM, CARD_SHORT_CM, footprint_depth, front_hidden,
                                     marked_card_geometry, multi_view_volume, peak_height,
-                                    plate_extent, side_view_geometry)
+                                    plate_extent, profile_measure, profile_volume, side_view_geometry,
+                                    vertical_card_scale)
 from src.portion.rough_volume import rough_volume
 from src.ui import theme
 from src.ui.corner_picker import corners_in_card_order
@@ -185,6 +186,38 @@ class SyntheticSceneTests(unittest.TestCase):
             multi_view_volume('beef_noodles', [0, 0, 400, 400], [[0, 0], [856, 0], [856, 540], [0, 540]],
                               [0, 0, 300, 100], side_view_geometry([0, 0, 856, 260]), 'bowl')
 
+    def test_bowl_volume_near_camera_steep_angle_never_hits_projection_pole(self):
+        """A close phone (27-32 cm) at 38-49 deg has projection pole < 60 cm and must never blow up to 59.7 cm / 0 mL."""
+        top_card = [[395, 368], [804, 364], [805, 616], [394, 621]]
+        top_box = [845, 48, 1665, 825]
+        for elev, dist, rim, bowl, food in (
+            (39.0, 28.0, [823, 137, 1622, 559], [823, 137, 1622, 665], [897, 253, 1509, 533]),
+            (49.0, 27.0, [645, 159, 1497, 733], [645, 159, 1497, 774], [756, 292, 1391, 677]),
+        ):
+            geom = {'cm_per_px': 0.019, 'elevation_deg': elev, 'camera_cm': dist}
+            out = multi_view_volume('other', top_box, top_card, food, geom, container='bowl',
+                                    side_container_box_px=bowl, side_rim_box_px=rim)
+            self.assertLess(out['height_cm']['high'], Decimal('15.0'), elev)
+            self.assertGreater(out['height_cm']['mid'], Decimal('2.0'), elev)
+            self.assertGreater(out['volume_ml']['mid'], Decimal('100'), elev)
+
+    def test_bowl_volume_flange_offset_compensates_wide_rim_lip(self):
+        """When a wide rim flange lifts food bottom above rim bottom, flange compensation recovers fill depth."""
+        top_card = [[395, 368], [804, 364], [805, 616], [394, 621]]
+        top_box = [845, 48, 1665, 825]
+        geom = {'cm_per_px': 0.020, 'elevation_deg': 35.0, 'camera_cm': 32.0}
+        rim = [772, 50, 1657, 452]
+        bowl = [772, 50, 1657, 591]
+        food_flanged = [868, 168, 1538, 414]  # rim[3] - food[3] = 38 px flange gap
+        without_rim = multi_view_volume('other', top_box, top_card, food_flanged, geom, 'bowl', bowl)
+        with_rim = multi_view_volume('other', top_box, top_card, food_flanged, geom, 'bowl', bowl, side_rim_box_px=rim)
+        self.assertGreater(with_rim['volume_ml']['mid'], without_rim['volume_ml']['mid'])
+        # Thin-rim bowl (food bottom >= rim bottom) stays identical.
+        food_thin = [800, 168, 1620, 460]
+        thin_a = multi_view_volume('other', top_box, top_card, food_thin, geom, 'bowl', bowl)
+        thin_b = multi_view_volume('other', top_box, top_card, food_thin, geom, 'bowl', bowl, side_rim_box_px=rim)
+        self.assertEqual(thin_a['volume_ml'], thin_b['volume_ml'])
+
 
 class SideCardFinderTests(unittest.TestCase):
     def test_squashed_card_in_a_side_photo_is_found(self):
@@ -289,6 +322,96 @@ class SideViewWiringTests(unittest.TestCase):
         self.assertIsNotNone(total)
         html = theme.side_table(rows)
         self.assertIn(f"{rows[0]['single_grams']['low']}–{rows[0]['single_grams']['high']} g", html)
+
+
+class VerticalProfileAndThreeViewTests(unittest.TestCase):
+    def test_vertical_card_scale_landscape_portrait_and_tilted(self):
+        # 10 px per mm => 0.01 cm/px
+        land = vertical_card_scale([100, 200, 100 + 856, 200 + 539.8])
+        self.assertEqual(land['orientation'], 'landscape')
+        self.assertAlmostEqual(land['cm_per_px'], 0.01, places=5)
+        self.assertAlmostEqual(land['card_height_cm'], CARD_SHORT_CM, places=3)
+
+        port = vertical_card_scale([[100, 100], [100 + 539.8, 100], [100 + 539.8, 100 + 856], [100, 100 + 856]])
+        self.assertEqual(port['orientation'], 'portrait')
+        self.assertAlmostEqual(port['cm_per_px'], 0.01, places=5)
+        self.assertAlmostEqual(port['card_height_cm'], CARD_LONG_CM, places=3)
+
+        with self.assertRaisesRegex(ValueError, 'card_box_shape_not_a_card'):
+            vertical_card_scale([100, 100, 400, 400])
+        with self.assertRaisesRegex(ValueError, 'invalid_card_box'):
+            vertical_card_scale([100, 100, 100, 400])
+
+    def test_profile_measure_and_3view_bowl_fusion(self):
+        # Upright landscape card at 0.02 cm/px (50 px/cm): 428 x 269.9 px.
+        vcard = vertical_card_scale([20, 200, 20 + 428, 200 + 269.9])
+        # Bowl in eye-level profile: rim 17.0 cm (850 px), outer height 7.0 cm (350 px), base 11.0 cm (550 px).
+        pbox = {'food': None, 'container': [500, 150, 1350, 500], 'base': [650, 480, 1200, 500]}
+        measured = profile_measure(pbox, vcard, container='bowl')
+        self.assertEqual(measured['kind'], 'bowl')
+        self.assertAlmostEqual(measured['outer_height_cm'][1], 7.0, delta=0.1)
+        self.assertAlmostEqual(measured['rim_cm'][1], 17.0, delta=0.2)
+        self.assertAlmostEqual(measured['base_ratio'][1], 11.0 / 17.0, delta=0.02)
+        self.assertEqual(measured['heap_cm'][1], 0.0)
+
+        top_card = [0, 0, 856, 539.8]  # 0.01 cm/px
+        top_box = [100, 100, 1800, 1800]  # 17 cm top box
+        two_view = profile_volume('braised_pork_over_rice', top_box, top_card, measured, container='bowl')
+        self.assertEqual(two_view['method'], 'top+profile')
+        self.assertAlmostEqual(float(two_view['height_cm']['mid']), 6.45, delta=0.2)  # 7.0 outer - ~0.55 bottom
+
+        # Fuse with oblique 30 deg view: full-ish bowl (food near rim) vs lower-fill bowl (food dropped inside rim).
+        ob_full = {'container': [200, 100, 1050, 500], 'food': [220, 125, 1030, 320],
+                   'rim': [200, 100, 1050, 320], 'geometry': {'elevation_deg': 30.0}}
+        ob_half = {'container': [200, 100, 1050, 500], 'food': [260, 210, 990, 320],
+                   'rim': [200, 100, 1050, 320], 'geometry': {'elevation_deg': 30.0}}
+        full_3v = profile_volume('braised_pork_over_rice', top_box, top_card, measured, container='bowl', oblique=ob_full)
+        half_3v = profile_volume('braised_pork_over_rice', top_box, top_card, measured, container='bowl', oblique=ob_half)
+        self.assertEqual(full_3v['method'], 'top+oblique+profile')
+        self.assertEqual(half_3v['method'], 'top+oblique+profile')
+        self.assertGreater(full_3v['volume_ml']['mid'], half_3v['volume_ml']['mid'])
+        self.assertLess(half_3v['volume_ml']['mid'], two_view['volume_ml']['mid'])
+
+        # Heaped bowl above rim is measured directly from profile_measure.
+        heaped_pbox = {**pbox, 'food': [550, 50, 1300, 180]}  # rises 100 px = 2.0 cm above rim y=150
+        heaped_meas = profile_measure(heaped_pbox, vcard, container='bowl')
+        self.assertAlmostEqual(heaped_meas['heap_cm'][1], 2.0, delta=0.1)
+        heaped_vol = profile_volume('braised_pork_over_rice', top_box, top_card, heaped_meas, container='bowl')
+        self.assertGreater(heaped_vol['volume_ml']['mid'], two_view['volume_ml']['mid'])
+
+        # Plate dish peak height measured directly at eye level.
+        plate_meas = profile_measure({'food': [400, 300, 900, 450], 'container': None, 'base': None},
+                                     vcard, container='plate')
+        self.assertAlmostEqual(plate_meas['height_cm'][1], 3.0, delta=0.1)
+        plate_vol = profile_volume('cooked_rice_region', [100, 100, 1300, 1300], top_card, plate_meas,
+                                   container='plate', gemini_profile='mound')
+        self.assertEqual(plate_vol['method'], 'top+profile')
+        self.assertTrue(Decimal(100) <= plate_vol['volume_ml']['mid'] <= Decimal(350))
+
+    def test_portion_rows_profile_and_3view_integration(self):
+        top_card = [0, 0, 856, 539.8]
+        item = {'detection_id': 'G1', 'class_name': 'braised_pork_over_rice', 'display_name': '牛肉燴飯',
+                'container': 'bowl', 'bowl_structure': 'layered',
+                'components': [('cooked_rice', 55), ('gravy_sauce', 20), ('beef', 15), ('egg', 10)],
+                'cooking_method': 'thickened_gravy',
+                'bounding_box': {'x_min': 100, 'y_min': 100, 'x_max': 1800, 'y_max': 1800}}
+        vcard = vertical_card_scale([20, 200, 20 + 428, 200 + 269.9])
+        profile = {'geometry': vcard,
+                   'boxes': {'G1': {'food': None, 'container': [500, 150, 1350, 500], 'base': [650, 480, 1200, 500]}}}
+        rows_2v, total_2v, _ = portion_rows([item], top_card, {}, {}, side=None, profile=profile)
+        self.assertEqual(rows_2v[0]['volume_method'], 'profile')
+        self.assertIsNotNone(total_2v)
+        html_2v = theme.side_table(rows_2v, methods=('profile', '3view'), col_key='table.with_profile',
+                                   empty_key='profile.none_measurable', note_key='profile.table_note')
+        self.assertIn('多視角整合', html_2v)
+        self.assertIn('碗深', html_2v)
+
+        side = {'geometry': {'elevation_deg': 30.0},
+                'boxes': {'G1': {'container': [200, 100, 1050, 500], 'food': [240, 150, 1010, 320],
+                                 'rim': [200, 100, 1050, 320]}}}
+        rows_3v, total_3v, _ = portion_rows([item], top_card, {}, {}, side=side, profile=profile)
+        self.assertEqual(rows_3v[0]['volume_method'], '3view')
+        self.assertIsNotNone(total_3v)
 
 
 if __name__ == '__main__':
