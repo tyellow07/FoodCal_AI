@@ -6,4 +6,9 @@
 /菜單/
 /文件/
 /簡報/
+# Promo video local dependencies, debug stills, references, and PII-sanitization helper script
+/promo-video/node_modules/
+/promo-video/preview-stills/
+/promo-video/references/
+/promo-video/scripts/sanitize_card_pii.py
 .DS_Store

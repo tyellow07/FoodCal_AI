@@ -1,0 +1,28 @@
+{
+  "name": "foodcal-promo-video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FoodCal AI 33-second product reveal animation (16:9 & 9:16) built with Remotion",
+  "scripts": {
+    "dev": "remotion studio",
+    "build": "remotion bundle",
+    "typecheck": "tsc --noEmit",
+    "render:16x9": "remotion render src/index.ts FoodCalPromo out/FoodCalPromo-16x9.mp4 --codec=h264 --crf=18",
+    "render:9x16": "remotion render src/index.ts FoodCalPromoVertical out/FoodCalPromo-9x16.mp4 --codec=h264 --crf=18"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.290",
+    "@remotion/google-fonts": "^4.0.290",
+    "@remotion/tailwind-v4": "^4.0.290",
+    "@remotion/transitions": "^4.0.290",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.290",
+    "tailwindcss": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/web": "^0.0.166",
+    "typescript": "^5.7.2"
+  }
+}
