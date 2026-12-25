@@ -30,13 +30,13 @@ NOTES = {
     'no_shape_template': '這道菜還沒有形狀模板，請自己填重量',
     'kcal_missing': '食材表裡還沒有，沒算進合計',
     'composition_partly_unknown': '有些成分不在食材表裡，熱量只算認得的部分',
-    'side_container_box_missing': '側面照沒有框到整個碗或杯子，這道菜仍用單張照片估',
-    'side_height_not_measurable': '側面照量不出這道菜的厚度，仍用單張照片估',
-    'side_front_hidden': '側面照裡這道菜的前緣被別的菜擋住，仍用單張照片估',
-    'side_mixed': '側面照裡這道菜和後面的菜分不開，仍用單張照片估',
-    'side_on_food': '這道菜疊在或靠在別的菜上，側面照量不出它自己的厚度，仍用單張照片估',
-    'side_bowl_not_measurable': '側面照量不出碗或杯子的深度，仍用單張照片估',
-    'invalid_side_box': '側面照的框不正確，這道菜仍用單張照片估',
+    'side_container_box_missing': '斜視照沒有框到整個碗或杯子，這道菜仍用單張照片估',
+    'side_height_not_measurable': '斜視照量不出這道菜的厚度，仍用單張照片估',
+    'side_front_hidden': '斜視照裡這道菜的前緣被別的菜擋住，仍用單張照片估',
+    'side_mixed': '斜視照裡這道菜和後面的菜分不開，仍用單張照片估',
+    'side_on_food': '這道菜疊在或靠在別的菜上，斜視照量不出它自己的厚度，仍用單張照片估',
+    'side_bowl_not_measurable': '斜視照量不出碗或杯子的深度，仍用單張照片估',
+    'invalid_side_box': '斜視照的框不正確，這道菜仍用單張照片估',
 }
 
 

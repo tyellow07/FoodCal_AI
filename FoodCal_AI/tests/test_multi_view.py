@@ -278,7 +278,7 @@ class SideViewWiringTests(unittest.TestCase):
         self.assertTrue(row['volume_ml']['low'] <= round(s['true_ml']) <= row['volume_ml']['high'])
         self.assertIsNotNone(total)
         html = theme.side_table(rows)
-        self.assertIn('只用俯視照', html)
+        self.assertIn('只用俯視', html)
         self.assertIn('白飯', html)
         bad = {'geometry': side['geometry'], 'boxes': {'G1': {'food': [5, 5, 4, 4], 'container': None}}}
         fallback = portion_rows([item], s['top_card'], {}, {}, bad)[0][0]

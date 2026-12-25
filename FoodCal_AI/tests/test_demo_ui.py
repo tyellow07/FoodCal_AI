@@ -255,9 +255,9 @@ class StreamlitOfflineTests(unittest.TestCase):
     def test_homepage_has_three_steps_and_collapsible_faq_and_privacy(self):
         app = self.app()
         self.assertFalse(app.exception)
-        self.assertTrue(any('平放比例尺卡片拍俯視照' in m.value and '選配：側面照量厚度' in m.value
+        self.assertTrue(any('平放比例尺卡片拍俯視' in m.value and '選配：斜視量厚度' in m.value
                             and '查看熱量與微調重量' in m.value for m in app.markdown))
-        for guide_title in ('① 正面俯視照（必拍）', '② 斜視照', '③ 垂直平視照'):
+        for guide_title in ('① 俯視（必拍）', '② 斜視', '③ 側視'):
             self.assertTrue(any(guide_title in m.value for m in app.markdown), guide_title)
         labels = [e.label for e in app.expander]
         self.assertEqual(labels, ['常見問題（FAQ）', '估算原則與隱私保護說明'])
@@ -384,11 +384,11 @@ class StreamlitOfflineTests(unittest.TestCase):
 
     @staticmethod
     def side_box(app):
-        return [u for u in app.file_uploader if u.label == '側面照（選填）']
+        return [u for u in app.file_uploader if u.label == '斜視（選填）']
 
     @staticmethod
     def profile_box(app):
-        return [u for u in app.file_uploader if u.label == '垂直平視照（選填）']
+        return [u for u in app.file_uploader if u.label == '側視（選填）']
 
     def test_vertical_profile_photo_manual_card_portrait_landscape_and_removal(self):
         app = self.photo_app()
@@ -404,7 +404,7 @@ class StreamlitOfflineTests(unittest.TestCase):
 
         # Auto card search finds nothing -> waits for manual 4 corners.
         with patch('src.portion.card_locator.find_card', return_value=None):
-            next(b for b in app.button if b.label == '分析垂直平視照 →').click().run()
+            next(b for b in app.button if b.label == '分析側視 →').click().run()
         self.assertTrue(app.session_state['profile']['need_card'])
         self.assertTrue(any('直立的標準卡片' in i.value for i in app.info))
         tag = str(app.session_state['input_key'][0])[:12]
@@ -436,7 +436,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertIn('卡片直立（高 8.6 cm）', page)
 
         # Removing the vertical profile photo restores the upload dropzone.
-        next(b for b in app.button if b.label == '刪除垂直平視照').click().run()
+        next(b for b in app.button if b.label == '刪除側視').click().run()
         self.assertNotIn('profile_photo', app.session_state)
         self.assertEqual(len(self.profile_box(app)), 1)
 
@@ -477,15 +477,15 @@ class StreamlitOfflineTests(unittest.TestCase):
         app = self.photo_app()
         self.assertFalse(app.expander)  # nothing a user needs is folded away
         self.assertEqual(len(self.side_box(app)), 1)
-        self.assertTrue(any('側面照用來量菜有多厚' in m.value and '整個盤子或碗都要入鏡' in m.value for m in app.markdown))
+        self.assertTrue(any('斜視照用來量菜有多厚' in m.value and '整個盤子或碗都要入鏡' in m.value for m in app.markdown))
         self.side_box(app)[0].set_value(('side.png', image_bytes(), 'image/png')).run()
         self.assertFalse(app.exception)
         self.assertEqual(app.session_state['side_photo']['name'], 'side.png')
         self.assertFalse(self.side_box(app))  # the thumbnail replaces the upload box
-        self.assertTrue(any('再看側面照' in c.value for c in app.caption))
+        self.assertTrue(any('再看斜視照' in c.value for c in app.caption))
         app.run()  # the upload box is gone; the photo stays
         self.assertEqual(app.session_state['side_photo']['name'], 'side.png')
-        next(b for b in app.button if b.label == '刪除側面照').click().run()
+        next(b for b in app.button if b.label == '刪除斜視').click().run()
         self.assertNotIn('side_photo', app.session_state)
         self.assertEqual(len(self.side_box(app)), 1)
 
@@ -506,7 +506,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertEqual(app.session_state['result']['items'][0]['display_name'], '白飯')
         self.assertTrue(app.session_state['side']['need_card'])  # no card found in it: waits for a drawn box
-        self.assertTrue(any('側面照裡的比例尺卡片' in i.value for i in app.info))
+        self.assertTrue(any('斜視照裡的比例尺卡片' in i.value for i in app.info))
         self.assertTrue(next(b for b in app.button if b.label == '用這四個角繼續 →').disabled)
         tag = str(app.session_state['input_key'][0])[:12]
         app.session_state['side_card_' + tag] = {'corners': [[60, 300], [420, 290], [470, 360], [20, 370]]}
@@ -516,8 +516,8 @@ class StreamlitOfflineTests(unittest.TestCase):
     HELD_UP = [[60, 420], [50, 100], [250, 100], [260, 410]]  # a card upright in the hand
     FLAT = [[100, 400], [100, 310], [235, 310], [235, 400]]  # one lying on the table, seen from 25 degrees up
 
-    def analysed_side(self, card, press='分析側面照 →', result=None, card_box=None, **answer):
-        """The page after 分析側面照 (or the button press names, after that) on a side photo where the finder sees card;
+    def analysed_side(self, card, press='分析斜視 →', result=None, card_box=None, **answer):
+        """The page after 分析斜視 (or the button press names, after that) on a side photo where the finder sees card;
         (app, the request to Gemini). result, card_box: what the top photo gave, instead of one rice dish."""
         app = self.photo_app()
         app.secrets['GEMINI_API_KEY'] = 'test-key'
@@ -532,7 +532,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         with patch('src.portion.card_locator.find_card', return_value=found), \
                 patch('src.detection.gemini_vision.gemini_clients', return_value=[]), \
                 patch('src.detection.gemini_vision.recognize_side_view', return_value=answer) as request:
-            for label in dict.fromkeys(['分析側面照 →', press]):
+            for label in dict.fromkeys(['分析斜視 →', press]):
                 next(b for b in app.button if b.label == label).click().run()
         self.assertFalse(app.exception)
         return app, request
@@ -565,18 +565,18 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertFalse(app.error)
         page = self.page_text(app)
         self.assertIn('已量厚度', page)
-        self.assertRegex(page, r'側面照：相機仰角約 2\d°.*角度從盤子算出（直徑約 2\d cm） · 比例尺卡片已自動偵測，已在送出前塗掉')
-        self.assertIn('只用俯視照', page)  # the table of what was measured, thin foods too
+        self.assertRegex(page, r'斜視：相機仰角約 2\d°.*角度從盤子算出（直徑約 2\d cm） · 比例尺卡片已自動偵測，已在送出前塗掉')
+        self.assertIn('只用俯視', page)  # the table of what was measured, thin foods too
         self.assertIn('flat', [i['shape'] for i in top['result']['items']])
         self.assertEqual(len(re.findall(r'<td>厚 <b', page)), len(top['result']['items']))
-        self.assertTrue([b for b in app.button if b.label == '刪除側面照'])
+        self.assertTrue([b for b in app.button if b.label == '刪除斜視'])
 
     def test_a_dish_that_leans_on_another_says_why_it_is_not_measured(self):
         top, answer = self.plate_photos()
         thin = next(i['detection_id'] for i in top['result']['items'] if i['shape'] == 'flat')
         answer['boxes'][thin]['on_food'] = True
         page = self.page_text(self.analysed_side(self.HELD_UP, **top, **answer)[0])
-        self.assertEqual(page.count('白飯 · 這道菜疊在或靠在別的菜上，側面照量不出它自己的厚度，仍用單張照片估'), 1)
+        self.assertEqual(page.count('白飯 · 這道菜疊在或靠在別的菜上，斜視照量不出它自己的厚度，仍用單張照片估'), 1)
         self.assertEqual(len(re.findall(r'<td>厚 <b', page)), len(top['result']['items']) - 1)
 
     def test_a_bowl_is_measured_by_its_own_rim(self):
@@ -600,7 +600,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertRegex(page, r'<td>碗深 <b')
         app, _ = self.analysed_side(self.HELD_UP, **top, boxes={'G1': {**seen, 'rim': None}}, **answer)
         self.assertTrue(any('整個盤子或碗都要入鏡' in e.value for e in app.error))
-        self.assertTrue([b for b in app.button if b.label == '刪除並換一張側面照'])
+        self.assertTrue([b for b in app.button if b.label == '刪除並換一張斜視照'])
 
     def test_side_photo_without_a_card_is_sent_only_when_said_so(self):
         top, answer = self.plate_photos()
@@ -626,7 +626,7 @@ class StreamlitOfflineTests(unittest.TestCase):
             with self.subTest(words=words):
                 app, _ = self.analysed_side(self.HELD_UP, **top, **{**answer, **changed})
                 self.assertTrue(any(words in e.value for e in app.error))
-                self.assertTrue([b for b in app.button if b.label == '刪除並換一張側面照'])
+                self.assertTrue([b for b in app.button if b.label == '刪除並換一張斜視照'])
                 self.assertFalse([b for b in app.button if b.label == '再分析一次 →'])  # it would answer the same
                 self.assertNotIn('已量厚度', self.page_text(app))
         app, _ = self.analysed_side(self.FLAT, **top, **{**answer, 'plate': None})  # then a flat card has to do
@@ -640,7 +640,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertTrue(any('平放在桌上' in e.value and '拿在手上' in e.value for e in app.error))
         self.assertFalse(any('沒有自動找到' in i.value for i in app.info))
         self.assertFalse([b for b in app.button if b.label == '用這四個角繼續 →'])
-        self.assertTrue([b for b in app.button if b.label == '刪除並換一張側面照'])
+        self.assertTrue([b for b in app.button if b.label == '刪除並換一張斜視照'])
 
     def test_flat_card_with_its_short_side_to_the_camera_is_measured(self):
         """Seen from 25 degrees up, the card lying lengthwise away from the camera."""
@@ -649,7 +649,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         request.assert_called_once()
         self.assertFalse(app.error)
         self.assertAlmostEqual(app.session_state['side']['geometry']['elevation_deg'], 25, delta=1)
-        self.assertTrue([b for b in app.button if b.label == '刪除側面照'])
+        self.assertTrue([b for b in app.button if b.label == '刪除斜視'])
 
     def test_tools_are_buttons_under_the_photo(self):
         app = self.photo_app()
