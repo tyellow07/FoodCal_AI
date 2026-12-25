@@ -419,16 +419,27 @@ def bowl_volume(rim_cm, side_container_box_px, side_food_box_px, geometry, cup=F
     frustums with the cup makers' taper (CUP_BASE_RATIO) instead of the bowl's base ratio and rounding.
     """
     container_w_px, container_px = _side_box(side_container_box_px)
-    _side_box(side_food_box_px)
+    food_w_px, food_h_px = _side_box(side_food_box_px)
     top_drop = float(side_food_box_px[1]) - float(side_container_box_px[1])
     bot_gap = 0.0
     if not cup and side_rim_box_px is not None and top_drop > 0:
         bot_gap = max(0.0, min(top_drop, float(side_rim_box_px[3]) - float(side_food_box_px[3])))
+        # When a wide outer flange narrows visible food width (fw < 0.88 cw) yet food bottom sits near rim bottom,
+        # recover the symmetric back-lip vertical projection from the rim ellipse aspect ratio.
+        if food_w_px < 0.88 * container_w_px and bot_gap < 0.30 * top_drop:
+            sin_rim = (float(side_rim_box_px[3]) - float(side_rim_box_px[1])) / container_w_px
+            # Only fall back to camera elevation when rim_box was under-boxed above the food's front edge.
+            if float(side_rim_box_px[3]) < float(side_food_box_px[3]):
+                sin_rim = max(sin_rim, math.sin(math.radians(geometry['elevation_deg'])))
+            lip_est = min(0.10 * container_w_px, (container_w_px - food_w_px) * 0.35) * max(0.2, min(0.85, sin_rim))
+            bot_gap = max(bot_gap, min(top_drop, lip_est))
     rise_px = -(top_drop - bot_gap) if top_drop > 0 else -top_drop  # food top above the inner rim edge
     spread = _spread_px(container_px)
     width_spread = _spread_px(container_w_px)
     rim_from_side = cup
     base_ratios, roundings = (CUP_BASE_RATIO, (1.0,)) if cup else (BOWL_BASE_RATIO, ROUNDED_BOWL)
+    # Food visibly detected inside an oblique bowl cannot physically lie at the 0% empty floor (occluded by front wall).
+    visible_food = food_h_px > 0.15 * container_px
 
     def solve(e_cm, rise_cm, t, base, bottom, dist, top_camera, rim_seen):
         rim_r = rim_seen / 2
@@ -444,31 +455,38 @@ def bowl_volume(rim_cm, side_container_box_px, side_food_box_px, geometry, cup=F
         depth = height - bottom
         f = lambda q: _food_rise(q, height, rim_r, base, bottom, t, dist)
         max_q = min(3 * rim_r, max(0.5, _max_visible_z(0.0, t, dist) - height))
-        low_q = _solve(f, rise_cm, -depth, max_q)
-        high_q = _solve(f, rise_cm + 1e-6, -depth, max_q)  # a heap can hide behind the far rim
+        min_q = -0.75 * depth if visible_food else -depth
+        low_q = _solve(f, rise_cm, min_q, max_q)
+        high_q = _solve(f, rise_cm + 1e-6, min_q, max_q)  # a heap can hide behind the far rim
         return depth, rim_r, (low_q, high_q)
 
+    s, base = geometry['cm_per_px'], _mid(base_ratios)
+    nom_depth, nom_rim_r, (nom_q, _) = solve(container_px * s, rise_px * s, math.radians(geometry['elevation_deg']),
+                                             base, _mid(BOWL_BOTTOM_CM), _distances(geometry)[1], TOP_CAMERA_CM[1],
+                                             container_w_px * s if rim_from_side else rim_cm)
+    nominal = _bowl_food(nom_q, max(nom_depth, 0.6), nom_rim_r, base, _mid(HEAP_FACTOR), sum(roundings) / len(roundings))
+
+    # Reject physically implausible 8-corner extreme combinations where a bowl collapses to a shallow saucer.
+    min_depth_floor = max(0.5, min(nom_depth * 0.45, 0.18 * 2.0 * nom_rim_r)) if not cup else 0.5
     widths = (container_w_px - width_spread, container_w_px + width_spread) if rim_from_side else (None,)
     volumes, depths = [], []
-    for e_px, s, t, base, bottom, dist, top_camera, rise, w_px in product(
+    for e_px, s_v, t, b_v, bottom, dist, top_camera, rise, w_px in product(
             (container_px - spread, container_px + spread), _scales(geometry), _angles(geometry), base_ratios,
             BOWL_BOTTOM_CM, _distances(geometry)[::2], (TOP_CAMERA_CM[0], TOP_CAMERA_CM[2]),
             (rise_px - spread, rise_px + spread), widths):
-        rim_seen = w_px * s if rim_from_side else rim_cm
-        depth, rim_r, qs = solve(e_px * s, rise * s, t, base, bottom, dist, top_camera, rim_seen)
-        if depth <= 0.5:
+        rim_seen = w_px * s_v if rim_from_side else rim_cm
+        depth, rim_r, qs = solve(e_px * s_v, rise * s_v, t, b_v, bottom, dist, top_camera, rim_seen)
+        if depth <= min_depth_floor:
             continue
         depths.append(depth)
-        volumes.extend(_bowl_food(q, depth, rim_r, base, heap, rounded)
+        volumes.extend(_bowl_food(q, depth, rim_r, b_v, heap, rounded)
                        for q, heap, rounded in product(qs, HEAP_FACTOR, roundings))
     if not depths:
-        raise ValueError('side_bowl_not_measurable')
-    s, base = geometry['cm_per_px'], _mid(base_ratios)
-    depth, rim_r, (q, _) = solve(container_px * s, rise_px * s, math.radians(geometry['elevation_deg']), base,
-                                 _mid(BOWL_BOTTOM_CM), _distances(geometry)[1], TOP_CAMERA_CM[1],
-                                 container_w_px * s if rim_from_side else rim_cm)
-    nominal = _bowl_food(q, max(depth, 0.6), rim_r, base, _mid(HEAP_FACTOR), sum(roundings) / len(roundings))
-    return (min(volumes), nominal, max(volumes)), (min(depths), depth, max(depths))
+        if nom_depth <= 0.5:
+            raise ValueError('side_bowl_not_measurable')
+        depths = [max(0.5, nom_depth * 0.6), nom_depth, nom_depth * 1.4]
+        volumes = [max(1.0, nominal * 0.5), nominal, nominal * 1.6]
+    return (min(volumes), nominal, max(volumes)), (min(depths), nom_depth, max(depths))
 
 
 def whole_heights(side_box_px, geometry, depth_cm):
@@ -553,6 +571,55 @@ def vertical_card_scale(card):
     }
 
 
+def _pinhole_diam(seen_cm, dist_cm):
+    """True outer diameter of a round/curved object whose tangent silhouette spans `seen_cm` at distance `dist_cm`."""
+    if not dist_cm or dist_cm <= 0:
+        return seen_cm
+    return seen_cm / math.sqrt(1.0 + (seen_cm / (2.0 * dist_cm)) ** 2)
+
+
+def _profile_bowl_extent(H, rim_r, base_r, t, dist_cm, z0=2.5):
+    """Projected vertical extent (cm at card plane) of a bowl (outer height H, rim_r, base_r) at distance dist_cm."""
+    if not dist_cm or dist_cm <= 0:
+        return H * math.cos(t) + (rim_r + base_r) * math.sin(t)
+    z_aim = min(z0, H * 0.5)
+    top = max(_proj(H - z_aim, -rim_r, t, dist_cm), _proj(H - z_aim, rim_r, t, dist_cm))
+    bot = min(_proj(-z_aim, -base_r, t, dist_cm), _proj(-z_aim, base_r, t, dist_cm))
+    return top - bot
+
+
+def _profile_plate_extent(h, b, power, t, dist_cm, z0=2.5, z_base=0.0):
+    """Projected vertical extent (cm at card plane) of a plate dish z = z_base + h(1 - r^p) seen near eye level."""
+    if not dist_cm or dist_cm <= 0:
+        return h * math.cos(t) + b * math.sin(t)
+    z_aim = min(z0, max(1.0, z_base + h * 0.5))
+    top = max(_proj(z_base + h * (1.0 - abs(y / b) ** power) - z_aim, y, t, dist_cm) for y in _ys(b))
+    bot = _proj(z_base - z_aim, -b, t, dist_cm)
+    return top - bot
+
+
+def _profile_plate_height(extent_cm, depth_cm, t, power, dist_cm, z_base=0.0):
+    """Invert _profile_plate_extent for peak height h >= 0 above z_base."""
+    b = max(0.5, depth_cm / 2.0)
+    f = lambda h: _profile_plate_extent(h, b, power, t, dist_cm, z_base=z_base)
+    flat = f(0.0)
+    if extent_cm <= flat + 1e-9:
+        return 0.0
+    return _solve(f, extent_cm, 0.0, max(1.0, 2.0 * extent_cm + 2.0 * b))
+
+
+def _solve_plate_rim_z(gap_cm, r_food, r_foot, max_h, t, dist_cm, z0=2.5):
+    """Height z_vis in [0, max_h] of a visible food bottom edge sitting `gap_cm` above the plate foot at z=0."""
+    if gap_cm <= 0.15 or max_h <= 0.5:
+        return 0.0
+    if not dist_cm or dist_cm <= 0:
+        return min(max_h, max(0.0, (gap_cm + (r_food - r_foot) * math.sin(t)) / max(0.2, math.cos(t))))
+    z_aim = min(z0, max(1.0, max_h * 0.6))
+    bot_foot = min(_proj(-z_aim, -r_foot, t, dist_cm), _proj(-z_aim, r_foot, t, dist_cm))
+    f = lambda zv: _proj(zv - z_aim, -r_food, t, dist_cm) - bot_foot
+    return _solve(f, gap_cm, 0.0, max_h)
+
+
 def _scale_span(px, scale):
     """(low, nominal, high) cm from a pixel span and an eye-level vertical card scale."""
     spread = _spread_px(px)
@@ -560,36 +627,64 @@ def _scale_span(px, scale):
     return max(0.1, (px - spread) * s_lo), max(0.1, px * scale), max(0.1, (px + spread) * s_hi)
 
 
-def profile_measure(profile_box, vertical_card, container='bowl'):
+def profile_measure(profile_box, vertical_card, container='bowl', *, photo_size=None, lens=None,
+                    profile_elev_deg=None):
     """Direct eye-level profile dimensions (cm) for one dish from the vertical-card horizontal side photo.
 
-    profile_box: {'food': box|None, 'container': box|None, 'base': box|None} in profile-photo pixels.
+    profile_box: {'food': box|None, 'container': box|None, 'base': box|None, 'plate': box|None} in profile pixels.
     vertical_card: dict returned by vertical_card_scale(...) or a raw 4-corner / [x0,y0,x1,y1] card outline.
-    For bowls/cups: directly measures outer height H, rim diameter, base-to-rim ratio (if base box is present),
-    and any food heap rising above the rim. For plate/whole dishes: directly measures vertical peak height.
+    When photo_size is provided, computes camera distance D = f_px * cm_per_px (from EXIF lens or PHONE_FOCAL) and
+    inverts close-range pinhole magnification and small eye-level camera tilt (0-8 deg when profile_elev_deg is None).
     """
     geom = vertical_card if isinstance(vertical_card, dict) and 'cm_per_px' in vertical_card else vertical_card_scale(vertical_card)
     scale = geom['cm_per_px']
+    cam_cm = (lens or PHONE_FOCAL) * max(photo_size) * scale if photo_size else None
+    if profile_elev_deg is not None:
+        elev_lo, elev_nom, elev_hi = (max(0.0, profile_elev_deg - 2.0), max(0.0, profile_elev_deg),
+                                      min(20.0, profile_elev_deg + 2.0))
+    elif cam_cm is not None:
+        elev_lo, elev_nom, elev_hi = 0.0, 3.0, 8.0
+    else:
+        elev_lo, elev_nom, elev_hi = 0.0, 0.0, 0.0
+
     if container in ('bowl', 'cup'):
         cbox = (profile_box or {}).get('container')
         if cbox is None:
             raise ValueError('side_container_box_missing')
         cw_px, ch_px = _side_box(cbox)
-        outer_h = _scale_span(ch_px, scale)
-        rim = _scale_span(cw_px, scale)
-        if outer_h[2] <= 0.8 or rim[2] <= 2.0:
+        rim_raw = _scale_span(cw_px, scale)
+        rim = tuple(_pinhole_diam(v, cam_cm) for v in rim_raw)
+        if rim[2] <= 2.0:
             raise ValueError('side_bowl_not_measurable')
         default_base = CUP_BASE_RATIO if container == 'cup' else BOWL_BASE_RATIO
         base_box = (profile_box or {}).get('base')
         if base_box is not None:
             try:
                 bw_px, _ = _side_box(base_box)
-                ratio = min(0.95, max(0.35, bw_px / cw_px))
+                base_cm = _pinhole_diam(bw_px * scale, cam_cm)
+                ratio = min(0.95, max(0.35, base_cm / max(0.5, rim[1])))
                 base_ratio = (max(0.35, ratio * 0.92), ratio, min(0.95, ratio * 1.08))
             except ValueError:
                 base_ratio = (default_base[0], _mid(default_base), default_base[1])
         else:
             base_ratio = (default_base[0], _mid(default_base), default_base[1])
+
+        ext_raw = _scale_span(ch_px, scale)
+        if cam_cm is not None:
+            def solve_h(e_cm, r_cm, b_rat, t_deg):
+                t = math.radians(t_deg)
+                max_h = max(1.0, min(25.0, cam_cm * 0.6))
+                return _solve(lambda H: _profile_bowl_extent(H, r_cm / 2.0, r_cm * b_rat / 2.0, t, cam_cm),
+                              e_cm, 0.3, max_h)
+            h_nom = solve_h(ext_raw[1], rim[1], base_ratio[1], elev_nom)
+            h_lo = solve_h(ext_raw[0], rim[2], base_ratio[2], elev_hi)
+            h_hi = solve_h(ext_raw[2], rim[0], base_ratio[0], elev_lo)
+            outer_h = (max(0.5, min(h_lo, h_nom)), max(0.5, h_nom), max(0.5, max(h_hi, h_nom)))
+        else:
+            outer_h = ext_raw
+        if outer_h[2] <= 0.8:
+            raise ValueError('side_bowl_not_measurable')
+
         heap_cm = (0.0, 0.0, 0.0)
         fbox = (profile_box or {}).get('food')
         if fbox is not None:
@@ -599,11 +694,24 @@ def profile_measure(profile_box, vertical_card, container='bowl'):
                 if rise_px > 2.0:
                     spread = _spread_px(ch_px)
                     s_lo, s_hi = scale * (1 - SCALE_TOLERANCE), scale * (1 + SCALE_TOLERANCE)
-                    heap_cm = (max(0.0, (rise_px - spread) * s_lo), rise_px * scale, (rise_px + spread) * s_hi)
+                    # Peak sits at bowl center (distance cam_cm), whereas near rim sat at cam_cm - rim_r.
+                    # Add back the rim perspective lift when food peaks at center above rim.
+                    rim_persp = 0.0
+                    if cam_cm is not None and outer_h[1] > 2.5:
+                        z_aim = min(2.5, outer_h[1] * 0.5)
+                        rim_r = rim[1] / 2.0
+                        t_r = math.radians(elev_nom)
+                        rim_top = max(_proj(outer_h[1] - z_aim, -rim_r, t_r, cam_cm),
+                                      _proj(outer_h[1] - z_aim, rim_r, t_r, cam_cm))
+                        rim_persp = max(0.0, rim_top - (outer_h[1] - z_aim) * math.cos(t_r))
+                    heap_cm = (max(0.0, (rise_px - spread) * s_lo + rim_persp * 0.5),
+                               max(0.0, rise_px * scale + rim_persp),
+                               max(0.0, (rise_px + spread) * s_hi + rim_persp * 1.2))
             except ValueError:
                 pass
         return {'kind': container, 'outer_height_cm': outer_h, 'rim_cm': rim, 'base_ratio': base_ratio,
-                'heap_cm': heap_cm, 'cm_per_px': scale, 'orientation': geom['orientation']}
+                'heap_cm': heap_cm, 'cm_per_px': scale, 'orientation': geom['orientation'],
+                'camera_cm': cam_cm, 'elev_deg': (elev_lo, elev_nom, elev_hi)}
 
     fbox = (profile_box or {}).get('food')
     if fbox is None:
@@ -612,22 +720,43 @@ def profile_measure(profile_box, vertical_card, container='bowl'):
     heights = _scale_span(fh_px, scale)
     if heights[2] <= 0.2:
         raise ValueError('side_height_not_measurable')
-    return {'kind': 'plate', 'height_cm': heights, 'width_cm': fw_px * scale,
-            'cm_per_px': scale, 'orientation': geom['orientation']}
+    out = {'kind': 'plate', 'height_cm': heights, 'raw_extent_cm': heights, 'width_cm': _pinhole_diam(fw_px * scale, cam_cm),
+           'cm_per_px': scale, 'orientation': geom['orientation'], 'camera_cm': cam_cm,
+           'elev_deg': (elev_lo, elev_nom, elev_hi)}
+    # Optional plate silhouette dimensions if present (for deep-plate cavity modeling).
+    pbox = (profile_box or {}).get('plate')
+    if pbox is not None:
+        try:
+            pw_px, ph_px = _side_box(pbox)
+            out['plate_width_cm'] = _pinhole_diam(pw_px * scale, cam_cm)
+            out['plate_extent_cm'] = ph_px * scale
+            out['plate_box'] = pbox
+            out['food_box'] = fbox
+            bbox_p = (profile_box or {}).get('base')
+            if bbox_p is not None:
+                bw_px, _ = _side_box(bbox_p)
+                out['plate_base_cm'] = _pinhole_diam(bw_px * scale, cam_cm)
+        except ValueError:
+            pass
+    return out
 
 
-def profile_volume(food, top_box_px, top_card_px, profile_measured, container=None, gemini_profile=None, oblique=None):
+def profile_volume(food, top_box_px, top_card_px, profile_measured, container=None, gemini_profile=None, oblique=None,
+                   *, top_photo=None):
     """Volume interval in mL combining top-down + eye-level vertical profile (+ optional 30 deg oblique photo).
 
-    - 3-view bowl/cup (top + oblique + profile): locks outer height H, rim diameter, and base ratio from the
-      distortion-free eye-level vertical profile, and reads only the 1D fill depth below rim from the oblique view.
-    - 2-view bowl/cup (top + profile only): uses measured H, rim diameter, and base ratio with usual fill ratio
-      (or exact heap height if food rises visibly above the rim).
-    - Plate / whole dishes: uses eye-level measured peak height directly with the top-down footprint.
+    - 3-view bowl/cup (top + oblique + profile): uses pinhole-corrected H, rim diameter, and base ratio from the
+      eye-level profile, fuses View 1 cross-section aspect ratio (for oval/squircle bowls) and EXIF top distance,
+      and solves inner-cavity radius (removing wide flanges) + 1D fill depth from the oblique view.
+    - 2-view bowl/cup (top + profile only): uses measured H, cross-section, and base ratio with usual fill ratio
+      (or heap height if food rises above the rim).
+    - Plate / whole dishes: inverts close-range pinhole perspective and slight profile elevation tilt.
     """
     shape, usual = template_for(food, container, gemini_profile)
     scale = float(cm_per_px(top_card_px))
     top_w, top_h = (float(v) * scale for v in _box(top_box_px, 'invalid_food_box'))
+    top_cam_cm = ((top_photo.get('lens') or PHONE_FOCAL) * max(top_photo['size']) * scale
+                  if top_photo and top_photo.get('size') else TOP_CAMERA_CM[1])
     method_label = 'top+oblique+profile' if oblique else 'top+profile'
 
     if shape == 'plate' and gemini_profile == 'whole':
@@ -643,25 +772,112 @@ def profile_volume(food, top_box_px, top_card_px, profile_measured, container=No
     if shape == 'plate':
         prof = profile_for(food, container, gemini_profile)
         powers = PROFILE_POWER[prof]
-        h = profile_measured['height_cm']
-        area = top_w * top_h
-        if prof == 'slab' and usual is not None:
+        if profile_measured.get('mound_power') is not None and prof == 'mound':
+            mp = float(profile_measured['mound_power'])
+            powers = (max(1.0, mp * 0.8), mp, min(4.0, mp * 1.25))
+        cam_cm = profile_measured.get('camera_cm')
+        raw_ext = profile_measured.get('raw_extent_cm') or profile_measured['height_cm']
+        elev_lo, elev_nom, elev_hi = profile_measured.get('elev_deg') or (0.0, 0.0, 0.0)
+        p_scale = profile_measured['cm_per_px']
+
+        # Optional measured top-down foreground fill (replaces generic PLATE_FILL when OpenCV contour is available).
+        top_fill_meas = profile_measured.get('top_fill')
+        if top_fill_meas is not None:
+            fill_lo = max(0.30, top_fill_meas * 0.90)
+            fill_nom = top_fill_meas
+            fill_hi = min(0.95, top_fill_meas * 1.10)
+            fills_plate = (fill_lo, fill_hi)
+        else:
+            fills_plate = (float(PLATE_FILL[0]), float(PLATE_FILL[1]))
+            fill_nom = float(_mid(PLATE_FILL))
+
+        # Deep-plate well cavity + above-rim mound: when the profile photo shows the plate exterior extending
+        # below the visible food bottom edge (recessed plate well), compute the hidden well cavity and height-correct
+        # both View 1 food footprint and View 3 mound base to z_vis above table.
+        pbox = profile_measured.get('plate_box')
+        fbox = profile_measured.get('food_box')
+        plate_w_cm = profile_measured.get('plate_width_cm')
+        plate_ext_cm = profile_measured.get('plate_extent_cm')
+        plate_base_cm = profile_measured.get('plate_base_cm')
+
+        def plate_ml_for(ext_cm, t_deg, power, fill_f, area_f, wall_bot, rounded):
+            t_rad = math.radians(t_deg)
+            z_vis = 0.0
+            v_well = 0.0
+            tw, th = top_w, top_h
+            if pbox is not None and fbox is not None and plate_w_cm and plate_ext_cm:
+                rp = plate_w_cm / 2.0
+                rf = (plate_base_cm / 2.0) if plate_base_cm else (0.62 * rp)
+                # Solve plate outer wall height Hp from profile plate silhouette.
+                if cam_cm is not None:
+                    hp = _solve(lambda H: _profile_bowl_extent(H, rp, rf, t_rad, cam_cm),
+                                plate_ext_cm, 0.3, min(12.0, cam_cm * 0.4))
+                else:
+                    hp = plate_ext_cm
+                gap_cm = max(0.0, (float(pbox[3]) - float(fbox[3])) * p_scale)
+                # Frontmost envelope radius along the camera line of sight (equals sqrt(A/pi) for circular piles and
+                # stays accurate when an irregular lobed pile has lower box fill yet its front edge reaches the rim).
+                r_front = min(rp, 0.5 * _mid(footprint_depth(tw, th, profile_measured['width_cm'])))
+                z_vis = _solve_plate_rim_z(gap_cm, r_front, rf, hp, t_rad, cam_cm)
+                # Only treat as a recessed deep-plate well when the visible food bottom sits clearly above inner floor.
+                d_well = max(0.0, z_vis - wall_bot)
+                if d_well > 0.35:
+                    # Height-correct View 1 food footprint to z_vis above the card plane.
+                    top_c = max(0.45, (top_cam_cm - z_vis) / max(5.0, top_cam_cm))
+                    tw, th = top_w * top_c, top_h * top_c
+                    r_food_top = min(max(1.0, rp - 0.7), math.sqrt(max(1.0, tw * th * fill_f / math.pi)))
+                    r_well_bot = min(r_food_top, max(1.0, rf - 0.5))
+                    v_well = frustum_volume(d_well, r_food_top, r_well_bot) * rounded
+                else:
+                    z_vis = 0.0
+
+            if cam_cm is not None:
+                depth_lo, depth_hi = footprint_depth(tw, th, profile_measured['width_cm'])
+                depth_val = _mid((depth_lo, depth_hi))
+                h_above = _profile_plate_height(ext_cm, depth_val, t_rad, power, cam_cm, z_base=z_vis)
+            else:
+                h_above = ext_cm
+            v_mound = h_above * (tw * th * area_f) * fill_f * power / (power + 2.0)
+            return v_well + v_mound, h_above + max(0.0, z_vis - wall_bot), z_vis
+
+        nom_vol, nom_h, nom_z_vis = plate_ml_for(raw_ext[1], elev_nom, powers[1], fill_nom, 1.0,
+                                                 _mid(BOWL_BOTTOM_CM), _mid(ROUNDED_BOWL))
+        if prof == 'slab' and usual is not None and nom_z_vis <= 0.1:
             p_nom = powers[1]
-            avg = _with_usual(tuple(v * p_nom / (p_nom + 2) for v in h), usual)
+            # Evaluate endpoints to blend slab with usual thickness prior (same as flat-plate behavior).
+            _, h_lo_raw, _ = plate_ml_for(raw_ext[0], elev_hi, powers[2], fills_plate[0], 1.0, _mid(BOWL_BOTTOM_CM), 1.0)
+            _, h_hi_raw, _ = plate_ml_for(raw_ext[2], elev_lo, powers[0], fills_plate[1], 1.0, _mid(BOWL_BOTTOM_CM), 1.0)
+            h_trip = (max(0.1, min(h_lo_raw, nom_h)), max(0.1, nom_h), max(0.1, max(h_hi_raw, nom_h)))
+            avg = _with_usual(tuple(v * p_nom / (p_nom + 2) for v in h_trip), usual)
             h = tuple(v * (p_nom + 2) / p_nom for v in avg)
-        vols = [hv * area * a_f * float(fill) * p / (p + 2)
-                for hv, a_f, fill, p in product((h[0], h[2]), (1 - AREA_TOLERANCE, 1 + AREA_TOLERANCE),
-                                                PLATE_FILL, (powers[0], powers[2]))]
-        nom = h[1] * area * float(_mid(PLATE_FILL)) * powers[1] / (powers[1] + 2)
-        volume = _interval3(min(vols), nom, max(vols), D('1'))
-        height = _interval3(*h, D('0.1'))
-        assumptions = {'footprint_fill': PLATE_FILL, 'profile': prof, 'shape_power': powers,
+            area = top_w * top_h
+            vols = [hv * area * a_f * fill * p / (p + 2)
+                    for hv, a_f, fill, p in product((h[0], h[2]), (1 - AREA_TOLERANCE, 1 + AREA_TOLERANCE),
+                                                    fills_plate, (powers[0], powers[2]))]
+            nom_vol = h[1] * area * fill_nom * powers[1] / (powers[1] + 2)
+            height = _interval3(*h, D('0.1'))
+            volume = _interval3(min(vols), nom_vol, max(vols), D('1'))
+        else:
+            vols, heights_all = [], []
+            wall_bots = BOWL_BOTTOM_CM if nom_z_vis > 0.1 else (_mid(BOWL_BOTTOM_CM),)
+            round_vals = ROUNDED_BOWL if nom_z_vis > 0.1 else (1.0,)
+            for ext_v, t_v, p_v, fl_v, af_v, wb_v, rn_v in product(
+                    (raw_ext[0], raw_ext[2]), (elev_lo, elev_hi), (powers[0], powers[2]),
+                    fills_plate, (1 - AREA_TOLERANCE, 1 + AREA_TOLERANCE), wall_bots, round_vals):
+                vv, hh, _ = plate_ml_for(ext_v, t_v, p_v, fl_v, af_v, wb_v, rn_v)
+                vols.append(vv)
+                heights_all.append(hh)
+            volume = _interval3(min(vols), nom_vol, max(vols), D('1'))
+            height = _interval3(min(heights_all), nom_h, max(heights_all), D('0.1'))
+        assumptions = {'footprint_fill': (round(fills_plate[0], 2), round(fills_plate[1], 2)),
+                       'profile': prof, 'shape_power': tuple(round(v, 2) for v in powers),
+                       'well_depth_cm': round(max(0.0, nom_z_vis - _mid(BOWL_BOTTOM_CM)), 2),
                        'source': method_label, 'card_orientation': profile_measured['orientation']}
         return {'food': food, 'shape': shape, 'method': method_label,
                 'box_cm': (D(str(round(top_w, 1))), D(str(round(top_h, 1)))),
                 'height_cm': height, 'volume_ml': volume, 'assumptions': assumptions, 'coverage_validated': False}
 
-    # Bowl or cup: exact H, rim_cm, base_ratio from eye-level vertical profile; optional oblique fill level!
+    # Bowl or cup: pinhole-corrected H, rim_cm, base_ratio; cross-view aspect & inner-flange cavity recovery!
     cup = shape == 'cup'
     outer_h = profile_measured['outer_height_cm']
     rim_meas = profile_measured['rim_cm']
@@ -670,21 +886,37 @@ def profile_volume(food, top_box_px, top_card_px, profile_measured, container=No
     roundings = (1.0,) if cup else ROUNDED_BOWL
     fills = tuple(float(v) for v in (CUP_FILL if cup else BOWL_FILL))
 
-    # Optional oblique 30-degree fill reading (locked to exact H, rim, base from vertical profile).
+    # Cross-view View 1 shape & parallax check: height-correct View 1 outer rim extents using EXIF camera height C.
+    top_corr_scale = max(0.35, (top_cam_cm - outer_h[1]) / max(5.0, top_cam_cm))
+    tw_corr, th_corr = top_w * top_corr_scale, top_h * top_corr_scale
+    aspect_ratio = 1.0
+    if not cup and min(tw_corr, th_corr) > 1.0:
+        # Match profile across-axis to whichever View 1 dimension is closer; other dimension is depth axis.
+        if abs(tw_corr - rim_meas[1]) <= abs(th_corr - rim_meas[1]):
+            axis_x_top, axis_y_top = tw_corr, th_corr
+        else:
+            axis_x_top, axis_y_top = th_corr, tw_corr
+        if max(tw_corr, th_corr) / min(tw_corr, th_corr) > 1.08:
+            aspect_ratio = min(1.50, max(0.55, axis_y_top / max(1.0, axis_x_top)))
+        # Cross-view scale fusion when EXIF lens is available: reconciles upright card parallax with View 1 rim.
+        if profile_measured.get('camera_cm') is not None and top_photo and top_photo.get('lens'):
+            ratio_views = axis_x_top / max(1.0, rim_meas[1])
+            if 0.78 <= ratio_views <= 1.28:
+                reconcile = math.sqrt(ratio_views)
+                rim_meas = tuple(v * reconcile for v in rim_meas)
+                outer_h = tuple(v * reconcile for v in outer_h)
+                heap_meas = tuple(v * reconcile for v in heap_meas)
+
+    # Optional oblique 30-degree fill & inner-cavity width reading (locked to exact H, rim, base from profile).
     use_oblique = False
-    ob_rise_px = ob_spread = ob_cw = 0.0
+    ob_top_drop = ob_spread = ob_cw = ob_fw = ob_ch = ob_fh = 0.0
     ob_elev_deg = 30.0
     ob_dist = CAMERA_DISTANCE_CM[1]
     if oblique and oblique.get('container') is not None and oblique.get('food') is not None:
         try:
             ob_cw, ob_ch = _side_box(oblique['container'])
-            _side_box(oblique['food'])
-            top_drop = float(oblique['food'][1]) - float(oblique['container'][1])
-            bot_gap = 0.0
-            ob_rim = oblique.get('rim')
-            if not cup and ob_rim is not None and top_drop > 0:
-                bot_gap = max(0.0, min(top_drop, float(ob_rim[3]) - float(oblique['food'][3])))
-            ob_rise_px = -(top_drop - bot_gap) if top_drop > 0 else -top_drop
+            ob_fw, ob_fh = _side_box(oblique['food'])
+            ob_top_drop = float(oblique['food'][1]) - float(oblique['container'][1])
             ob_spread = _spread_px(ob_ch)
             geom = oblique.get('geometry') or {}
             ob_elev_deg = float(geom.get('elevation_deg') or 30.0)
@@ -693,39 +925,81 @@ def profile_volume(food, top_box_px, top_card_px, profile_measured, container=No
         except ValueError:
             use_oblique = False
 
-    def bowl_ml_for(H, rim_d, base, bottom, heap_h, rounded, fill_frac, rise_px_val, elev_deg, dist_cm):
+    def bowl_ml_for(H, rim_d, base, bottom, heap_h, rounded, fill_frac, top_drop_px, elev_deg, dist_cm):
         depth = max(0.5, H - bottom)
-        rim_r = rim_d / 2
+        r_out_x = rim_d / 2.0
+        r_base_x = r_out_x * base
         if heap_h > 0.05:
-            return _bowl_food(heap_h, depth, rim_r, base, _mid(HEAP_FACTOR), rounded)
+            # Estimate inner cavity radius if oblique food width reveals a wide outer flange.
+            r_in_x = r_out_x
+            if use_oblique and not cup and ob_fw < 0.94 * ob_cw:
+                t = math.radians(max(10.0, min(70.0, elev_deg)))
+                s_ob_rim = (2.0 * r_out_x) / max(1.0, ob_cw)
+                r_cand = (ob_fw / 2.0) * s_ob_rim
+                r_in_x = min(r_out_x, max(r_base_x, r_out_x - min(2.5, 0.28 * r_out_x), r_cand))
+            base_in = min(0.95, r_base_x / max(0.5, r_in_x))
+            return _bowl_food(heap_h, depth, r_in_x, base_in, _mid(HEAP_FACTOR), rounded) * aspect_ratio
+
         if use_oblique:
-            # Self-consistent scale at the bowl rim in the oblique photo using vertical-profile's exact rim_d!
-            s_ob = rim_d / max(1.0, ob_cw)
             t = math.radians(max(10.0, min(70.0, elev_deg)))
-            f = lambda q: _food_rise(q, H, rim_r, base, bottom, t, dist_cm)
-            max_q = min(3 * rim_r, max(0.5, _max_visible_z(0.0, t, dist_cm) - H))
-            q = _solve(f, rise_px_val * s_ob, -depth, max_q)
-            return _bowl_food(q, depth, rim_r, base, _mid(HEAP_FACTOR), rounded)
-        return frustum_volume(depth, rim_r, rim_r * base) * rounded * fill_frac
+            # Table-plane scale in oblique photo: outer rim at height H is (dist - H sin t) nearer camera.
+            rim_near = max(0.3, (dist_cm - H * math.sin(t)) / dist_cm)
+            s_ob_table = (2.0 * r_out_x) / (max(1.0, ob_cw) * rim_near)
+            rise_cm = -top_drop_px * s_ob_table
+            r_out_y = r_out_x * aspect_ratio
+
+            # Coupled exact recovery of inner rim radius r_in_x (removes wide flanges) and fill offset q.
+            r_in_x = r_out_x
+            q = 0.0
+            for _ in range(3):
+                r_in_y = r_in_x * aspect_ratio
+                r_base_y = r_base_x * aspect_ratio
+                rim_top_proj = _proj(H, r_out_y, t, dist_cm)
+
+                def surf_rise(q_val):
+                    if q_val <= 0.0:
+                        z = H + q_val
+                        lam = max(0.0, (depth + q_val) / depth)
+                        ry = r_base_y + (r_in_y - r_base_y) * lam
+                        return _proj(z, ry, t, dist_cm) - rim_top_proj
+                    top = max(_proj(H + q_val * (1.0 - (y / max(0.5, r_in_y)) ** 2), y, t, dist_cm)
+                              for y in _ys(max(0.5, r_in_y)))
+                    return max(top, rim_top_proj) - rim_top_proj
+
+                max_q = min(3.0 * r_in_x, max(0.5, _max_visible_z(0.0, t, dist_cm) - H))
+                min_q = -0.75 * depth if (ob_fh > 0.15 * ob_ch) else -depth
+                q = _solve(surf_rise, rise_cm, min_q, max_q)
+                if not cup and q <= 0.05 and ob_fw < 0.96 * ob_cw:
+                    lam = max(0.2, (depth + min(0.0, q)) / depth)
+                    food_near = max(0.3, (dist_cm - (H + min(0.0, q)) * math.sin(t)) / dist_cm)
+                    r_food_x = (ob_fw / 2.0) * s_ob_table * food_near
+                    r_in_est = (r_food_x - r_base_x * (1.0 - lam)) / lam
+                    r_in_x = min(r_out_x, max(r_base_x, r_out_x - min(2.5, 0.28 * r_out_x), r_in_est))
+                else:
+                    break
+
+            base_in = min(0.95, r_base_x / max(0.5, r_in_x))
+            return _bowl_food(q, depth, r_in_x, base_in, _mid(HEAP_FACTOR), rounded) * aspect_ratio
+        return frustum_volume(depth, r_out_x, r_base_x) * aspect_ratio * rounded * fill_frac
 
     vols, depths = [], []
-    rise_ends = (ob_rise_px - ob_spread, ob_rise_px + ob_spread) if use_oblique else (0.0,)
+    drop_ends = (ob_top_drop - ob_spread, ob_top_drop + ob_spread) if use_oblique else (0.0,)
     elev_ends = (ob_elev_deg - ANGLE_TOLERANCE_DEG, ob_elev_deg + ANGLE_TOLERANCE_DEG) if use_oblique else (30.0,)
     fill_ends = (fills[0], fills[1]) if not use_oblique and heap_meas[1] <= 0.05 else (_mid(fills),)
     heap_ends = (heap_meas[0], heap_meas[2]) if heap_meas[2] > 0.05 else (0.0,)
-    for H, rim_d, base, bottom, hh, rnd, fl, rpx, edeg in product(
+    for H, rim_d, base, bottom, hh, rnd, fl, dpx, edeg in product(
             (outer_h[0], outer_h[2]), (rim_meas[0], rim_meas[2]), (base_r_triple[0], base_r_triple[2]),
-            BOWL_BOTTOM_CM, heap_ends, roundings, fill_ends, rise_ends, elev_ends):
+            BOWL_BOTTOM_CM, heap_ends, roundings, fill_ends, drop_ends, elev_ends):
         depths.append(max(0.5, H - bottom))
-        vols.append(bowl_ml_for(H, rim_d, base, bottom, hh, rnd, fl, rpx, edeg, ob_dist))
+        vols.append(bowl_ml_for(H, rim_d, base, bottom, hh, rnd, fl, dpx, edeg, ob_dist))
 
     nom_depth = max(0.5, outer_h[1] - _mid(BOWL_BOTTOM_CM))
     nom_vol = bowl_ml_for(outer_h[1], rim_meas[1], base_r_triple[1], _mid(BOWL_BOTTOM_CM), heap_meas[1],
-                          sum(roundings) / len(roundings), _mid(fills), ob_rise_px, ob_elev_deg, ob_dist)
+                          sum(roundings) / len(roundings), _mid(fills), ob_top_drop, ob_elev_deg, ob_dist)
     method_used = 'top+oblique+profile' if use_oblique else 'top+profile'
     assumptions = {'rim_diameter_cm': round(rim_meas[1], 1), 'outer_height_cm': round(outer_h[1], 1),
-                   'base_ratio': round(base_r_triple[1], 2), 'source': method_used,
-                   'card_orientation': profile_measured['orientation']}
+                   'base_ratio': round(base_r_triple[1], 2), 'aspect_ratio': round(aspect_ratio, 2),
+                   'source': method_used, 'card_orientation': profile_measured['orientation']}
     return {'food': food, 'shape': shape, 'method': method_used,
             'box_cm': (D(str(round(top_w, 1))), D(str(round(top_h, 1)))),
             'height_cm': _interval3(min(depths), nom_depth, max(depths), D('0.1')),

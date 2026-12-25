@@ -9,12 +9,14 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 import re
 
+from src.portion.bowl_profile import (trace_profile_mound_power, trace_profile_vessel, trace_top_fill,
+                                      trace_top_footprint)
 from src.portion.multi_view import front_hidden, multi_view_volume, profile_measure, profile_volume
 from src.portion.plate_rim import trace_rim
 from src.portion.plate_view import bowl_view, plate_views
 from src.portion.nutrition_model import (COOKING_METHODS, DEFAULT_COMPONENTS, INGREDIENTS, empty_nutrients,
-                                         energy_for_grams, food_nutrition, macros_for_grams, nutrients_for_grams,
-                                         nutrition_for_ingredients, rebalance_layered_bowl_components)
+                                         energy_for_grams, food_nutrition, fuse_recipe_prior, macros_for_grams,
+                                         nutrients_for_grams, nutrition_for_ingredients)
 from src.portion.rough_volume import (REFERENCE_COLUMNS, cm_per_px, kcal_for_grams, load_food_reference, rough_portion,
                                       template_for)
 from .explain import dish_name, ingredient_name
@@ -78,23 +80,36 @@ def _point(value):
     return {'low': value, 'mid': value, 'high': value}
 
 
+def _resolved_components(item, *, rim_cm=None, volume_ml=None):
+    """(components, method_key) after general Recipe Prior Fusion (leaves single items and default recipes intact)."""
+    raw, method = item.get('components'), item.get('cooking_method')
+    from_default = False
+    if not raw and item.get('class_name') in DEFAULT_COMPONENTS:
+        raw, default_method = DEFAULT_COMPONENTS[item['class_name']]
+        method = method or default_method
+        from_default = True
+    method_key = method if method in COOKING_METHODS else 'none'
+    if raw and not from_default:
+        raw = fuse_recipe_prior(
+            raw, method_key,
+            container=item.get('container') or 'plate',
+            class_name=item.get('class_name'),
+            bowl_structure=item.get('bowl_structure'),
+            rim_cm=rim_cm, volume_ml=volume_ml,
+            layers=item.get('component_layers'),
+        )
+    return raw, method_key
+
+
 def nutrition_of(item, *, rim_cm=None, volume_ml=None):
-    """Composition (from Gemini, else the default for a known dish) -> food_nutrition result, or None.
+    """Composition (from Gemini, fused with general dish-family recipe priors, else default) -> food_nutrition or None.
 
     A food Gemini saw whole or in its peel (shape 'whole') is weighed by its outline, so only edible grams count.
-    Layered bowls (bowl_structure='layered') apply the physical single-layer topping cap when toppings exceed one layer.
     """
-    components, method = item.get('components'), item.get('cooking_method')
-    if not components and item.get('class_name') in DEFAULT_COMPONENTS:
-        components, default_method = DEFAULT_COMPONENTS[item['class_name']]
-        method = method or default_method
+    components, method = _resolved_components(item, rim_cm=rim_cm, volume_ml=volume_ml)
     if not components:
         return None
-    if item.get('container') == 'bowl' and item.get('bowl_structure') == 'layered':
-        components = rebalance_layered_bowl_components(
-            components, rim_cm=rim_cm, volume_ml=volume_ml, layers=item.get('component_layers')
-        )
-    return food_nutrition(components, method or 'none', item.get('shape') == 'whole')
+    return food_nutrition(components, method, item.get('shape') == 'whole')
 
 
 def short_ingredient_name(key):
@@ -106,15 +121,7 @@ def short_ingredient_name(key):
 
 def dish_components(item, *, rim_cm=None, volume_ml=None):
     """Normalized ([(ingredient_key, share), ...], cooking_method) for a dish, merging duplicate keys."""
-    raw = item.get('components')
-    method = item.get('cooking_method')
-    if not raw and item.get('class_name') in DEFAULT_COMPONENTS:
-        raw, default_method = DEFAULT_COMPONENTS[item['class_name']]
-        method = method or default_method
-    if raw and item.get('container') == 'bowl' and item.get('bowl_structure') == 'layered':
-        raw = rebalance_layered_bowl_components(
-            raw, rim_cm=rim_cm, volume_ml=volume_ml, layers=item.get('component_layers')
-        )
+    raw, method = _resolved_components(item, rim_cm=rim_cm, volume_ml=volume_ml)
     merged = {}
     for entry in raw or []:
         if not isinstance(entry, (list, tuple)) or len(entry) != 2:
@@ -128,7 +135,7 @@ def dish_components(item, *, rim_cm=None, volume_ml=None):
             continue
         if share.is_finite() and share > 0 and key in INGREDIENTS:
             merged[key] = merged.get(key, Decimal(0)) + share
-    return list(merged.items()), (method if method in COOKING_METHODS else 'none')
+    return list(merged.items()), method
 
 
 def allocate_ingredient_grams(total_grams, weighted_items):
@@ -367,7 +374,7 @@ def _with_side(row, rough, detection, box, card_box, side):
     return rough
 
 
-def _with_profile(row, rough, detection, box, card_box, side, profile):
+def _with_profile(row, rough, detection, box, card_box, side, profile, *, top_photo=None):
     """Replace volume with 3-view (top + oblique + vertical profile) or 2-view (top + vertical profile) when available."""
     profile = profile or {}
     p_geom, p_boxes = profile.get('geometry'), profile.get('boxes') or {}
@@ -375,8 +382,37 @@ def _with_profile(row, rough, detection, box, card_box, side, profile):
     if not p_geom or not pbox:
         return None
     kind = served_in(detection)
+    p_photo = profile.get('photo') or {}
+    pbox_use = pbox
+    prof_elev = None
+    mound_power = None
+    top_fill = None
+    top_box_use = box
+    if kind == 'plate':
+        p_img = p_photo.get('image')
+        fbox_p = pbox.get('food')
+        vessel = None
+        if p_img and fbox_p is not None and not pbox.get('plate'):
+            vessel = trace_profile_vessel(p_img, fbox_p, profile.get('card'))
+            if vessel is not None:
+                pbox_use = {**pbox, 'plate': vessel['plate'], 'base': vessel['base']}
+                prof_elev = vessel['elev_deg']
+        if p_img and fbox_p is not None:
+            y_base = vessel['y_equator'] if vessel is not None else None
+            mound_power = trace_profile_mound_power(p_img, fbox_p, y_base=y_base)
+        if top_photo and top_photo.get('image'):
+            fp = trace_top_footprint(top_photo['image'], box, top_photo.get('plate'))
+            if fp is not None:
+                top_fill = fp['fill']
+                top_box_use = fp['box']
     try:
-        measured = profile_measure(pbox, p_geom, container=kind)
+        measured = profile_measure(pbox_use, p_geom, container=kind,
+                                   photo_size=p_photo.get('size'), lens=p_photo.get('lens'),
+                                   profile_elev_deg=prof_elev)
+        if mound_power is not None:
+            measured['mound_power'] = mound_power
+        if top_fill is not None:
+            measured['top_fill'] = top_fill
         oblique = None
         if side:
             s_boxes = side.get('boxes') or {}
@@ -385,8 +421,9 @@ def _with_profile(row, rough, detection, box, card_box, side, profile):
                 s_view = (side.get('views') or {}).get(detection['detection_id']) or side.get('geometry')
                 oblique = {'food': seen.get('food'), 'container': seen.get('container'),
                            'rim': seen.get('rim'), 'geometry': s_view}
-        both = profile_volume(detection['class_name'], box, card_box, measured,
-                              detection.get('container'), detection.get('shape'), oblique=oblique)
+        both = profile_volume(detection['class_name'], top_box_use, card_box, measured,
+                              detection.get('container'), detection.get('shape'), oblique=oblique,
+                              top_photo=top_photo)
     except ValueError as error:
         row['notes'].append(str(error).split(':')[0])
         return None
@@ -405,7 +442,8 @@ def _with_profile(row, rough, detection, box, card_box, side, profile):
     return rough
 
 
-def portion_rows(items, card_box, reference, user_grams, side=None, ingredient_edits=None, profile=None):
+def portion_rows(items, card_box, reference, user_grams, side=None, ingredient_edits=None, profile=None, *,
+                 top_photo=None):
     """(rows, total or None, missing names) for recognised and hand-added foods.
 
     Every dish row carries an 'ingredients' breakdown (integer grams summing to the dish total) plus exact 'macros'
@@ -437,7 +475,7 @@ def portion_rows(items, card_box, reference, user_grams, side=None, ingredient_e
             except ValueError as error:
                 row['notes'].append(str(error).split(':')[0])
             else:
-                fused = _with_profile(row, rough, detection, box, card_box, side, profile)
+                fused = _with_profile(row, rough, detection, box, card_box, side, profile, top_photo=top_photo)
                 rough = fused if fused is not None else _with_side(row, rough, detection, box, card_box, side)
                 row['volume_ml'] = rough['volume_ml']
                 assump = rough.get('assumptions') or {}

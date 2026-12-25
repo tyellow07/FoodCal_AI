@@ -17,3 +17,12 @@ Run `python -B -m unittest discover -s tests -v` and `python -B -m src.pipeline.
 ## Working rules
 
 Preserve append-only revisions and hashes; do not rewrite existing annotations or automatically accept AI candidates. AI proposal import does not execute a model. No training, automatic downloads, live model calls, Commit, Push, Merge or Force Push without an explicit new user instruction. Do not modify the original project or delete local backups. Keep handoff documentation aligned with actual code and observed tests, not historical success claims.
+
+## Three-view accuracy tuning & scope guardrails
+
+For any task testing or improving three-angle (top + oblique + eye-level profile) volume or calorie estimation, follow `../.agents/skills/three-view-volume-tuning/SKILL.md` and `docs/three_view_volume_accuracy_v1.md`:
+
+- **No extraneous edits**: stay within `src/portion/`, `src/detection/gemini_vision.py`, pure wiring in `src/ui/portions.py` / `src/ui/adapter.py`, `src/evaluation/`, `tools/`, `tests/`, and Git-ignored `work/three_view_eval/`. Do NOT modify UI layout/CSS/translations (`src/ui/app.py`, `theme.py`, `messages.py`, `i18n.py`), `promo-video/`, strict `photo_energy_estimate` contracts, or install heavy ML dependencies/weights unless explicitly asked.
+- **No cheating or hardcoding**: never branch on test filenames, meal IDs, image hashes, pixel dimensions, or specific test dish overrides; never use unjustified magic multipliers; never ask Gemini to predict grams, mL, or kcal directly; never fabricate or alter ground truth; never weaken tests or drop failing meals as `unavailable`.
+- **Generalization & caching**: cache masked-card Gemini outputs under `work/three_view_eval/cache/` (never send unmasked cards), separate `dev` and `holdout` (or LOO with explicit small-N caveat), verify zero regression on synthetic benchmarks and all unit tests, and log every iteration in `work/three_view_eval/experiment_log.md`.
+

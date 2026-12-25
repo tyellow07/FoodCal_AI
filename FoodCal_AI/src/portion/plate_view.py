@@ -87,12 +87,15 @@ def fit_camera(rim_px, whole, half_axes, dishes, size, focal, lens_sd=LENS_SD):
     rim_px, dishes = np.array(rim_px, float), np.array(dishes, float).reshape(-1, 6)
     width, middles, fronts = rim_px[2] - rim_px[0], dishes[:, 4], dishes[:, 5]
     placed, shown = np.isfinite(middles), np.isfinite(fronts)
+    rim_cos, rim_sin = half_axes[0] * np.cos(_ANGLES), half_axes[1] * np.sin(_ANGLES)
+    is_round = abs(half_axes[0] - half_axes[1]) < 1e-9
 
     def measured(camera, limit=2.0):
         def soft(error):  # an error of many standard deviations is a mistake, not a measurement
             return error / np.sqrt(1 + (error / limit) ** 2)
 
-        x, y = _turned(half_axes[0] * np.cos(_ANGLES), half_axes[1] * np.sin(_ANGLES), camera[4])
+        # A round rim is rotationally invariant; turning the 64-gon injects discretization noise into d(rim)/d(turn).
+        x, y = (rim_cos, rim_sin) if is_round else _turned(rim_cos, rim_sin, camera[4])
         u, v, _ = _see(x, y, 0.0, camera, focal, size)
         rim = (np.array([u.min(), v.min(), u.max(), v.max()]) - rim_px)[whole] / (RIM_SD * width)
         x, y, half = _places(dishes, camera[4])

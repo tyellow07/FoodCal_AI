@@ -376,7 +376,7 @@ def _edits_payload(state):
     return {'grams': dict(state['ing_grams']), 'removed': set(state['removed']), 'added': list(state['added'])}
 
 
-def _sync_edits_before_compute(items, card_box, reference, side, profile=None):
+def _sync_edits_before_compute(items, card_box, reference, side, profile=None, *, top_photo=None):
     """Synchronize two-way edits between each dish's total grams box and its per-ingredient boxes."""
     tag = input_tag()
     typed_totals, ing_edits, synced_from_ing = {}, {}, set()
@@ -419,7 +419,8 @@ def _sync_edits_before_compute(items, card_box, reference, side, profile=None):
                 # Proportionally scale all active ingredients so their integer grams sum exactly to w_total.
                 prev_edits = _edits_payload(state)
                 [preview_row], _, _ = portion_rows([item], card_box, reference, {}, side,
-                                                   {did: prev_edits} if prev_edits else None, profile)
+                                                   {did: prev_edits} if prev_edits else None, profile,
+                                                   top_photo=top_photo)
                 scaled = scale_dish_ingredients(preview_row['ingredients'], w_total)
                 added_by_id = {e['id']: e for e in state['added']}
                 for ing_id, g in scaled.items():
@@ -435,6 +436,15 @@ def _sync_edits_before_compute(items, card_box, reference, side, profile=None):
     return typed_totals, ing_edits, synced_from_ing
 
 
+def top_photo_args(result):
+    """Normalized top photo + EXIF lens + traced plate rim for portion_rows, or None when unavailable."""
+    preview = st.session_state.get('preview')
+    if not isinstance(preview, dict) or 'image' not in preview:
+        return None
+    plate = (result or {}).get('plate')
+    return {**preview, 'plate': plate} if plate else preview
+
+
 def compute(result):
     """Portion rows, total, macros and other nutrients for the current photo, from session widget values.
 
@@ -448,8 +458,10 @@ def compute(result):
         reference = {}
     _, _, items = current_items(result)
     card_box, side, profile = st.session_state.get('card_box'), side_args(), profile_args()
-    typed, ing_edits, synced_from_ing = _sync_edits_before_compute(items, card_box, reference, side, profile)
-    rows, total, _ = portion_rows(items, card_box, reference, typed, side, ing_edits, profile)
+    top_photo = top_photo_args(result)
+    typed, ing_edits, synced_from_ing = _sync_edits_before_compute(items, card_box, reference, side, profile,
+                                                                   top_photo=top_photo)
+    rows, total, _ = portion_rows(items, card_box, reference, typed, side, ing_edits, profile, top_photo=top_photo)
 
     # Keep dish total display synchronized when driven by per-ingredient edits, additions, or removals.
     for row in rows:
@@ -1312,7 +1324,13 @@ def profile_args():
     profile = st.session_state.get('profile') or {}
     if profile.get('boxes') is None or profile.get('geometry') is None:
         return None
-    return {'geometry': profile['geometry'], 'boxes': profile['boxes']}
+    args = {'geometry': profile['geometry'], 'boxes': profile['boxes']}
+    photo = st.session_state.get('profile_photo')
+    if isinstance(photo, dict) and 'image' in photo:
+        args['photo'] = photo
+    if profile.get('card') is not None:
+        args['card'] = profile['card']
+    return args
 
 
 def run_profile_view(card, source, items, key):
@@ -1333,6 +1351,10 @@ def run_profile_view(card, source, items, key):
                 outgoing = seal_photo(open_photo(st.session_state['profile_photo']['image']), _quad(card))
             found = recognize_profile_view(outgoing, dishes, clients=clients_for(key),
                                            notes_language=NOTES_LANGUAGE[language()])
+            if ('traced' not in st.session_state.get('result', {})
+                    and 'image' in (st.session_state.get('preview') or {})):
+                with HEAVY_WORK:
+                    st.session_state['result'] = with_rim(st.session_state['result'], st.session_state['preview'], True)
     except RecognitionError as error:
         profile['error'] = keyed_error(str(error))
         st.session_state['profile'] = profile

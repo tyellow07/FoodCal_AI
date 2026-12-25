@@ -1410,6 +1410,91 @@ def _positive_share(value):
     return share if share.is_finite() and share > 0 else None
 
 
+# Layered bowl & staple-specific cooking physics:
+# - BASE_STAPLE_KEYS: cooked gelatinized grains/noodles.
+# - SAUCE_LIQUID_KEYS: pourable/absorbed liquid sauces, gravies, and broths.
+# - STAPLE_STIR_FRY_OIL: dense cooked staples have much lower specific surface area than leafy greens and are
+#   wok-fried in ~350-450 g portions with ~1 Tbsp oil (1.5-3.5 g oil / 100 g), matching TFDA R2100101 炒板條
+#   (149 kcal, 4.2 g total fat / 100 g) and USDA FoodData Central Chinese fried rice (174 kcal, 3.0-4.1 g total
+#   fat / 100 g), rather than the 3-8 g / 100 g rate measured on 100 g stir-fried leafy greens.
+# - STIR_FRIED_RICE_DENSITY: wok-fried rice grains are oil-coated and non-cohesive (粒粒分明), with higher inter-grain
+#   air void fraction than compact steamed rice (0.79 g/mL). USDA FoodData Central (SR Legacy 36004, Chinese fried rice
+#   without meat) measures 137 g / US cup (0.58 g/mL), with egg/meat fried rice spanning 137-165 g / cup (~0.58-0.70
+#   g/mL; grain bulk density 0.65 g/mL puts mixed meat/egg fried rice right at ~0.70 g/mL / 165 g per cup).
+# - STAPLE_VOID_FRACTION: packed steamed rice grains (bulk 0.79 g/mL vs solid cooked-grain density ~1.02 g/mL) have
+#   ~22% inter-grain air void space; poured liquid sauces/gravies/broths percolate into those pores rather than adding
+#   100% separate bulk volume.
+BASE_STAPLE_KEYS = frozenset({
+    'cooked_rice', 'brown_rice', 'noodles', 'instant_noodles', 'rice_noodles',
+    'pasta', 'udon', 'glass_noodles', 'flat_rice_noodles', 'rice_cake', 'congee', 'sticky_rice',
+})
+SAUCE_LIQUID_KEYS = frozenset({
+    'gravy_sauce', 'curry_sauce', 'tomato_sauce', 'cream_sauce', 'pesto',
+    'black_pepper_sauce', 'mushroom_sauce', 'coconut_milk', 'clear_broth', 'thick_soup',
+})
+RICE_GRAIN_KEYS = frozenset({'cooked_rice', 'brown_rice'})
+STAPLE_STIR_FRY_OIL = (D('1.5'), D('3.5'))
+STIR_FRIED_RICE_DENSITY = D('0.65')
+STAPLE_DOMINANT_SHARE = D('0.5')  # >= 50% cooked staple weight -> single-wok staple main (fried rice / noodles)
+STAPLE_VOID_FRACTION = D('0.22')  # 1 - 0.79 / 1.02: pore fraction of steamed rice fillable by liquid sauce/broth
+
+
+def _cooking_oil(key, method_key, *, staple_dominant=False):
+    """(low, high) added cooking oil in g / 100 g for one un-cooked-in-TFDA ingredient.
+
+    When a stir-fried dish is a staple-dominant main (fried rice, stir-fried noodles, stir-fried flat rice noodles),
+    all mix-ins share the single wok's oil dose (~1.5-3.5 g / 100 g total dish, TFDA R2100101 & USDA fried rice)
+    rather than applying the 3-8 g / 100 g leafy-green side-dish rate on top of mixed-in egg or meat bits.
+    """
+    if method_key == 'stir_fried' and (staple_dominant or key in BASE_STAPLE_KEYS):
+        return STAPLE_STIR_FRY_OIL
+    return COOKING_METHODS.get(method_key, COOKING_METHODS['none'])[1]
+
+
+def _skip_hidden_for_ingredient(key, includes_cooking, method_key, n_known):
+    """True when recipe-prior hidden oil/sugar/sodium should not be added to this ingredient.
+
+    Skips TFDA rows that already include cooking, plus plain steamed/boiled staples inside multi-ingredient
+    thickened_gravy dishes (燴飯/蓋飯/燴麵) where the rice/noodles are un-oiled and the gravy/toppings carry the cooking.
+    """
+    if includes_cooking:
+        return True
+    if method_key == 'thickened_gravy' and n_known >= 2 and key in BASE_STAPLE_KEYS:
+        return True
+    return False
+
+
+def _effective_density(key, method_key, whole):
+    """Bulk density (g/mL) accounting for whole-item refuse and loose granular packing of wok-fried rice."""
+    if whole:
+        return whole_density(key)
+    if method_key == 'stir_fried' and key in RICE_GRAIN_KEYS:
+        return STIR_FRIED_RICE_DENSITY
+    return INGREDIENTS[key][2]
+
+
+def _dish_bulk_density(known, total, method_key, whole):
+    """Effective bulk density (g/mL) of a dish, accounting for liquid percolation into porous cooked-staple voids."""
+    weighted = D(0)
+    v_staple = v_liquid = v_other = D(0)
+    for key, share in known:
+        w = share / total
+        rho = _effective_density(key, method_key, whole)
+        weighted += w * rho
+        if key in BASE_STAPLE_KEYS:
+            v_staple += w / rho
+        elif key in SAUCE_LIQUID_KEYS:
+            v_liquid += w / rho
+        else:
+            v_other += w / rho
+    if v_staple > 0 and v_liquid > 0:
+        excess_liquid = max(D(0), v_liquid - STAPLE_VOID_FRACTION * v_staple)
+        v_total = v_staple + v_other + excess_liquid
+        if v_total > 0:
+            return min(D('1.05'), (D(1) / v_total)).quantize(D('0.01'))
+    return weighted.quantize(D('0.01'))
+
+
 def food_nutrition(components, method, whole=False):
     """{'density', 'visible_kcal_per_100g', 'hidden_kcal_per_100g': (low, high), 'known_share', 'parts'} or None.
 
@@ -1429,16 +1514,20 @@ def food_nutrition(components, method, whole=False):
     total = sum((share for _, share in known), D(0))
     if not known or total == 0:
         return None
-    oil, sugar = COOKING_METHODS.get(method, COOKING_METHODS['none'])[1:3]
-    sodium = SEASONING_SODIUM.get(method, SEASONING_SODIUM['none'])[0]
-    density = visible = hidden_low = hidden_high = cooked_share = D(0)
+    method_key = method if method in COOKING_METHODS else 'none'
+    sugar = COOKING_METHODS[method_key][2]
+    sodium = SEASONING_SODIUM[method_key][0]
+    staple_share = sum((share for key, share in known if key in BASE_STAPLE_KEYS), D(0)) / total
+    staple_dominant = staple_share >= STAPLE_DOMINANT_SHARE
+    density = _dish_bulk_density(known, total, method_key, whole)
+    visible = hidden_low = hidden_high = cooked_share = D(0)
+    oil_low = oil_high = D(0)
     protein = fat = carb = D(0)
     micros = {key: D(0) for key, *_ in NUTRIENTS}
     partial = set()
     for key, share in known:
-        _, kcal, ingredient_density, includes_cooking, _ = INGREDIENTS[key]
+        _, kcal, _, includes_cooking, _ = INGREDIENTS[key]
         weight = share / total
-        density += weight * (whole_density(key) if whole else ingredient_density)
         visible += weight * kcal
         p, f, c = MACROS[key]
         protein, fat, carb = protein + weight * p, fat + weight * f, carb + weight * c
@@ -1447,25 +1536,27 @@ def food_nutrition(components, method, whole=False):
                 partial.add(name)
             else:
                 micros[name] += weight * value
-        if not includes_cooking:  # the TFDA value of a cooked dish already holds its oil and sugar
+        if not _skip_hidden_for_ingredient(key, includes_cooking, method_key, len(known)):
             cooked_share += weight
-            hidden_low += weight * (oil[0] * OIL_KCAL_PER_G + sugar[0] * SUGAR_KCAL_PER_G)
-            hidden_high += weight * (oil[1] * OIL_KCAL_PER_G + sugar[1] * SUGAR_KCAL_PER_G)
+            item_oil = _cooking_oil(key, method_key, staple_dominant=staple_dominant)
+            oil_low += weight * item_oil[0]
+            oil_high += weight * item_oil[1]
+            hidden_low += weight * (item_oil[0] * OIL_KCAL_PER_G + sugar[0] * SUGAR_KCAL_PER_G)
+            hidden_high += weight * (item_oil[1] * OIL_KCAL_PER_G + sugar[1] * SUGAR_KCAL_PER_G)
     stated = sum((share for _, share in parsed), D(0))
-    return {'density': density.quantize(D('0.01')), 'visible_kcal_per_100g': visible.quantize(D('0.1')),
+    return {'density': density, 'visible_kcal_per_100g': visible.quantize(D('0.1')),
             'hidden_kcal_per_100g': (hidden_low.quantize(D('0.1')), hidden_high.quantize(D('0.1'))),
             'known_share': (total / stated).quantize(D('0.01')) if stated else D(0),
             'parts': [(INGREDIENTS[key][0], int(share)) for key, share in known],
             'part_keys': [key for key, _ in known],
             'macros_per_100g': {'protein': protein, 'fat': fat, 'carb': carb},
-            'hidden_fat_g_per_100g': (cooked_share * oil[0], cooked_share * oil[1]),
+            'hidden_fat_g_per_100g': (oil_low, oil_high),
             'hidden_sugar_g_per_100g': (cooked_share * sugar[0], cooked_share * sugar[1]),
             'nutrients_per_100g': micros, 'nutrients_partial': sorted(partial),
-            'hidden_sat_fat_g_per_100g': (cooked_share * oil[0] * OIL_SAT_FAT_PER_G,
-                                          cooked_share * oil[1] * OIL_SAT_FAT_PER_G),
+            'hidden_sat_fat_g_per_100g': (oil_low * OIL_SAT_FAT_PER_G, oil_high * OIL_SAT_FAT_PER_G),
             'hidden_sodium_mg_per_100g': (cooked_share * sodium[0], cooked_share * sodium[1]),
-            'method': COOKING_METHODS.get(method, COOKING_METHODS['none'])[0],
-            'method_key': method if method in COOKING_METHODS else 'none', 'whole': bool(whole)}
+            'method': COOKING_METHODS[method_key][0],
+            'method_key': method_key, 'whole': bool(whole)}
 
 
 def energy_for_grams(grams, nutrition):
@@ -1547,8 +1638,10 @@ def nutrition_for_ingredients(ingredient_grams, method='none', whole=False):
     total_all = sum((g for _, g in parsed), D(0))
     total_known = sum((g for _, g in known), D(0))
     method_key = method if method in COOKING_METHODS else 'none'
-    oil, sugar = COOKING_METHODS[method_key][1:3]
+    sugar = COOKING_METHODS[method_key][2]
     sodium = SEASONING_SODIUM[method_key][0]
+    staple_dominant = (total_known > 0
+                       and sum((g for key, g in known if key in BASE_STAPLE_KEYS), D(0)) / total_known >= STAPLE_DOMINANT_SHARE)
 
     visible_kcal = hidden_low = hidden_high = D(0)
     protein = fat = carb = D(0)
@@ -1559,6 +1652,7 @@ def nutrition_for_ingredients(ingredient_grams, method='none', whole=False):
     micros = {k: D(0) for k, *_ in NUTRIENTS}
     partial = set()
 
+    positive_known_count = sum(1 for _, g in known if g > 0)
     for key, grams in known:
         if grams == 0:
             continue
@@ -1574,13 +1668,14 @@ def nutrition_for_ingredients(ingredient_grams, method='none', whole=False):
                 partial.add(nut_key)
             else:
                 micros[nut_key] += factor * value
-        if not includes_cooking:
-            hidden_low += factor * (oil[0] * OIL_KCAL_PER_G + sugar[0] * SUGAR_KCAL_PER_G)
-            hidden_high += factor * (oil[1] * OIL_KCAL_PER_G + sugar[1] * SUGAR_KCAL_PER_G)
-            hidden_fat += factor * (oil[0] + oil[1]) / 2
+        if not _skip_hidden_for_ingredient(key, includes_cooking, method_key, positive_known_count):
+            item_oil = _cooking_oil(key, method_key, staple_dominant=staple_dominant)
+            hidden_low += factor * (item_oil[0] * OIL_KCAL_PER_G + sugar[0] * SUGAR_KCAL_PER_G)
+            hidden_high += factor * (item_oil[1] * OIL_KCAL_PER_G + sugar[1] * SUGAR_KCAL_PER_G)
+            hidden_fat += factor * (item_oil[0] + item_oil[1]) / 2
             hidden_sugar += factor * (sugar[0] + sugar[1]) / 2
-            hidden_sat_low += factor * oil[0] * OIL_SAT_FAT_PER_G
-            hidden_sat_high += factor * oil[1] * OIL_SAT_FAT_PER_G
+            hidden_sat_low += factor * item_oil[0] * OIL_SAT_FAT_PER_G
+            hidden_sat_high += factor * item_oil[1] * OIL_SAT_FAT_PER_G
             hidden_sug_low += factor * sugar[0]
             hidden_sug_high += factor * sugar[1]
             hidden_sod_low += factor * sodium[0]
@@ -1626,27 +1721,62 @@ def nutrition_for_ingredients(ingredient_grams, method='none', whole=False):
     }
 
 
-# Layered bowl physics: toppings spread on top of a rice/noodle bowl (e.g. 燴飯, 蓋飯, 丼飯, 滷肉飯) form one thin
-# surface layer (~0.8-1.2 cm thick) rather than filling the full depth of the bowl, so 2D surface coverage tends to
-# overstate topping weight share. Only applied to bowls explicitly marked 'layered' with both a staple base and solid
-# toppings; mixed bowls (fried rice, soups, congee) and plate dishes are untouched.
-BASE_STAPLE_KEYS = frozenset({
-    'cooked_rice', 'brown_rice', 'noodles', 'instant_noodles', 'rice_noodles',
-    'pasta', 'udon', 'glass_noodles', 'flat_rice_noodles', 'congee', 'sticky_rice',
-})
-SAUCE_LIQUID_KEYS = frozenset({
-    'gravy_sauce', 'curry_sauce', 'tomato_sauce', 'cream_sauce', 'pesto',
-    'black_pepper_sauce', 'mushroom_sauce', 'coconut_milk', 'clear_broth', 'thick_soup',
-})
+# Layered bowl physics & general Recipe Prior Fusion:
+# In top-down food photos, translucent/absorbed liquids (thickened gravy, curry sauce, donburi sauce, soup broth) and
+# bottom-layer steamed staples are systematically occluded by surface toppings. RECIPE_PRIORS defines general
+# dish-family weight-share priors (typical_share, [min_share, max_share], prior_weight by visual observability):
+#   - absorbed_liquid / broth (low visual observability): prior-dominant Bayesian fusion (w_prior = 0.65-0.75)
+#   - occluded_base (steamed rice/noodles underneath): balanced fusion (w_prior = 0.40-0.45)
+#   - surface_solid (visible meat/egg/vegetables): vision-dominant with gentle shrinkage (w_prior = 0.30-0.35)
+# Single-ingredient dishes, drinks, and non-staple side dishes are never modified.
 LAYER_THICKNESS_CM = 1.0
 LAYER_COVERAGE_SHARE = 0.75
 INNER_RIM_AREA_RATIO = 0.78  # inner opening area vs outer rim circle on typical bowls
 TOPPING_SHARE_BOUNDS = (0.18, 0.42)
 DEFAULT_LAYERED_TOPPING_CAP = 0.28
 
+# family -> {role: (typical_share, min_share, max_share, prior_weight, default_key_or_None)}
+RECIPE_PRIORS = {
+    'gravy_rice_bowl': {  # 燴飯 / 滑蛋蓋飯 / 勾芡蓋飯: water-based starch gravy ~25-35%, steamed staple ~42-58%, toppings ~15-30%
+        'base': (0.50, 0.38, 0.60, 0.45, None),
+        'sauce': (0.28, 0.20, 0.38, 0.75, 'gravy_sauce'),
+        'topping': (0.22, 0.14, 0.34, 0.30, None),
+    },
+    'curry_rice': {  # 咖哩飯: steamed rice ~42-60%, curry sauce ~22-40%, solid meat/veg ~12-30%
+        'base': (0.50, 0.38, 0.62, 0.40, None),
+        'sauce': (0.30, 0.20, 0.42, 0.70, 'curry_sauce'),
+        'topping': (0.20, 0.10, 0.34, 0.30, None),
+    },
+    'donburi_rice_bowl': {  # 丼飯 / 蓋飯 / 滷肉飯 / 雞肉飯 (layered rice bowl without heavy gravy)
+        'base': (0.74, 0.60, 0.85, 0.45, None),
+        'sauce': (0.08, 0.04, 0.18, 0.60, None),
+        'topping': (0.24, 0.12, 0.35, 0.35, None),
+    },
+    'stir_fried_staple': {  # 炒飯 / 炒麵 / 炒米粉 / 炒粄條 / 義大利麵 (mixed solids: trust vision inside [0.55, 0.90])
+        'base': (0.72, 0.55, 0.90, 0.45, None),
+        'topping': (0.28, 0.10, 0.45, 0.45, None),
+    },
+    'soup_noodle_or_soup': {  # 湯麵 / 牛肉麵 / 羹湯 / 湯品: broth dominates bowl weight (~40-65%)
+        'sauce': (0.52, 0.38, 0.68, 0.70, 'clear_broth'),
+        'base': (0.32, 0.20, 0.45, 0.40, None),
+        'topping': (0.16, 0.08, 0.30, 0.30, None),
+    },
+}
+
+# Maps known FOOD_TEMPLATES composite keys to their general dish family (leaves single-ingredient templates untouched).
+TEMPLATE_RECIPE_FAMILY = {
+    'beef_noodles': 'soup_noodle_or_soup',
+    'chicken_mushroom_soup': 'soup_noodle_or_soup',
+    'fried-spanish_mackerel_thick_soup': 'soup_noodle_or_soup',
+    'braised_pork_over_rice': 'donburi_rice_bowl',
+    'turkey_rice': 'donburi_rice_bowl',
+    'fried_instant_noodles': 'stir_fried_staple',
+    'fried_rice_noodles': 'stir_fried_staple',
+}
+
 
 def component_layer(key, declared=None):
-    """'base', 'sauce', or 'topping' for one component inside a layered bowl."""
+    """'base', 'sauce', or 'topping' for one component inside a composite dish."""
     if declared in ('base', 'sauce', 'topping'):
         return declared
     if key in BASE_STAPLE_KEYS:
@@ -1654,6 +1784,168 @@ def component_layer(key, declared=None):
     if key in SAUCE_LIQUID_KEYS:
         return 'sauce'
     return 'topping'
+
+
+def infer_dish_family(components, method='none', container='plate', *, class_name=None, bowl_structure=None):
+    """General composite dish family key in RECIPE_PRIORS, or None for single-ingredient / side / drink items."""
+    if container == 'cup' or str(method or '').startswith('drink_') or method == 'sweet_soup':
+        return None
+    keys = [k for k, s in (components or []) if k in INGREDIENTS and s > 0]
+    if not keys:
+        return None
+    key_set = set(keys)
+    has_staple = bool(key_set & BASE_STAPLE_KEYS)
+    has_non_staple = bool(key_set - BASE_STAPLE_KEYS)
+
+    # Single-ingredient items are untouched unless explicitly a thickened_gravy/soup staple bowl missing its liquid.
+    if len(key_set) <= 1 and not (has_staple and method == 'thickened_gravy'):
+        return None
+
+    if has_staple and ('curry_sauce' in key_set or 'coconut_milk' in key_set):
+        return 'curry_rice'
+    if has_staple and (method == 'thickened_gravy' or 'gravy_sauce' in key_set):
+        return 'gravy_rice_bowl'
+    if container == 'bowl' and (method == 'soup' or 'clear_broth' in key_set or 'thick_soup' in key_set):
+        return 'soup_noodle_or_soup'
+    if method == 'stir_fried' and has_staple and has_non_staple:
+        return 'stir_fried_staple'
+    if container == 'bowl' and bowl_structure == 'layered' and has_staple and has_non_staple:
+        return 'donburi_rice_bowl'
+    if class_name in TEMPLATE_RECIPE_FAMILY and len(key_set) >= 2:
+        return TEMPLATE_RECIPE_FAMILY[class_name]
+    return None
+
+
+def _project_role_shares(raw_shares, bounds):
+    """Project role weights onto simplex (sum = 1.0) while respecting each role's [min_s, max_s] bounds."""
+    vals = {r: min(bounds[r][1], max(bounds[r][0], v)) for r, v in raw_shares.items()}
+    for _ in range(6):
+        diff = 1.0 - sum(vals.values())
+        if abs(diff) < 1e-6:
+            break
+        if diff > 0:
+            free = [r for r in vals if vals[r] < bounds[r][1] - 1e-6]
+            room = {r: bounds[r][1] - vals[r] for r in free}
+        else:
+            free = [r for r in vals if vals[r] > bounds[r][0] + 1e-6]
+            room = {r: vals[r] - bounds[r][0] for r in free}
+        tot_room = sum(room.values())
+        if tot_room <= 1e-9:
+            break
+        for r in free:
+            step = diff * (room[r] / tot_room)
+            vals[r] = min(bounds[r][1], max(bounds[r][0], vals[r] + step))
+    s_all = sum(vals.values())
+    return {r: v / s_all for r, v in vals.items()} if s_all > 0 else vals
+
+
+def fuse_recipe_prior(components, method='none', *, container='plate', class_name=None, bowl_structure=None,
+                      rim_cm=None, volume_ml=None, layers=None):
+    """Visibility-weighted Bayesian fusion of visual component shares with general dish-family recipe priors.
+
+    - Absorbed/liquid roles (gravy, curry, broth) use prior-dominant fusion with lower-bound protection so top-down
+      occlusion never collapses gravy/broth to 0-5%.
+    - Surface solid toppings retain high visual weight with gentle shrinkage and preserve relative visual ratios
+      among individual toppings.
+    - Plain single-ingredient dishes, drinks, and non-staple sides pass through unchanged.
+    """
+    parsed = []
+    for entry in components or []:
+        if not isinstance(entry, (list, tuple)) or len(entry) != 2:
+            continue
+        key, raw_share = entry
+        share = _positive_share(raw_share)
+        if share is not None:
+            parsed.append((key, share))
+    if not parsed:
+        return []
+
+    family = infer_dish_family(parsed, method, container, class_name=class_name, bowl_structure=bowl_structure)
+    if family is None:
+        return parsed
+
+    layer_map = layers or {}
+    known = [(k, s, component_layer(k, layer_map.get(k))) for k, s in parsed if k in INGREDIENTS]
+    unknown = [(k, s) for k, s in parsed if k not in INGREDIENTS]
+    tot_known = sum((s for _, s, _ in known), D(0))
+    if tot_known <= 0:
+        return parsed
+
+    spec = RECIPE_PRIORS[family]
+    by_role = {'base': [], 'sauce': [], 'topping': []}
+    for k, s, role in known:
+        by_role[role].append((k, float(s / tot_known)))
+
+    # Inject mandatory missing liquid role (e.g., gravy_sauce on thickened_gravy dish with 0% reported sauce).
+    injected_sauce = None
+    if 'sauce' in spec and not by_role['sauce'] and spec['sauce'][4] is not None:
+        injected_sauce = spec['sauce'][4]
+        by_role['sauce'].append((injected_sauce, 0.0))
+
+    active_roles = [r for r in ('base', 'sauce', 'topping') if r in spec and by_role[r]]
+    if len(active_roles) < 2:
+        return parsed
+
+    # Normalize active family typical priors to sum to 1.0 (handles e.g. broth+meat soup without noodles).
+    prior_sum = sum(spec[r][0] for r in active_roles)
+    vis_role = {r: sum(v for _, v in by_role[r]) for r in active_roles}
+
+    # Mixed dry stir-fries have no occluded liquid layer: trust vision whenever staple share is already plausible.
+    if family == 'stir_fried_staple' and 'base' in vis_role:
+        b_lo, b_hi = spec['base'][1], spec['base'][2]
+        if b_lo <= vis_role['base'] <= b_hi:
+            return parsed
+
+    # On a flat plate, solid ingredients lie spread out visibly (no deep-bowl vertical occlusion): fuse only the
+    # absorbed/liquid sauce role and preserve visible solids' relative proportions.
+    if container != 'bowl' and 'sauce' in active_roles:
+        typ, lo, hi, w_p, _ = spec['sauce']
+        p_norm = typ / prior_sum
+        sauce_fused = min(hi, max(lo, (1.0 - w_p) * vis_role['sauce'] + w_p * p_norm))
+        non_sauce_roles = [r for r in active_roles if r != 'sauce']
+        non_sauce_vis = sum(vis_role[r] for r in non_sauce_roles)
+        rem = max(0.0, 1.0 - sauce_fused)
+        fused_roles = {'sauce': sauce_fused}
+        for r in non_sauce_roles:
+            fused_roles[r] = rem * (vis_role[r] / non_sauce_vis) if non_sauce_vis > 0 else rem / len(non_sauce_roles)
+    else:
+        raw_fused = {}
+        bounds = {}
+        for r in active_roles:
+            typ, lo, hi, w_p, _ = spec[r]
+            p_norm = typ / prior_sum
+            if r == 'topping' and container == 'bowl' and bowl_structure == 'layered':
+                if rim_cm and volume_ml:
+                    import math
+                    inner_area = INNER_RIM_AREA_RATIO * math.pi * (float(rim_cm) / 2.0) ** 2
+                    layer_cap = min(TOPPING_SHARE_BOUNDS[1], max(
+                        TOPPING_SHARE_BOUNDS[0],
+                        inner_area * LAYER_COVERAGE_SHARE * LAYER_THICKNESS_CM / float(volume_ml),
+                    ))
+                else:
+                    layer_cap = DEFAULT_LAYERED_TOPPING_CAP
+                hi = min(hi, layer_cap)
+                lo = min(lo, hi)
+            raw_fused[r] = (1.0 - w_p) * vis_role[r] + w_p * p_norm
+            bounds[r] = (lo, hi)
+        fused_roles = _project_role_shares(raw_fused, bounds)
+    # Preserve total scale of known shares (usually 100) while scaling each component within its role.
+    out_map = {}
+    order = []
+    for r in active_roles:
+        target_pct = fused_roles[r] * float(tot_known)
+        items_r = by_role[r]
+        vis_r = sum(v for _, v in items_r)
+        for k, v in items_r:
+            share_pct = target_pct * (v / vis_r) if vis_r > 0 else target_pct / len(items_r)
+            if k not in out_map:
+                order.append(k)
+                out_map[k] = 0.0
+            out_map[k] += share_pct
+
+    result = [(k, D(str(round(out_map[k], 1))).quantize(D('0.1'), rounding=ROUND_HALF_UP))
+              for k in order if out_map[k] > 0]
+    return result + unknown
 
 
 def rebalance_layered_bowl_components(components, *, rim_cm=None, volume_ml=None, layers=None):

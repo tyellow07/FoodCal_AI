@@ -121,15 +121,21 @@ Then list the foods (foods), every visible ingredient of those dishes, each with
 - box_2d: [ymin, xmin, ymax, xmax] of the tightest box around this food, normalised to 0-{GRID}; for a bowl or a drink,
   box the ENTIRE outer rim all the way around (top, bottom, left and right) as seen from above, not only the food inside.
 - confidence: high, medium or low.
-- components: what the food is made of, as ingredient keys with your estimate of each one's share of its weight in
-  percent (about 100 in total). Usually one key at 100; several only for mixed foods and bowls (count the broth of
-  soups, and for saucy/gravy rice bowls such as 燴飯, 蓋飯, 丼飯 or 咖哩飯, include the visible liquid sauce/gravy share
-  using gravy_sauce or curry_sauce — typically 20-35% of the bowl — instead of inflating solid meat/egg shares to fill
-  100%). For layered rice or noodle bowls (燴飯, 蓋飯, 丼飯, 滷肉飯, 雞肉飯, 咖哩飯), toppings like scrambled egg,
+- components: estimate the 3D TOTAL WEIGHT composition (percent, summing to about 100) of the whole dish — NOT just
+  2D top-surface pixel area! Explicitly account for steamed rice/noodles hidden underneath toppings and translucent
+  liquid gravy, curry sauce, donburi sauce or broth soaked into the dish. Usually one key at 100; several only for
+  mixed foods and bowls (count the broth of soups, and for saucy/gravy rice bowls such as 燴飯, 滑蛋蓋飯, 丼飯 or 咖哩飯,
+  include the absorbed and pooling liquid gravy/sauce share using gravy_sauce or curry_sauce — typically 22-35% of the
+  total dish weight, never 5% — instead of inflating solid meat/egg or dry rice shares to fill 100%). For layered rice
+  or noodle bowls (燴飯, 蓋飯, 丼飯, 滷肉飯, 雞肉飯, 咖哩飯), toppings like scrambled egg,
   meat slices, braised pork or vegetables form ONLY ONE THIN SURFACE LAYER (~0.8-1.2 cm thick, typically 15-28% of the
   whole bowl's weight combined), while the steamed rice base and soaked sauce underneath make up ~72-85% of the bowl:
   do NOT mistake 2D top-surface area coverage for 3D weight percentage! Also set each component's optional layer to
   "base" (rice/noodles underneath), "sauce" (liquid gravy/broth/curry), or "topping" (surface meat/egg/vegetables).
+  For mixed staple dishes (炒飯, 炒麵, 炒米粉, 炒粄條, 義大利麵), estimate realistic visual proportions of the staple
+  versus scattered mix-ins rather than defaulting to coarse round splits like 60/20/20: in typical cafeteria stir-fried
+  rice or noodles, the rice or noodles make up ~70-85% of the weight, while scattered egg bits, shredded/sliced meat
+  and chopped vegetables each take smaller shares (~5-15%) unless visibly loaded with heavy toppings.
 - bowl_structure: for container "bowl", set "layered" when toppings sit as a surface layer on top of rice or noodles
   (燴飯, 蓋飯, 丼飯, 滷肉飯, 雞肉飯, 咖哩飯), and "mixed" when ingredients are evenly mixed or mostly liquid
   (炒飯, 粥, 湯麵, 牛肉麵, 羹湯, 沙拉). For plate/cup items, use "mixed".
@@ -140,7 +146,9 @@ Then list the foods (foods), every visible ingredient of those dishes, each with
   Likewise pick the fish or seafood when you can tell it (tilapia, saury,
   salmon_sashimi, oyster, crab_stick), otherwise the plain fish, shrimp or squid. Likewise name the vegetable or
   mushroom when you can tell it (cabbage, cauliflower, water_spinach, luffa, king_oyster_mushroom), otherwise
-  leafy_vegetable, gourd_vegetable or mushroom; dry seaweed sheets are nori, seaweed in soup is wakame or kelp. Keys:
+  leafy_vegetable, gourd_vegetable or mushroom; dry seaweed sheets are nori, seaweed in soup is wakame or kelp. Never
+  use scallion_pancake for chopped green onions/scallions (蔥花): map scallions/herbs to garlic_chives or
+  leafy_vegetable, and reserve scallion_pancake strictly for the flatbread (蔥油餅／蔥抓餅). Keys:
 {chr(10).join(f'  {key} = {INGREDIENTS[key][0]}' for key in sorted(INGREDIENTS))}
 - cooking_method: how this ingredient is cooked in its dish's usual recipe (the recipe above), checked against what
   you see (照燒 is sweet_sauce, 白切 is boiled_or_steamed, 滷 is braised; use stir_fried for dry stir-fries, fried rice
@@ -298,12 +306,21 @@ def _parse_json(response):
         raise RecognitionError('gemini_answer_unreadable') from None
 
 
+_INGREDIENT_ALIASES = {
+    'scallion': 'garlic_chives', 'scallions': 'garlic_chives',
+    'green_onion': 'garlic_chives', 'green_onions': 'garlic_chives',
+    'spring_onion': 'garlic_chives', 'spring_onions': 'garlic_chives',
+    'chopped_scallion': 'garlic_chives', 'chopped_scallions': 'garlic_chives',
+}
+
+
 def ingredient_key(text):
     """An ingredient key as Gemini wrote it -> the table's key ('Pork Belly' -> pork_belly), else 'other'.
 
     The schema cannot hold the ingredient keys as an enum (see MAX_ENUM), so this check replaces it.
     """
     key = re.sub(r'[\s\-]+', '_', str(text or '').strip().lower())
+    key = _INGREDIENT_ALIASES.get(key, key)
     return key if key in INGREDIENTS else 'other'
 
 
