@@ -77,6 +77,7 @@
 !/src/ui/app.py
 !/src/ui/corner_picker.py
 !/src/ui/grams_field.py
+!/src/ui/meal_log.py
 !/src/ui/photo_labels.py
 !/src/ui/result_image.py
 !/src/visual_ingredients/__init__.py
@@ -91,6 +92,7 @@
 !/tests/test_ingredient_box_edit.py
 !/tests/test_ingredient_data_inventory_v2.py
 !/tests/test_ingredient_pilot.py
+!/tests/test_meal_log.py
 !/tests/test_nutrition_bootstrap.py
 !/tests/test_nutrition_candidate_lookup.py
 !/tests/test_nutrition_context_provider.py
