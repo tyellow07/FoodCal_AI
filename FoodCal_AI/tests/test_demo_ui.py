@@ -900,6 +900,27 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertFalse([b for b in app.button if b.key == 'go_home'])  # it is the first page already
         self.assertTrue(app.session_state['gemini_consent'])  # as after "change photo"
 
+    def test_the_log_opens_from_the_title_row_at_every_step(self):
+        """The button is level with the title, and always in the same place: an open log would close if it moved when the
+        page behind it goes on."""
+
+        def places(node, path=()):
+            for index, child in getattr(node, 'children', {}).items():
+                if getattr(child, 'value', None) == 'the log':
+                    yield (*path, index)
+                yield from places(child, (*path, index))
+
+        import streamlit as st
+        with patch('src.ui.history.history_view', side_effect=lambda key, data: st.text('the log')):
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1]/'src/ui/app.py'), default_timeout=10).run()
+            first = list(places(app.main))
+            app = self.photo_app()
+            second = list(places(app.main))
+            app.checkbox(key='gemini_consent').check().run()
+            result = list(places(self.recognised(app).run().main))
+        self.assertEqual(len(first), 1)
+        self.assertEqual((second, result), (first, first))
+
     def test_the_title_is_a_link_while_an_analysis_runs(self):
         """Streamlit answers a button only when the running analysis is over; a link works at once."""
         from src.ui import app as page
@@ -907,7 +928,7 @@ class StreamlitOfflineTests(unittest.TestCase):
                 patch.object(page.st, 'button') as button, patch.object(page.st, 'markdown') as drawn:
             page.set_language('en')
             try:
-                page.page_title(self.fail)
+                page.page_title(self.fail, log_button=False)
             finally:
                 page.set_language('zh-TW')
         button.assert_not_called()

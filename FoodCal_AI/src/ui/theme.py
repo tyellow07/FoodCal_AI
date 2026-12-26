@@ -155,10 +155,8 @@ CSS = """
 .st-key-fc_side_staged .stButton button p,
 .st-key-fc_profile_staged .stButton button p { white-space:normal; line-height:1.3; }
 
-/* The meal log's button and the language menu, pinned to the top */
-.st-key-fc_top { position:fixed; top:.6rem; right:3.4rem; width:auto !important; gap:.6rem !important; flex-wrap:nowrap !important;
-  justify-content:flex-end; z-index:999991; }
-.st-key-fc_lang { width:13rem !important; }
+/* The language menu, pinned to the top right */
+.st-key-fc_lang { position:fixed; top:.6rem; right:3.4rem; width:13rem !important; z-index:999991; }
 .st-key-fc_lang [data-testid="stSelectbox"] [role="group"] { padding-left:1.8rem; background-repeat:no-repeat;
   background-position:.65rem center; background-size:16px;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233F6A4E' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18'/%3E%3Cpath d='M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18'/%3E%3C/svg%3E"); }
@@ -179,18 +177,20 @@ CSS = """
 
 /* Minimal productized header (no NTHU team header or duplicate badge at top) */
 .fc-title { font-size:30px; font-weight:700; color:var(--fc-ink); margin:0; line-height:1.25; letter-spacing:-.01em; }
+/* The button that opens the meal log is level with the title, at the other end of its row */
+.st-key-fc_title { flex-wrap:nowrap !important; justify-content:space-between; gap:.6rem !important; }
+.st-key-fc_title > :first-child { flex:0 1 auto; width:auto !important; min-width:0; }
+.st-key-fc_title [data-testid="stMarkdownContainer"] { margin-bottom:0 !important; }  /* else Streamlit lifts a text by half of it */
 /* On every page but the first the title leads back there: a button, or a link while an analysis runs. Both look alike. */
-.fc-title-compact { margin:0 0 .85rem; }
-.st-key-go_home { margin:0 0 -.15rem; }  /* the same place: Streamlit draws a text 1rem closer to what follows it */
 .fc-title-compact, .st-key-go_home button, .st-key-go_home button [data-testid="stMarkdownContainer"],
 .st-key-go_home button [data-testid="stMarkdownContainer"] p { font-size:24px !important; font-weight:700 !important;
-  color:var(--fc-ink); line-height:1.25 !important; letter-spacing:-.01em; text-align:left !important; }
+  color:var(--fc-ink); line-height:1.25 !important; letter-spacing:-.01em; text-align:left !important; white-space:normal !important; }
 .st-key-go_home button { display:block !important; min-height:0 !important; padding:0 !important; border:0 !important; background:none !important; }
 .fc-title-compact a { color:inherit !important; text-decoration:none !important; }
 .fc-title-compact:hover, .st-key-go_home button:hover [data-testid="stMarkdownContainer"] p { color:var(--fc-green); }
 .fc-title-compact a:focus-visible, .st-key-go_home button:focus-visible { outline:2px solid var(--fc-green) !important; outline-offset:4px;
   border-radius:4px; box-shadow:none !important; }
-.fc-tagline { color:var(--fc-muted); font-size:16px; margin:.3rem 0 1.1rem; line-height:1.5; }
+.fc-tagline { color:var(--fc-muted); font-size:16px; margin:-.45rem 0 1.1rem; line-height:1.5; }
 
 /* 3-step onboarding bar (shown only on homepage before a photo is chosen) */
 .fc-steps { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.8rem; margin:.1rem 0 1.2rem; }
@@ -372,14 +372,10 @@ table.fc-side-table th { white-space:normal; line-height:1.3; vertical-align:bot
 }
 @media (max-width: 640px) {
   .block-container { padding: 2.6rem .85rem 2.2rem !important; }
-  .st-key-fc_top { top:.5rem; left:.85rem; right:3rem; gap:.4rem !important; justify-content:space-between; }
-  .st-key-fc_lang { width:13.5rem !important; min-width:0; flex-shrink:1; }
-  .fc-title { font-size:24px; }
-  .fc-title-compact { margin-bottom:.65rem; }
-  .st-key-go_home { margin-bottom:-.35rem; }
-  .fc-title-compact, .st-key-go_home button, .st-key-go_home button [data-testid="stMarkdownContainer"],
-  .st-key-go_home button [data-testid="stMarkdownContainer"] p { font-size:21px !important; }
-  .fc-tagline { font-size:15px; margin:.25rem 0 .85rem; }
+  .st-key-fc_lang { top:.5rem; right:3rem; width:13.5rem !important; }
+  .fc-title, .fc-title-compact, .st-key-go_home button, .st-key-go_home button [data-testid="stMarkdownContainer"],
+  .st-key-go_home button [data-testid="stMarkdownContainer"] p { font-size:clamp(19px, 5.4vw, 21px) !important; }  /* the button fits beside it */
+  .fc-tagline { font-size:15px; margin:-.5rem 0 .85rem; }
   .fc-steps { gap:.4rem; margin-bottom:.9rem; }
   .fc-step { padding:.45rem .8rem; border-radius:12px; align-items:center; }
   .fc-step .n { margin-top:0; }
@@ -443,15 +439,15 @@ def lang_css():
     return f'<style>:root {{ {rules} }}</style>'
 
 
-def title_link(address):
-    """The title as a link to the first page; see app.page_title."""
+def title(address=None):
+    """The title, as on the first page, or as a link to an address; see app.page_title."""
+    if address is None:
+        return f'<div class="fc-title">{escape(t("header.title"))}</div>'
     return f'<div class="fc-title-compact"><a href="{escape(address)}" target="_self">{escape(t("header.title"))}</a></div>'
 
 
-def header():
-    """Clean, productized title without academic team banner or duplicate badge."""
-    return (f'<div class="fc-title">{escape(t("header.title"))}</div>'
-            f'<div class="fc-tagline">{escape(t("header.tagline"))}</div>')
+def tagline():
+    return f'<div class="fc-tagline">{escape(t("header.tagline"))}</div>'
 
 
 def footer():

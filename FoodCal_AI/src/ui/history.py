@@ -237,7 +237,7 @@ const save = async (file) => {
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 };
 
-const build = (root) => {  // once; returns how to draw it again and how to open it
+const build = (root) => {  // once; returns how to draw it again
   const { apart } = root.page;  // true on the page of its own
   const bar = el('div', 'bar'), nav = el('div', 'nav'), view = el('div', 'view'), one = el('div', 'one');
   const body = el('div', 'body', '', view, one);
@@ -592,22 +592,20 @@ const build = (root) => {  // once; returns how to draw it again and how to open
     if (moved) scroller().scrollTop = (returned === true && tops.get(where)) || 0;
     before = where;
   };
-  return { draw, open };
+  return draw;
 };
 
 export default function (component) {
   const { data, parentElement } = component;
   const root = parentElement.querySelector('.fc-history');
   root.page = data;
-  const { draw, open } = (root.view ??= build(root));
+  const draw = (root.draw ??= build(root));
   root.stop?.();
   const unfollow = follow(() => draw()), step = () => draw(true);
   window.addEventListener('popstate', step);
-  window.addEventListener(SHOW, open);
   root.stop = () => {
     unfollow();
     window.removeEventListener('popstate', step);
-    window.removeEventListener(SHOW, open);
   };
   draw();
   return () => root.stop();
