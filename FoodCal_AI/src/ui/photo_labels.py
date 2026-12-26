@@ -17,10 +17,11 @@ import streamlit as st
 from .i18n import join
 
 # Frontend reference/student-card privacy overlay (drawn in the browser above the photo, below dish boxes & callouts).
-# Adjust CARD_OVERLAY_FILL_ALPHA between 0.0 and 1.0: 0.92–1.0 for near-opaque privacy masking, ~0.55 for translucent.
+# CARD_OVERLAY_FILL_ALPHA has to stay 1.0: at 0.92 the card number showed faintly through the cover, and could be read
+# in full in a screenshot once its contrast was raised.
 CARD_OVERLAY_FILL = '#3F6A4E'        # project deep sage green (--fc-green)
 CARD_OVERLAY_STROKE = '#2F553D'      # crisp darker sage border
-CARD_OVERLAY_FILL_ALPHA = 0.92       # default near-opaque cover hiding card numbers & stamps
+CARD_OVERLAY_FILL_ALPHA = 1.0        # opaque, hiding card numbers & stamps
 CARD_OVERLAY_STROKE_WIDTH = 2.5      # border width in screen px
 CARD_OVERLAY_TEXT_COLOR = '#FFFFFF'  # centered label color on the green card cover
 

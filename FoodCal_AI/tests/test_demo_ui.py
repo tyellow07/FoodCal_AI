@@ -217,12 +217,12 @@ class UIAdapterTests(unittest.TestCase):
 
         self.assertEqual(photo_labels.CARD_OVERLAY_FILL, '#3F6A4E')
         self.assertEqual(photo_labels.CARD_OVERLAY_STROKE, '#2F553D')
-        self.assertEqual(photo_labels.CARD_OVERLAY_FILL_ALPHA, 0.92)
+        self.assertEqual(photo_labels.CARD_OVERLAY_FILL_ALPHA, 1)  # at 0.92 the card number could be read through it
 
         # Axis-aligned list bbox & dict bbox (including out-of-bounds and swapped coordinates) -> 4 clamped vertices.
         bbox_ov = photo_labels.card_overlay_data([20, 30, 180, 130], (640, 480), '比例尺卡片')
         self.assertEqual(bbox_ov['points'], [[20.0, 30.0], [180.0, 30.0], [180.0, 130.0], [20.0, 130.0]])
-        self.assertEqual((bbox_ov['label'], bbox_ov['fill'], bbox_ov['fill_alpha']), ('比例尺卡片', '#3F6A4E', 0.92))
+        self.assertEqual((bbox_ov['label'], bbox_ov['fill'], bbox_ov['fill_alpha']), ('比例尺卡片', '#3F6A4E', 1))
 
         dict_ov = photo_labels.card_overlay_data(
             {'x_min': 700, 'y_min': 520, 'x_max': -15, 'y_max': 400}, (640, 480), 'Reference card')
@@ -249,6 +249,26 @@ class UIAdapterTests(unittest.TestCase):
                 done = subprocess.run(['node', '--check', '--input-type=module', '-'], input=script,
                                       capture_output=True, text=True, encoding='utf-8', timeout=30)
                 self.assertEqual(done.returncode, 0, f'{name}: {done.stderr}')
+
+    def test_nothing_on_the_card_shows_in_a_picture_that_is_kept(self):
+        """The saved picture and the photos in the meal log: the cover is opaque and a little larger than the card."""
+        import shutil
+        import subprocess
+        from src.ui import result_image
+        if not shutil.which('node'):
+            self.skipTest('needs Node')
+        done = subprocess.run(['node', '--input-type=module', '-'], input=result_image.PAGE_PHOTO_JS + """
+const calls = [], g = new Proxy({ globalAlpha: 1 }, { get: (own, key) => (key in own ? own[key]
+  : (...given) => { calls.push({ key, given, alpha: own.globalAlpha, color: own.fillStyle }); return { width: 10 }; }) });
+hideCard(g, [[10, 10], [110, 10], [110, 60], [10, 60]], 5, 5, 2, 'Card', { size: 24, family: 'sans-serif' });
+console.log(JSON.stringify(calls));
+""", capture_output=True, text=True, encoding='utf-8', timeout=30)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        calls = json.loads(done.stdout)
+        fill = next(call for call in calls if call['key'] == 'fill')
+        self.assertEqual((fill['alpha'], fill['color']), (1, '#3F6A4E'))
+        xs, ys = zip(*(call['given'] for call in calls if call['key'] in ('moveTo', 'lineTo')))
+        self.assertTrue(min(xs) < 25 and max(xs) > 225 and min(ys) < 25 and max(ys) > 125, (xs, ys))  # card: 25 to 225, 25 to 125
 
     def test_food_box_from_two_corners(self):
         from src.ui.corner_picker import box_from_corners
