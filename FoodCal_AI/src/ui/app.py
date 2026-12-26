@@ -48,8 +48,8 @@ from src.ui.meal_log import log_bar
 from src.ui.photo_labels import COLORS, data_url, label_data, labelled_photo
 from src.ui.result_image import save_button
 from src.portion.multi_view import marked_card_geometry, side_view_geometry, vertical_card_scale
-from src.portion.nutrition_model import (COOKING_METHODS, INGREDIENTS, add_nutrients, empty_nutrients, macros_for_grams,
-                                         nutrients_for_grams)
+from src.portion.nutrition_model import (COOKING_METHODS, INGREDIENTS, NUTRIENTS, add_nutrients, empty_nutrients,
+                                         macros_for_grams, nutrients_for_grams)
 from src.portion.rough_volume import FOOD_TEMPLATES, cm_per_px
 from src.detection.claude_vision import RecognitionError
 from src.detection.gemini_vision import (gemini_clients, recognize_foods_gemini, recognize_profile_view,
@@ -1177,14 +1177,16 @@ def picture_data(items, rows, total, macros, size):
     }
 
 
-def meal_data(rows):
-    """What the log keeps of this meal: each dish as the page shows it, without numbers when it is not counted. 'photo'
+def meal_data(rows, total, macros):
+    """What the log keeps of this meal, to add a day up: each dish as the page shows it, without numbers when it is not
+    counted, the kcal of the cooking, and the other nutrients, each with whether some food lacks a value for it. 'photo'
     only tells the browser which logged meal is the one on this page; it is not kept."""
     def dish(row):
-        macros = dish_macros(row)
+        grams = dish_macros(row)
         return {'name': row['name'], 'grams': int(row['grams']['mid']) if row['kcal'] is not None else None,
-                'kcal': dish_kcal(row), **{k: float(macros[k]) if k in macros else None for k in theme.MACRO_COLORS}}
-    return {'photo': input_tag(), 'dishes': [dish(row) for row in rows]}
+                'kcal': dish_kcal(row), **{k: float(grams[k]) if k in grams else None for k in theme.MACRO_COLORS}}
+    return {'photo': input_tag(), 'dishes': [dish(row) for row in rows], 'cooking': int(total['hidden']['mid']),
+            'nutrients': {k: [float(n['visible'] + n['hidden']), n['partial']] for k, n in macros['nutrients'].items()}}
 
 
 def log_words(*names):
@@ -1218,14 +1220,23 @@ def kept_page(result, items, rows, total, macros):
 def history_data(apart=False):
     """What the log needs to show itself: the texts, and the addresses of its own page and of the app. apart: on that
     page, not in the window over the app."""
-    macros, lang = [(k, t('macro.' + k)) for k in theme.MACRO_COLORS], language()
-    return {'lang': lang, 'apart': apart, 'links': {'home': f'/?lang={lang}', 'apart': f'/history?lang={lang}'}, 'words': {
-        **log_words('open', 'title', 'lead', 'meals', 'remove', 'removed', 'undo', 'more', 'export', 'clear', 'clear_sure',
-                    'note', 'note_webkit', 'window', 'back', 'home', 'no_page', 'missing'),
-        'empty': t('log.empty', button=t('log.save')), 'cancel': t('btn.cancel'), 'close': t('image.close'),
-        'and': t('sep.list'), 'macros': macros,
-        'columns': [t('log.date'), t('log.time'), t('log.dish'), t('log.weight') + ' (g)', 'kcal',
-                    *(f'{name} (g)' for _, name in macros)]}}
+    lang, units = language(), {key: (unit, -step.as_tuple().exponent) for key, _, unit, step in NUTRIENTS}
+    macros = [(k, t('macro.' + k), color, theme.MACRO_KCAL[k]) for k, color in theme.MACRO_COLORS.items()]
+    kinds = ('day', 'week', 'month', 'year')
+    return {
+        'lang': lang, 'apart': apart, 'links': {'home': f'/?lang={lang}', 'apart': f'/history?lang={lang}'},
+        'macros': macros, 'nutrients': [(k, theme.nutrient_name(k), *units[k]) for k in theme.NUTRIENT_ORDER],
+        'words': {
+            **log_words('open', 'title', 'today', 'earlier', 'later', 'total', 'average', 'days', 'left_out', 'none', 'meals',
+                        'remove', 'removed', 'undo', 'export', 'clear', 'clear_sure', 'note', 'note_webkit', 'window',
+                        'back', 'home', 'no_page', 'missing'),
+            'kinds': {kind: t('log.' + kind) for kind in kinds}, 'leads': {kind: t('log.lead_' + kind) for kind in kinds},
+            'food': t('summary.visible_pill'), 'cooking': t('summary.recipe_pill'), 'macros_head': t('summary.macros_head'),
+            'others': t('nut.other_head'), 'partial': t('nut.partial_note'),
+            'empty': t('log.empty', button=t('log.save')), 'cancel': t('btn.cancel'), 'close': t('image.close'),
+            'and': t('sep.list'),
+            'columns': [t('log.date'), t('log.time'), t('log.dish'), t('log.weight') + ' (g)', 'kcal',
+                        *(f'{name} (g)' for _, name, _, _ in macros)]}}
 
 
 def page_title(leave):
@@ -1684,7 +1695,7 @@ def main():
         preview = preview_image(raw)
         if total is not None:
             with st.container(key='fc_keep', horizontal=True):
-                log_bar('log_meal', {'lang': language(), 'meal': meal_data(rows),
+                log_bar('log_meal', {'lang': language(), 'meal': meal_data(rows, total, macros),
                                      'page': kept_page(result, items, rows, total, macros),
                                      'words': log_words('save', 'saved', 'failed', 'follows', 'numbers_only', 'when', 'see',
                                                         'meals')})

@@ -786,7 +786,7 @@ class StreamlitOfflineTests(unittest.TestCase):
 
     def test_a_meal_can_be_logged_in_the_visitors_browser(self):
         """The page hands over this meal's numbers and the texts; what is in the log stays in the browser."""
-        from src.ui import history, meal_log
+        from src.ui import history, meal_log, theme
         unknown = {'detection_id': 'G2', 'class_name': 'other', 'display_name': '仙草凍', 'components': [('other', 100)]}
         with patch('src.ui.meal_log.log_bar') as bar, patch('src.ui.history.history_view') as view:
             AppTest.from_file(str(Path(__file__).resolve().parents[1]/'src/ui/app.py'), default_timeout=10).run()
@@ -796,16 +796,23 @@ class StreamlitOfflineTests(unittest.TestCase):
             self.type_grams(app, G1=150)
             data, log = (json.loads(json.dumps(drawn.call_args.args[1])) for drawn in (bar, view))  # as the browser gets it
         self.assertFalse(app.exception)
-        self.assertEqual(data['meal'], {'photo': str(app.session_state['input_key'][0])[:12], 'dishes': [
+        nutrients = data['meal'].pop('nutrients')
+        self.assertEqual(data['meal'], {'photo': str(app.session_state['input_key'][0])[:12], 'cooking': 0, 'dishes': [
             {'name': '白飯', 'grams': 150, 'kcal': 274, 'protein': 4.6, 'carb': 61.5, 'fat': 0.4},  # as on the page
             {'name': '仙草凍', 'grams': None, 'kcal': None, 'protein': None, 'carb': None, 'fat': None}]})
-        self.assertEqual(set(log), {'lang', 'words', 'apart', 'links'})
+        self.assertEqual(set(log), {'lang', 'words', 'apart', 'links', 'macros', 'nutrients'})
+        self.assertEqual(set(nutrients), {key for key, *_ in log['nutrients']})  # a day adds up every one it shows
+        self.assertTrue(all(value >= 0 and partial for value, partial in nutrients.values()))  # one dish is not counted
+        self.assertIn(['sodium_mg', '鈉', 'mg', 0], log['nutrients'])
+        self.assertIn(['fat', '脂肪', theme.MACRO_COLORS['fat'], 9], log['macros'])
         self.assertEqual((log['apart'], log['links']), (False, {'home': '/?lang=zh-TW', 'apart': '/history?lang=zh-TW'}))
         self.assertIn('記下這餐', log['words']['empty'])  # an empty log says which button fills it
         self.assertEqual(log['words']['columns'],
                          ['日期', '時間', '菜名', '重量 (g)', 'kcal', '蛋白質 (g)', '醣類 (g)', '脂肪 (g)'])
         for script, words in ((meal_log.BAR_JS, data['words']), (history.JS, log['words'])):
-            self.assertEqual(set(re.findall(r'words\.(\w+)', script)) - set(words), set())  # nothing shown 'undefined'
+            self.assertEqual(set(re.findall(r'words\.(\w+)', script)), set(words))  # nothing 'undefined', nothing for nothing
+        kinds = re.search(r'const KINDS = \[(.+)\]', history.CALENDAR_JS)[1].replace("'", '').split(', ')
+        self.assertEqual((list(log['words']['kinds']), list(log['words']['leads'])), (kinds, kinds))
 
     def test_a_logged_meal_keeps_the_page_it_had(self):
         """The parts of the result page go to the log as they are; the browser adds the photo, which it has already."""

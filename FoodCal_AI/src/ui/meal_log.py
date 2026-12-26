@@ -39,8 +39,9 @@ CSS = """
 @media (max-width: 640px) { .fc-log-bar .save { flex: 1 0 100%; } }
 """
 
-# What history.py needs as well. A meal is {id, at, dishes}: at is local time as the date field writes it ('2026-12-26T18:05'),
-# and a dish that has no calories holds null for its numbers. Tested with node in tests/test_meal_log.py.
+# What history.py needs as well. A meal is {id, at, dishes, cooking, nutrients}: at is local time as the date field writes
+# it ('2026-12-26T18:05'), and a dish that has no calories holds null for its numbers. The first meals, logged on
+# 2026-12-26, have no cooking and nutrients. Tested with node in tests/test_meal_log.py.
 STORE_JS = r"""
 const KEY = 'foodcal.meals.v1', CHANGED = 'foodcal-meals', SHOW = 'foodcal-history';  // a key, and two events
 // Which logged meal belongs to a photo, for as long as this page is open: that one follows the page.
@@ -98,19 +99,18 @@ const local = (d) => [d.getFullYear(), two(d.getMonth() + 1), two(d.getDate())].
   `T${two(d.getHours())}:${two(d.getMinutes())}`;
 const dayOf = (meal) => meal.at.slice(0, 10);
 const fill = (text, value) => text.replace(/\{\w+\}/, () => value);  // a text's one {placeholder}
-const byDay = (meals) => {  // [[day, its meals], ...], the newest first
+const byDay = (meals) => {  // a Map of each day to its meals, in the order they were eaten
   const days = new Map();
-  for (const meal of [...meals].sort((a, b) => b.at.localeCompare(a.at))) {
+  for (const meal of [...meals].sort((a, b) => a.at.localeCompare(b.at))) {
     if (!days.has(dayOf(meal))) days.set(dayOf(meal), []);
     days.get(dayOf(meal)).push(meal);
   }
-  return [...days];
+  return days;
 };
 const sum = (meals, what) => meals.flatMap(({ dishes }) => dishes).reduce((all, dish) => all + (dish[what] ?? 0), 0);
-const energy = (meals) => {  // at least so much, when a dish could not be counted
-  const some = meals.some(({ dishes }) => dishes.some(({ kcal }) => kcal === null));
-  return `${some ? '≥ ' : ''}${Math.round(sum(meals, 'kcal'))} kcal`;
-};
+const leftOut = (meals) => meals.flatMap(({ dishes }) => dishes).filter(({ kcal }) => kcal === null);
+const least = (meals) => (leftOut(meals).length ? '≥ ' : '');  // at least so much, when a dish could not be counted
+const energy = (meals) => `${least(meals)}${Math.round(sum(meals, 'kcal'))} kcal`;
 const dayName = (day, lang) => new Intl.DateTimeFormat(lang, {
   month: 'numeric', day: 'numeric', weekday: 'short',
   ...(day.slice(0, 4) === local(new Date()).slice(0, 4) ? {} : { year: 'numeric' }),
@@ -166,6 +166,8 @@ const keep = async (id, page, same) => {
   window.dispatchEvent(new Event(CHANGED));  // the list can show the photo now
 };
 
+const facts = ({ dishes, cooking, nutrients }) => ({ dishes, cooking, nutrients });  // of the meal on the page
+
 export default function (component) {
   const { data, parentElement } = component;
   const root = parentElement.querySelector('.fc-log-bar');
@@ -176,8 +178,8 @@ export default function (component) {
   const draw = () => {
     const { meal, page, words, lang } = root.page;
     const meals = read(), logged = meals.find(({ id }) => id === mine.get(meal.photo));
-    if (logged && JSON.stringify(logged.dishes) !== JSON.stringify(meal.dishes)) {
-      logged.dishes = meal.dishes;  // a weight was changed after the meal was logged
+    if (logged && JSON.stringify(facts(logged)) !== JSON.stringify(facts(meal))) {
+      Object.assign(logged, facts(meal));  // a weight was changed after the meal was logged
       if (write(meals)) return;  // which draws this again
     }
     label.textContent = words.save;
@@ -205,7 +207,7 @@ export default function (component) {
     save.addEventListener('click', () => {
       const { meal } = root.page, id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       mine.set(meal.photo, id);
-      root.failed = !write([...read(), { id, at: local(new Date()), dishes: meal.dishes }]);
+      root.failed = !write([...read(), { id, at: local(new Date()), ...facts(meal) }]);
       if (root.failed) root.draw();
     });
     when.addEventListener('change', () => {
