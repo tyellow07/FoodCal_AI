@@ -4,7 +4,12 @@ The visitor's browser draws it (st.components.v2, inline HTML/CSS/JS, no build s
 server does no work, nothing is uploaded, and every page language has its own font. The photo is the one already on the
 page; the reference card on it is painted over, since a kept picture is easily passed on.
 """
+import json
+
 import streamlit as st
+
+from .photo_labels import (CARD_OVERLAY_FILL, CARD_OVERLAY_FILL_ALPHA, CARD_OVERLAY_STROKE,
+                           CARD_OVERLAY_STROKE_WIDTH, CARD_OVERLAY_TEXT_COLOR)
 
 HTML = ('<div class="fc-save"><button type="button" class="open"><svg viewBox="0 0 24 24" aria-hidden="true">'
         '<path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14"/></svg><span></span></button>'
@@ -37,7 +42,11 @@ CSS = """
 """
 
 # Shared with the meal log, which keeps the photos of a logged meal.
-PAGE_PHOTO_JS = """
+_CARD_STYLE_JS = (
+    f'const CARD_STYLE = {json.dumps({"fill": CARD_OVERLAY_FILL, "fillAlpha": CARD_OVERLAY_FILL_ALPHA, "stroke": CARD_OVERLAY_STROKE, "strokeWidth": CARD_OVERLAY_STROKE_WIDTH, "textColor": CARD_OVERLAY_TEXT_COLOR})};\n'
+)
+
+PAGE_PHOTO_JS = _CARD_STYLE_JS + """
 // A photo as it stands on the page, with or without names, or being marked. where: the key of what it is drawn in.
 const pagePhoto = (where) => {
   for (const host of document.querySelectorAll(`.st-key-${where}, .st-key-${where} *`)) {
@@ -47,18 +56,57 @@ const pagePhoto = (where) => {
   return null;
 };
 // Covers the reference card on a photo drawn at (x, y), k times the size the card's corners are measured in. name is
-// written on it when it fits; size is its height.
-const hideCard = (g, card, x, y, k, name, { size, family, color }) => {
-  const [cx, cy] = [0, 1].map((i) => card.reduce((sum, p) => sum + p[i], 0) / 4);
-  g.beginPath();  // a little larger than the card, so no edge of it shows
-  card.forEach((p) => g.lineTo(x + (cx + (p[0] - cx) * 1.06) * k, y + (cy + (p[1] - cy) * 1.06) * k));
+// written on it when it fits; size is the maximum label height.
+const hideCard = (g, card, x, y, k, name, { size, family }) => {
+  const pts = card.map((p) => [x + p[0] * k, y + p[1] * k]);
+  const cx = pts.reduce((sum, p) => sum + p[0], 0) / 4;
+  const cy = pts.reduce((sum, p) => sum + p[1], 0) / 4;
+  g.save();
+  g.beginPath();
+  pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
   g.closePath();
-  Object.assign(g, { fillStyle: '#E4E8E2', strokeStyle: '#CBD3CA', lineWidth: size / 11 });
+  g.globalAlpha = CARD_STYLE.fillAlpha;
+  g.fillStyle = CARD_STYLE.fill;
   g.fill();
+  g.globalAlpha = 1;
+  g.strokeStyle = CARD_STYLE.stroke;
+  g.lineWidth = Math.max(1.5, CARD_STYLE.strokeWidth);
+  g.lineJoin = 'round';
   g.stroke();
-  Object.assign(g, { font: `600 ${size}px ${family}`, fillStyle: color, textAlign: 'center' });
-  const span = Math.hypot(card[1][0] - card[0][0], card[1][1] - card[0][1]) * k;
-  if (g.measureText(name).width < span - size * 0.7) g.fillText(name, x + cx * k, y + cy * k + size * 0.36);
+  const text = String(name || '').trim();
+  if (text) {
+    const vA = [((pts[1][0] - pts[0][0]) + (pts[2][0] - pts[3][0])) / 2,
+                ((pts[1][1] - pts[0][1]) + (pts[2][1] - pts[3][1])) / 2];
+    const vB = [((pts[2][0] - pts[1][0]) + (pts[3][0] - pts[0][0])) / 2,
+                ((pts[2][1] - pts[1][1]) + (pts[3][1] - pts[0][1])) / 2];
+    const lenA = Math.hypot(vA[0], vA[1]), lenB = Math.hypot(vB[0], vB[1]);
+    const longVec = lenA >= lenB ? vA : vB, longLen = Math.max(lenA, lenB);
+    let area = 0;
+    for (let i = 0; i < 4; i += 1) {
+      const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % 4];
+      area += ax * by - bx * ay;
+    }
+    const perpH = longLen > 0 ? Math.abs(area) * 0.5 / longLen : 0;
+    const safeW = longLen * 0.80, safeH = perpH * 0.62;
+    if (safeW >= 24 && safeH >= 10) {
+      let angle = Math.atan2(longVec[1], longVec[0]);
+      if (angle > Math.PI / 2) angle -= Math.PI;
+      if (angle <= -Math.PI / 2) angle += Math.PI;
+      if (Math.abs(angle) < 0.014) angle = 0;
+      let px = Math.min(size, Math.max(8.5, Math.min(safeH * 0.62, longLen * 0.16)));
+      g.font = `600 ${px}px ${family}`;
+      const w = g.measureText(text).width;
+      if (w > safeW) px = px * (safeW / w);
+      if (px >= 8) {
+        g.translate(cx, cy);
+        if (angle) g.rotate(angle);
+        Object.assign(g, { font: `600 ${px}px ${family}`, fillStyle: CARD_STYLE.textColor,
+                           textAlign: 'center', textBaseline: 'middle' });
+        g.fillText(text, 0, 0);
+      }
+    }
+  }
+  g.restore();
 };
 """
 

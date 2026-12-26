@@ -691,7 +691,8 @@ def named_items(items, rows):
 def result_photo(photo, items, rows=None):
     """The recognised photo with dish names + concise ingredient subtitles and single-line action buttons."""
     named = named_items(items if st.session_state.get('show_boxes', True) else [], rows)
-    labelled_photo(photo['shown'], photo['size'], named, key='top_labels', alt=t('head.plate'))
+    labelled_photo(photo['shown'], photo['size'], named, key='top_labels', alt=t('head.plate'),
+                   card=st.session_state.get('card_box'), card_label=t('image.card'))
     no_card = st.session_state.get('card_box') is None
     if no_card:
         st.warning(t('warn.no_card'))
@@ -766,7 +767,8 @@ def manual_food_box(photo, result, tag):
         return dict(zip(('x_min', 'y_min', 'x_max', 'y_max'), box)) if box else None
     reused = by_id[choice]
     labelled_photo(photo['shown'], photo['size'], [{**reused, 'display_name': dish_name(reused)}],
-                   key='reused_label', alt=t('head.plate'))
+                   key='reused_label', alt=t('head.plate'),
+                   card=st.session_state.get('card_box'), card_label=t('image.card'))
     return dict(reused['bounding_box'])
 
 
@@ -1456,7 +1458,8 @@ def seen_from_the_side(items, rows, boxes, kind):
 def side_result(items, rows, side, photo, kind='side'):
     """A side photo with the dishes Gemini found in it, and the grams with and without it."""
     found, table, unseen = seen_from_the_side(items, rows, side['boxes'], kind)
-    labelled_photo(photo['shown'], photo['size'], found, key=kind + '_labels', alt=t(kind + '.name'))
+    labelled_photo(photo['shown'], photo['size'], found, key=kind + '_labels', alt=t(kind + '.name'),
+                   card=side.get('card'), card_label=t('image.card'))
     st.markdown(table, unsafe_allow_html=True)  # as wide as the card: the names need the room
     if unseen:
         st.caption(unseen)

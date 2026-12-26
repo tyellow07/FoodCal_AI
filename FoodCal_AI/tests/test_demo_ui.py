@@ -210,6 +210,46 @@ class UIAdapterTests(unittest.TestCase):
         self.assertEqual([i['number'] for i in shown], [1, 8])
         self.assertEqual([i['color'] for i in shown], [COLORS[0], COLORS[1]])  # the colour of its number in the list
 
+    def test_card_overlay_handles_bbox_tilted_polygon_clamping_and_missing_card(self):
+        import shutil
+        import subprocess
+        from src.ui import photo_labels, result_image
+
+        self.assertEqual(photo_labels.CARD_OVERLAY_FILL, '#3F6A4E')
+        self.assertEqual(photo_labels.CARD_OVERLAY_STROKE, '#2F553D')
+        self.assertEqual(photo_labels.CARD_OVERLAY_FILL_ALPHA, 0.92)
+
+        # Axis-aligned list bbox & dict bbox (including out-of-bounds and swapped coordinates) -> 4 clamped vertices.
+        bbox_ov = photo_labels.card_overlay_data([20, 30, 180, 130], (640, 480), '比例尺卡片')
+        self.assertEqual(bbox_ov['points'], [[20.0, 30.0], [180.0, 30.0], [180.0, 130.0], [20.0, 130.0]])
+        self.assertEqual((bbox_ov['label'], bbox_ov['fill'], bbox_ov['fill_alpha']), ('比例尺卡片', '#3F6A4E', 0.92))
+
+        dict_ov = photo_labels.card_overlay_data(
+            {'x_min': 700, 'y_min': 520, 'x_max': -15, 'y_max': 400}, (640, 480), 'Reference card')
+        self.assertEqual(dict_ov['points'], [[0.0, 400.0], [640.0, 400.0], [640.0, 480.0], [0.0, 480.0]])
+
+        # Tilted 4-vertex polygon given out of order and slightly beyond bottom edge -> ordered & strictly clamped.
+        tilted = [[547.4, 779.3], [299.7, 621.4], [297.6, 789.5], [534.7, 613.4]]
+        tilted_ov = photo_labels.card_overlay_data(tilted, (1024, 781), '比例尺卡片')
+        self.assertEqual(len(tilted_ov['points']), 4)
+        for x, y in tilted_ov['points']:
+            self.assertTrue(0.0 <= x <= 1024.0 and 0.0 <= y <= 781.0, (x, y))
+        self.assertEqual(tilted_ov['points'], [[299.7, 621.4], [534.7, 613.4], [547.4, 779.3], [297.6, 781.0]])
+
+        # Missing, malformed, degenerate, or completely outside card -> safely None without raising.
+        for bad in (None, [], [1, 2], [10, 10, 10, 100], [[700, 10], [800, 10], [800, 90], [700, 90]],
+                    [[1, 2], [3, 'x'], [4, 5], [6, 7]], [True, 0, 50, 50], {'x_min': 0}):
+            self.assertIsNone(photo_labels.card_overlay_data(bad, (640, 480), '比例尺卡片'), bad)
+        self.assertNotIn('card_overlay', photo_labels.label_data((640, 480), [], card=None, card_label='比例尺卡片'))
+
+        # Layer order: card overlay is drawn before dish boxes and leader lines; JS parses cleanly in node.
+        self.assertLess(photo_labels.DRAW_JS.index('drawCardOverlay('), photo_labels.DRAW_JS.index('items.forEach('))
+        if shutil.which('node'):
+            for name, script in (('photo_labels', photo_labels.JS), ('result_image', result_image.JS)):
+                done = subprocess.run(['node', '--check', '--input-type=module', '-'], input=script,
+                                      capture_output=True, text=True, encoding='utf-8', timeout=30)
+                self.assertEqual(done.returncode, 0, f'{name}: {done.stderr}')
+
     def test_food_box_from_two_corners(self):
         from src.ui.corner_picker import box_from_corners
         self.assertEqual(box_from_corners([[120.6, 80.7], [10.4, 20.2]], (640, 480)), [10, 20, 121, 81])
@@ -932,6 +972,96 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertIsNone(app.session_state['plate_mode'])
         self.assertEqual(app.session_state['card_source'], 'manual')
         self.assertEqual(app.session_state['card_box'], [[40.0, 20.0], [300.0, 60.0], [290.0, 220.0], [30.0, 180.0]])
+
+    def test_card_overlay_syncs_with_manual_remark_toggle_side_views_and_languages(self):
+        """Green frontend card cover follows auto/manual marks, stays on when labels hide, clears during re-mark,
+        works on side photos, translates in all 6 languages, and leaves Gemini's grey API mask untouched."""
+        from src.detection.gemini_vision import mask_card, seal_photo
+        from src.ui import photo_labels
+        from src.ui.i18n import LANGUAGES
+
+        app = self.photo_app()
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app)
+
+        # 1. Initial display draws green overlay; turning off "顯示標示" hides dish boxes but keeps card covered.
+        drawn = []
+        with patch('src.ui.photo_labels.labelled_photo', side_effect=lambda *a, **k: drawn.append((a, k))):
+            app.run()
+            app.toggle(key='show_boxes').set_value(False).run()
+        self.assertFalse(app.exception)
+        self.assertEqual(drawn[0][1]['card'], [20, 20, 180, 120])
+        self.assertEqual(drawn[0][1]['card_label'], '比例尺卡片')
+        self.assertEqual(drawn[-1][0][2], [])  # dish labels hidden
+        self.assertEqual(drawn[-1][1]['card'], [20, 20, 180, 120])  # card cover stays on for privacy
+
+        # 2. Clicking "重標卡片" shows uncovered photo in corner_picker; completing 4 corners updates overlay immediately.
+        next(b for b in app.button if b.label == '重標卡片').click().run()
+        self.assertEqual(app.session_state['plate_mode'], 'card')
+        picked_calls, after_remark = [], []
+        with patch('src.ui.corner_picker.corner_picker', side_effect=lambda *a, **k: (picked_calls.append(a), None)[1]), \
+                patch('src.ui.photo_labels.labelled_photo', side_effect=lambda *a, **k: after_remark.append((a, k))):
+            app.run()
+        self.assertFalse(app.exception)
+        self.assertEqual(len(picked_calls), 1)
+        self.assertEqual(picked_calls[0][0], app.session_state['preview']['shown'])  # original unmasked photo
+        self.assertEqual(after_remark, [])  # green cover not shown while re-marking
+
+        new_quad = [[40.0, 20.0], [300.0, 60.0], [290.0, 220.0], [30.0, 180.0]]
+        tag = str(app.session_state['input_key'][0])[:12]
+        app.session_state['card_corners_' + tag] = {'corners': [[300, 60], [40, 20], [30, 180], [290, 220]]}
+        with patch('src.ui.photo_labels.labelled_photo', side_effect=lambda *a, **k: after_remark.append((a, k))):
+            app.run()
+        self.assertFalse(app.exception)
+        self.assertIsNone(app.session_state['plate_mode'])
+        self.assertEqual(after_remark[-1][1]['card'], new_quad)
+        ov = photo_labels.label_data((640, 480), [], card=after_remark[-1][1]['card'],
+                                     card_label=after_remark[-1][1]['card_label'])['card_overlay']
+        self.assertEqual(ov['points'], new_quad)
+
+        # 3. No card -> safely skipped without raising.
+        no_card_calls = []
+        app.session_state['card_box'], app.session_state['card_source'] = None, None
+        with patch('src.ui.photo_labels.labelled_photo', side_effect=lambda *a, **k: no_card_calls.append((a, k))):
+            app.run()
+        self.assertFalse(app.exception)
+        self.assertIsNone(no_card_calls[-1][1]['card'])
+        self.assertNotIn('card_overlay', photo_labels.label_data((640, 480), [], card=no_card_calls[-1][1]['card']))
+
+        # 4. All 6 languages pass their own localized card label.
+        app.session_state['card_box'] = new_quad
+        seen_labels = {}
+        for code in LANGUAGES:
+            calls = []
+            with patch('src.ui.photo_labels.labelled_photo', side_effect=lambda *a, **k: calls.append((a, k))):
+                app.selectbox(key='lang').set_value(code).run()
+            self.assertFalse(app.exception, code)
+            seen_labels[code] = calls[-1][1]['card_label']
+        self.assertEqual(seen_labels, {'zh-TW': '比例尺卡片', 'en': 'Reference card', 'ja': '基準カード',
+                                       'ko': '기준 카드', 'id': 'Kartu acuan', 'vi': 'Thẻ chuẩn'})
+
+        # 5. Side photo carries its own detected card quad into side_labels (and skips safely when None).
+        top, answer = self.plate_photos()
+        side_calls = []
+        with patch('src.ui.photo_labels.labelled_photo', side_effect=lambda *a, **k: side_calls.append((a, k))):
+            self.analysed_side(self.HELD_UP, **top, **answer)
+        side_drawn = [k for _, k in side_calls if k.get('key') == 'side_labels']
+        self.assertTrue(side_drawn)
+        self.assertEqual(side_drawn[-1]['card'], self.HELD_UP)
+        self.assertEqual(side_drawn[-1]['card_label'], '比例尺卡片')
+
+        # 6. Backend Gemini preprocessing still paints neutral grey (128, 128, 128) and strips EXIF metadata.
+        photo = Image.new('RGB', (400, 300), (250, 240, 230))
+        exif = Image.Exif()
+        exif[0x010F] = 'TestCam'
+        photo.info['exif'] = exif.tobytes()
+        masked = mask_card(photo, [[50, 50], [200, 50], [200, 145], [50, 145]])
+        self.assertEqual(masked.getpixel((120, 95)), (128, 128, 128))
+        sealed = seal_photo(photo, [[50, 50], [200, 50], [200, 145], [50, 145]])
+        with Image.open(BytesIO(sealed.jpeg)) as sent:
+            self.assertEqual(len(sent.getexif()), 0)
+            r, g, b = sent.getpixel((120, 95))
+            self.assertTrue(abs(r - 128) <= 3 and abs(g - 128) <= 3 and abs(b - 128) <= 3, (r, g, b))
 
     def test_mixed_dish_ingredient_editing_state_and_two_way_sync(self):
         """Mixed dishes expand into editable ingredient rows; edits persist across reruns, toggles, and language switches."""

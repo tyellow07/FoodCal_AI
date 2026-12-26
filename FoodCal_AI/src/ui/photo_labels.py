@@ -10,10 +10,19 @@ in the blank margin outside the photo (left and right beside the photo whenever 
 very narrow phone screens with long names) — never placed on top of the photo or reduced to bare numbers.
 """
 import base64
+import math
 
 import streamlit as st
 
 from .i18n import join
+
+# Frontend reference/student-card privacy overlay (drawn in the browser above the photo, below dish boxes & callouts).
+# Adjust CARD_OVERLAY_FILL_ALPHA between 0.0 and 1.0: 0.92–1.0 for near-opaque privacy masking, ~0.55 for translucent.
+CARD_OVERLAY_FILL = '#3F6A4E'        # project deep sage green (--fc-green)
+CARD_OVERLAY_STROKE = '#2F553D'      # crisp darker sage border
+CARD_OVERLAY_FILL_ALPHA = 0.92       # default near-opaque cover hiding card numbers & stamps
+CARD_OVERLAY_STROKE_WIDTH = 2.5      # border width in screen px
+CARD_OVERLAY_TEXT_COLOR = '#FFFFFF'  # centered label color on the green card cover
 
 HTML = '<div class="fc-labels"></div>'
 
@@ -75,12 +84,78 @@ const drawLabels = ({ data, parentElement }) => {  // returns how to stop; histo
   });
   root.replaceChildren(img, svg, ...tags);
 
-  const shape = (tag, attrs) => {
+  const shape = (tag, attrs, into = svg) => {
     const el = document.createElementNS(NS, tag);
-    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-    svg.appendChild(el);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v !== '' && v !== null && v !== undefined) el.setAttribute(k, v);
+    }
+    into.appendChild(el);
+    return el;
   };
   const clamp = (v, low, high) => Math.max(low, Math.min(v, high));
+  const clipId = 'fc-photo-clip-' + Math.random().toString(36).slice(2, 9);
+
+  const drawCardOverlay = (ov, x0, y0, w, h) => {
+    const pts = ov.points.map(([px, py]) => [x0 + px / data.width * w, y0 + py / data.height * h]);
+    const defs = shape('defs', {});
+    const clip = shape('clipPath', { id: clipId }, defs);
+    shape('rect', { x: x0, y: y0, width: w, height: h, rx: 12, ry: 12 }, clip);
+    const group = shape('g', { class: 'card-overlay', 'clip-path': `url(#${clipId})` });
+    const poly = pts.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
+    shape('polygon', {
+      points: poly,
+      fill: ov.fill,
+      'fill-opacity': ov.fill_alpha,
+      stroke: ov.stroke,
+      'stroke-width': ov.stroke_width,
+      'stroke-linejoin': 'round',
+    }, group);
+    const text = String(ov.label || '').trim();
+    if (!text) return;
+    const cx = pts.reduce((s, p) => s + p[0], 0) / 4;
+    const cy = pts.reduce((s, p) => s + p[1], 0) / 4;
+    const vA = [((pts[1][0] - pts[0][0]) + (pts[2][0] - pts[3][0])) / 2,
+                ((pts[1][1] - pts[0][1]) + (pts[2][1] - pts[3][1])) / 2];
+    const vB = [((pts[2][0] - pts[1][0]) + (pts[3][0] - pts[0][0])) / 2,
+                ((pts[2][1] - pts[1][1]) + (pts[3][1] - pts[0][1])) / 2];
+    const lenA = Math.hypot(vA[0], vA[1]);
+    const lenB = Math.hypot(vB[0], vB[1]);
+    const longVec = lenA >= lenB ? vA : vB;
+    const longLen = Math.max(lenA, lenB);
+    let area = 0;
+    for (let i = 0; i < 4; i += 1) {
+      const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % 4];
+      area += ax * by - bx * ay;
+    }
+    area = Math.abs(area) * 0.5;
+    const perpH = longLen > 0 ? area / longLen : 0;
+    const safeW = longLen * 0.80;
+    const safeH = perpH * 0.62;
+    if (safeW < 28 || safeH < 11) return;
+    let angle = Math.atan2(longVec[1], longVec[0]) * 180 / Math.PI;
+    if (angle > 90) angle -= 180;
+    if (angle <= -90) angle += 180;
+    if (Math.abs(angle) < 0.8) angle = 0;
+    let fontSize = clamp(Math.min(safeH * 0.62, longLen * 0.16), 9, 15);
+    const labelEl = shape('text', {
+      x: cx.toFixed(1),
+      y: cy.toFixed(1),
+      fill: ov.text_color,
+      'font-size': fontSize.toFixed(1) + 'px',
+      'font-weight': '600',
+      'letter-spacing': '0.02em',
+      'text-anchor': 'middle',
+      'dominant-baseline': 'central',
+      transform: angle ? `rotate(${angle.toFixed(1)} ${cx.toFixed(1)} ${cy.toFixed(1)})` : '',
+    }, group);
+    labelEl.textContent = text;
+    const measured = typeof labelEl.getComputedTextLength === 'function' ? labelEl.getComputedTextLength() : 0;
+    if (measured > safeW) {
+      fontSize = fontSize * (safeW / measured);
+      if (fontSize < 8.5) labelEl.remove();
+      else labelEl.setAttribute('font-size', fontSize.toFixed(1) + 'px');
+    }
+  };
 
   const sides = (centres) => {  // true: the name goes to the left of the photo
     const left = centres.map(([x]) => x < 0.5);
@@ -115,6 +190,9 @@ const drawLabels = ({ data, parentElement }) => {  // returns how to stop; histo
     root.style.height = Math.ceil(height) + 'px';
     Object.assign(img.style, { left: x0 + 'px', top: y0 + 'px', width: w + 'px', height: h + 'px' });
     svg.replaceChildren();
+    if (data.card_overlay && Array.isArray(data.card_overlay.points) && data.card_overlay.points.length === 4) {
+      drawCardOverlay(data.card_overlay, x0, y0, w, h);
+    }
     items.forEach(({ box, color }) => {
       const [a, b, c, d] = [box[0] / data.width * w, box[1] / data.height * h, box[2] / data.width * w, box[3] / data.height * h];
       const at = { x: x0 + a, y: y0 + b, width: Math.max(c - a, 1), height: Math.max(d - b, 1), rx: clamp(Math.min(c - a, d - b) * 0.2, 4, 16) };
@@ -343,16 +421,97 @@ def label_items(items, size):
     return shown
 
 
-def label_data(size, items, alt=''):
+def _finite_number(value):
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def card_polygon(card, size):
+    """Normalise a card region into 4 ordered [x, y] vertices clamped to size=(w, h), or None if absent/invalid.
+
+    Supports both tilted 4-vertex polygons [[x, y], ...] and axis-aligned bboxes [x0, y0, x1, y1] or
+    {'x_min', 'y_min', 'x_max', 'y_max'} (automatically converted to 4 corners).
+    """
+    if card is None or not isinstance(size, (list, tuple)) or len(size) != 2:
+        return None
+    width, height = _finite_number(size[0]), _finite_number(size[1])
+    if width is None or height is None or width <= 0 or height <= 0:
+        return None
+
+    raw_points = None
+    if isinstance(card, dict) and all(k in card for k in ('x_min', 'y_min', 'x_max', 'y_max')):
+        vals = [_finite_number(card[k]) for k in ('x_min', 'y_min', 'x_max', 'y_max')]
+        if any(v is None for v in vals):
+            return None
+        x0, x1 = sorted((vals[0], vals[2]))
+        y0, y1 = sorted((vals[1], vals[3]))
+        raw_points = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    elif isinstance(card, (list, tuple)) and len(card) == 4:
+        if all(isinstance(p, (list, tuple)) and len(p) == 2 for p in card):
+            pts = [(_finite_number(p[0]), _finite_number(p[1])) for p in card]
+            if any(x is None or y is None for x, y in pts):
+                return None
+            raw_points = pts
+        else:
+            vals = [_finite_number(v) for v in card]
+            if any(v is None for v in vals):
+                return None
+            x0, x1 = sorted((vals[0], vals[2]))
+            y0, y1 = sorted((vals[1], vals[3]))
+            raw_points = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    else:
+        return None
+
+    clamped = [(min(max(x, 0.0), width), min(max(y, 0.0), height)) for x, y in raw_points]
+    cx = sum(x for x, _ in clamped) / 4.0
+    cy = sum(y for _, y in clamped) / 4.0
+    ordered = sorted(clamped, key=lambda p: math.atan2(p[1] - cy, p[0] - cx))
+    area = 0.5 * abs(sum(
+        ordered[i][0] * ordered[(i + 1) % 4][1] - ordered[(i + 1) % 4][0] * ordered[i][1]
+        for i in range(4)
+    ))
+    if area < 1.0:
+        return None
+    return [[round(x, 1), round(y, 1)] for x, y in ordered]
+
+
+def card_overlay_data(card, size, label=''):
+    """Browser payload for the sage-green reference card overlay, or None when no valid card is present."""
+    points = card_polygon(card, size)
+    if points is None:
+        return None
+    alpha = min(max(float(CARD_OVERLAY_FILL_ALPHA), 0.0), 1.0)
+    return {
+        'points': points,
+        'label': str(label or '').strip(),
+        'fill': CARD_OVERLAY_FILL,
+        'fill_alpha': round(alpha, 3),
+        'stroke': CARD_OVERLAY_STROKE,
+        'stroke_width': CARD_OVERLAY_STROKE_WIDTH,
+        'text_color': CARD_OVERLAY_TEXT_COLOR,
+    }
+
+
+def label_data(size, items, alt='', *, card=None, card_label=''):
     """What drawLabels draws over a photo; size is what the boxes of items are measured in. Only the photo's url is missing."""
     shown = label_items(items, size)
     names = join(item['name'] for item in shown)
-    return {'width': size[0], 'height': size[1], 'items': shown,
-            'alt': f'{alt}: {names}' if alt and names else alt or names}
+    out = {'width': size[0], 'height': size[1], 'items': shown,
+           'alt': f'{alt}: {names}' if alt and names else alt or names}
+    overlay = card_overlay_data(card, size, card_label)
+    if overlay is not None:
+        out['card_overlay'] = overlay
+    return out
 
 
-def labelled_photo(jpeg, size, items, key, alt=''):
-    """The photo (JPEG bytes) with the names and boxes of items; see label_data."""
+def labelled_photo(jpeg, size, items, key, alt='', *, card=None, card_label=''):
+    """The photo (JPEG bytes) with the names, boxes of items, and optional green card overlay; see label_data."""
     # Registered on every call, like the corner picker: each Streamlit runtime has its own registry.
     st.components.v2.component('fc_photo_labels', html=HTML, css=CSS, js=JS)(
-        key=key, width='stretch', data={'url': data_url(jpeg), **label_data(size, items, alt)})
+        key=key, width='stretch',
+        data={'url': data_url(jpeg), **label_data(size, items, alt, card=card, card_label=card_label)})
