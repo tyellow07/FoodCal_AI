@@ -31,6 +31,7 @@ from PIL import ImageDraw
 from src.portion.nutrition_model import COOKING_METHODS, INGREDIENTS
 from src.portion.rough_volume import FOOD_TEMPLATES
 from .claude_vision import CONFIDENCE, CONTAINERS, GRID, NAME_FIELDS, RecognitionError, items_from_answer, jpeg_bytes
+from .ingredient_names import ingredient_key
 
 # Free-tier quotas are per model (2026-11-20, AI Studio): Flash models 5 requests/minute and 20/day each, Flash Lite
 # 15/minute and 500/day. On 2026-11-20 the Flash models often answered 503/504 on the free tier while Flash Lite
@@ -49,7 +50,7 @@ _QUOTA_COOLDOWN = {}  # (endpoint cache key, model) -> monotonic time until whic
 _KEY_COOLDOWN = {}    # endpoint cache key -> monotonic time until which a rejected key is deferred
 # Gemini refuses a schema whose enums branch too much (400 "too much branching for serving"): on 2026-11-26 the
 # 226-key ingredient enum broke every request. So ingredient keys are listed in the instructions and checked on
-# our side (ingredient_key), and every enum left in the schemas stays at most this long (tested).
+# our side (ingredient_names.py), and every enum left in the schemas stays at most this long (tested).
 MAX_ENUM = 64
 _LAST_GOOD = {}  # endpoint cache key -> model that answered last time; tried first next time
 
@@ -306,20 +307,21 @@ def _parse_json(response):
         raise RecognitionError('gemini_answer_unreadable') from None
 
 
-_INGREDIENT_ALIASES = {
-    'scallions': 'scallion', 'green_onion': 'scallion', 'green_onions': 'scallion', 'spring_onion': 'scallion',
-    'spring_onions': 'scallion', 'chopped_scallion': 'scallion', 'chopped_scallions': 'scallion',
-}
+def _components_from(food):
+    """A food's components with the table's keys: the schema cannot hold those as an enum (see MAX_ENUM).
 
-
-def ingredient_key(text):
-    """An ingredient key as Gemini wrote it -> the table's key ('Pork Belly' -> pork_belly), else 'other'.
-
-    The schema cannot hold the ingredient keys as an enum (see MAX_ENUM), so this check replaces it.
+    When none of them is in the table but the food's own name is (皮蛋, made of 'other'), the food is that ingredient.
+    Without any components a known food_key has its usual ones, so the name only counts for the other foods.
     """
-    key = re.sub(r'[\s\-]+', '_', str(text or '').strip().lower())
-    key = _INGREDIENT_ALIASES.get(key, key)
-    return key if key in INGREDIENTS else 'other'
+    parts = food.get('components')
+    parts = [{**part, 'ingredient': ingredient_key(part.get('ingredient'))} for part in parts
+             if isinstance(part, dict)] if isinstance(parts, list) else []
+    usual = not parts and isinstance(food.get('food_key'), str) and food['food_key'] in FOOD_TEMPLATES
+    if not usual and all(part['ingredient'] == 'other' for part in parts):
+        for name in (food.get('name_zh'), food.get('name_en')):
+            if ingredient_key(name) != 'other':
+                return [{'ingredient': ingredient_key(name), 'share_percent': 100}]
+    return parts
 
 
 def _dishes_from(answer):
@@ -348,11 +350,7 @@ def _answer_from(response):
         if not (isinstance(box, list) and len(box) == 4 and all(isinstance(v, (int, float)) for v in box)):
             continue
         y0, x0, y1, x1 = box
-        parts = food.get('components')
-        if isinstance(parts, list):
-            parts = [{**part, 'ingredient': ingredient_key(part.get('ingredient'))} for part in parts
-                     if isinstance(part, dict)]
-            food = {**food, 'components': parts}
+        food = {**food, 'components': _components_from(food)}
         dish = dishes.get(food.get('dish_number')) if isinstance(food.get('dish_number'), int) else None
         foods.append({**food, 'box': {'x_min': x0, 'y_min': y0, 'x_max': x1, 'y_max': y1}, 'dish': dish})
     notes = answer.get('notes')
