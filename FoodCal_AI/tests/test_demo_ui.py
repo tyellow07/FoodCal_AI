@@ -377,7 +377,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertTrue(any('class="fc-name"' in m.value and '白飯' in m.value for m in app.markdown))
         self.assertFalse(any('Gemini 看照片辨識' in m.value for m in app.markdown))
         self.assertFalse(any('克數框不填就用粗估' in c.value for c in app.caption))
-        self.assertEqual([e.label for e in app.expander], ['辨識詳情', '資料來源與估算說明'])
+        self.assertEqual([e.label for e in app.expander], ['資料來源與估算說明'])
         app.run()  # the consent checkbox is not drawn any more, but the answer stays for the side photo
         self.assertTrue(app.session_state['gemini_consent'])
         self.assertFalse(any(c.key == 'gemini_consent' for c in app.checkbox))
@@ -499,7 +499,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         page = self.page_text(app)
         self.assertIn('已量垂直高度', page)
         self.assertIn('多視角整合', page)
-        self.assertIn('卡片直立（高 8.6 cm）', page)
+        self.assertIn('卡片直立（高 8.6 cm）', self.team_text(app))
 
         # Removing the vertical profile photo restores the upload dropzone.
         next(b for b in app.button if b.label == '刪除側視').click().run()
@@ -631,11 +631,12 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertFalse(app.error)
         page = self.page_text(app)
         self.assertIn('已量厚度', page)
-        self.assertRegex(page, r'斜視：相機仰角約 2\d°.*角度從盤子算出（直徑約 2\d cm） · 比例尺卡片已自動偵測，已在送出前塗掉')
+        self.assertNotIn('相機仰角', page)
         self.assertIn('只用俯視', page)  # the table of what was measured, thin foods too
         self.assertIn('flat', [i['shape'] for i in top['result']['items']])
         self.assertEqual(len(re.findall(r'<td>厚 <b', page)), len(top['result']['items']))
         self.assertTrue([b for b in app.button if b.label == '刪除斜視'])
+        self.assertRegex(self.team_text(app), r'斜視：相機仰角約 2\d°.*角度從盤子算出（直徑約 2\d cm） · 比例尺卡片已自動偵測，已在送出前塗掉')
 
     def test_a_dish_that_leans_on_another_says_why_it_is_not_measured(self):
         top, answer = self.plate_photos()
@@ -661,9 +662,8 @@ class StreamlitOfflineTests(unittest.TestCase):
         app, request = self.analysed_side(self.HELD_UP, **top, boxes={'G1': seen}, **answer)
         request.assert_called_once()
         self.assertFalse(app.error)
-        page = self.page_text(app)
-        self.assertIn('角度從碗口算出', page)
-        self.assertRegex(page, r'<td>碗深 <b')
+        self.assertRegex(self.page_text(app), r'<td>碗深 <b')
+        self.assertIn('角度從碗口算出', self.team_text(app))
         app, _ = self.analysed_side(self.HELD_UP, **top, boxes={'G1': {**seen, 'rim': None}}, **answer)
         self.assertTrue(any('整個盤子或碗都要入鏡' in e.value for e in app.error))
         self.assertTrue([b for b in app.button if b.label == '刪除並換一張斜視照'])
@@ -676,8 +676,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         app, request = self.analysed_side(None, press='照片裡沒有卡片 →', **top, **answer)
         request.assert_called_once()
         self.assertFalse(app.error)
-        page = self.page_text(app)
-        self.assertRegex(page, r'角度從盤子算出（直徑約 2\d cm） · 模型 test-model')  # and nothing about a card
+        self.assertRegex(self.team_text(app), r'角度從盤子算出（直徑約 2\d cm） · 模型 test-model')  # and nothing about a card
         app, _ = self.analysed_side(None)  # no plate and no bowl in the top photo: only a card could give the angle
         self.assertFalse([b for b in app.button if b.label == '照片裡沒有卡片 →'])
 
@@ -697,7 +696,7 @@ class StreamlitOfflineTests(unittest.TestCase):
                 self.assertNotIn('已量厚度', self.page_text(app))
         app, _ = self.analysed_side(self.FLAT, **top, **{**answer, 'plate': None})  # then a flat card has to do
         self.assertFalse(app.error)
-        self.assertIn('角度從平放的卡片算出', self.page_text(app))
+        self.assertIn('角度從平放的卡片算出', self.team_text(app))
 
     def test_card_held_up_without_a_plate_is_said_so(self):
         """Found, but upright in the hand: say what is wrong with it, not that it was not found; nothing is sent."""
@@ -721,7 +720,7 @@ class StreamlitOfflineTests(unittest.TestCase):
         app = self.photo_app()
         app.checkbox(key='gemini_consent').check().run()
         self.recognised(app).run()
-        self.assertEqual([e.label for e in app.expander], ['辨識詳情', '資料來源與估算說明'])
+        self.assertEqual([e.label for e in app.expander], ['資料來源與估算說明'])
         self.assertEqual(len(self.side_box(app)), 1)  # the side photo can still be added after recognition
         app.toggle(key='show_boxes').set_value(False).run()
         next(b for b in app.button if b.label == '加菜').click().run()
@@ -761,6 +760,11 @@ class StreamlitOfflineTests(unittest.TestCase):
     @staticmethod
     def page_text(app):
         return ' '.join(m.value for m in app.markdown if '<style' not in m.value)
+
+    def team_text(self, app):
+        """The same with ?dev=1 in the address, which also tells how the photos were read."""
+        app.query_params['dev'] = '1'
+        return self.page_text(app.run())
 
     def test_typed_grams_count_at_once_without_a_card(self):
         egg = {'detection_id': 'G2', 'class_name': 'visible_fried_egg', 'display_name': '荷包蛋',
@@ -896,7 +900,8 @@ class StreamlitOfflineTests(unittest.TestCase):
             self.assertNotEqual(changed[part], kept[part])  # and it follows a weight changed later
         self.assertIn('<b>150 g</b>', kept['dishes'])
         self.assertIn('<b>160 g</b>', changed['dishes'])
-        self.assertIn('衛福部', kept['notes'])  # where the numbers come from
+        self.assertIn('衛福部', kept['notes'])  # where the numbers come from, and nothing on the model
+        self.assertEqual(kept['notes'].count('<div>'), 1)
         photo, = kept['photos']
         self.assertEqual((photo['where'], photo['width'], photo['height'], len(photo['card'])), ('fc_plate', 640, 480, 4))
         self.assertEqual([item['name'] for item in photo['items']], ['白飯', dish['display_name']])  # drawn as text
@@ -1295,18 +1300,17 @@ class StreamlitOfflineTests(unittest.TestCase):
                             for m in app.markdown))
         self.assertFalse(any('part of Teriyaki chicken rice' in m.value for m in app.markdown))
 
-    def test_english_gemini_note_is_hidden_on_chinese_page(self):
+    def test_how_the_photo_was_read_is_only_for_the_team(self):
+        """The model, its tokens, the key and how the card was found mean nothing to a diner, nor does Gemini's note."""
         app = self.photo_app()
         app.checkbox(key='gemini_consent').check().run()
         self.recognised(app)
-        app.session_state['result'] = {
-            **app.session_state['result'],
-            'notes': 'The photo shows only a serving of plain white rice on a plate, alongside a student ID card.',
-        }
-        app.run()
+        app.session_state['result'] = {**app.session_state['result'], 'notes': 'The photo shows only plain white rice.'}
+        page = self.page_text(app.run())
         self.assertFalse(app.exception)
-        self.assertFalse(any('The photo shows only' in m.value for m in app.markdown))
-        self.assertTrue(any('class="fc-detail-list"' in m.value for m in app.markdown))
+        for text in ('test-model', 'tokens', '共用金鑰', '粗估區間', 'The photo shows only'):
+            self.assertNotIn(text, page)
+        self.assertRegex(self.team_text(app), r'<div>比例尺卡片：已手動標記。模型 test-model · 1 秒 · .* tokens（共用金鑰的免費額度）</div>')
 
     def test_a_wrongly_named_food_is_corrected_in_its_own_box(self):
         """Skip the wrong food, add the right ingredient with its cooking method, reusing the skipped food's box."""
@@ -1489,11 +1493,11 @@ class StreamlitOfflineTests(unittest.TestCase):
             clients.assert_called_once_with('AIzaOwnKey_123-x')
             self.assertEqual(shared_gemini_clients.cache_info().currsize, 0)  # a visitor's own key is not kept
             self.assertEqual(app.session_state['result']['key_source'], 'own')
-            self.assertTrue(any('（你的金鑰）' in m.value for m in app.markdown))  # inside bottom details expander
             app.run()  # the key box is gone after recognition; the key stays for the side photo
             self.assertEqual(app.session_state['own_api_key'].strip(), 'AIzaOwnKey_123-x')
             app.query_params['dev'] = '1'
             app.run()
+            self.assertIn('（你的金鑰）', self.page_text(app))
             self.assertTrue(app.json)
             shown = ' '.join(str(j.value) for j in app.json) + ' '.join(str(v) for v in app.query_params.values())
             self.assertNotIn('AIzaOwnKey', shown)  # never in the raw answer or the address
@@ -1505,7 +1509,6 @@ class StreamlitOfflineTests(unittest.TestCase):
             clients = self.recognise_with(app, return_value=self.FOUND)
         clients.assert_called_once_with('shared-key')
         self.assertEqual(app.session_state['result']['key_source'], 'shared')
-        self.assertTrue(any('（共用金鑰的免費額度）' in m.value for m in app.markdown))  # inside bottom details expander
 
     def test_without_a_shared_key_the_own_key_is_required(self):
         with patch.dict(os.environ, {'GEMINI_API_KEY': ''}):
