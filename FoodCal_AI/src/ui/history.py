@@ -129,6 +129,7 @@ CSS = photo_labels.CSS + """
   align-items: start; }
 .fc-history .card { padding: 1.25rem 1.35rem; border: 1px solid var(--fc-line); border-radius: 16px; background: var(--fc-card); }
 .fc-history .card + .card { margin-top: 1rem; }
+.fc-history .fc-detail-list > :not(:last-child) { display: none; }  /* older meals also kept how the photo was read */
 .fc-history table.plain { width: 100%; margin-top: 10px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .fc-history .plain :is(td, th) { padding: 7px 5px; border: 0; border-bottom: 1px solid var(--fc-line); text-align: right;
   color: var(--fc-ink); }

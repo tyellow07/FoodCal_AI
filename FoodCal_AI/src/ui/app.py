@@ -617,7 +617,7 @@ def upload_stage(key):
 
 
 def recognition_caption(result):
-    """Where the card came from and which model answered, under the recognised photo."""
+    """Where the card came from and which model answered."""
     auto, source = st.session_state.get('card_auto'), st.session_state.get('card_source')
     card_text = t('caption.card_auto' if source == 'auto' else 'caption.card_manual' if source == 'manual' else
                   'caption.card_none')
@@ -949,22 +949,6 @@ def row_meta(row):
     return f'{grams_text(row)} · {dish_kcal(row)} kcal' if typed else grams_text(row)
 
 
-def localized_notes(text):
-    """Return Gemini's free-text note only when it matches the page script (blocks stray English in CJK pages)."""
-    note = str(text or '').strip()
-    if not note:
-        return ''
-    lang = language()
-    if lang in ('zh-TW', 'ja', 'ko'):
-        has_cjk_or_kana = any(
-            ('\u4e00' <= c <= '\u9fff') or ('\u3040' <= c <= '\u30ff') or ('\uac00' <= c <= '\ud7af')
-            for c in note
-        )
-        if not has_cjk_or_kana and any('A' <= c <= 'Z' or 'a' <= c <= 'z' for c in note):
-            return ''
-    return note
-
-
 def _reset_dish_edits(dish_id, item):
     tag = input_tag()
     state = _dish_state(dish_id)
@@ -1219,7 +1203,7 @@ def log_words(*names):
     return {name: t('log.' + name) for name in names}
 
 
-def kept_page(result, items, rows, total, macros):
+def kept_page(items, rows, total, macros):
     """This result page as the log keeps it, to look at again later (history.py): its parts as HTML, in the language and
     with the numbers they have now, and what is drawn on each photo. The browser adds the photos, which it has already;
     'where' says in which part of the page."""
@@ -1240,7 +1224,7 @@ def kept_page(result, items, rows, total, macros):
     return {'summary': summary_html(rows, total, macros), 'photos': photos,
             'dishes': theme.card_head(t('head.recognition')) + theme.kept_dishes(dishes),
             'nutrition': nutrition_html(rows, total, macros),
-            'notes': theme.detail_list([*detail_lines(result, total), t('result.source_body')])}
+            'notes': theme.detail_list([t('result.source_body')])}
 
 
 def history_data(apart=False):
@@ -1588,7 +1572,7 @@ def dev_mode():
 
 def developer_details(result):
     """For the team, drawn only in dev mode (it means nothing to a diner): the files this server finds the card with and
-    why one cannot be read; after a recognition also Gemini's raw answer and the code tables."""
+    why one cannot be read; after a recognition also how each photo was read, Gemini's raw answer and the code tables."""
     logo, designs, problems = card_files()
     with st.container(border=True):
         st.markdown(t('dev.title'))
@@ -1598,6 +1582,8 @@ def developer_details(result):
             st.caption(t('dev.card_unreadable', reason=problem))
         if not result:
             return
+        lines = [recognition_caption(result), *side_caption(side_args() or {}), *profile_caption(profile_args() or {})]
+        st.markdown(theme.detail_list(lines), unsafe_allow_html=True)
         st.json({k: v for k, v in result.items() if k != 'items'}, expanded=False)
         st.json(result.get('items', []), expanded=False)
         st.caption(t('dev.methods') + join(f'{k}={v[0]}' for k, v in COOKING_METHODS.items()))
@@ -1654,25 +1640,11 @@ def profile_caption(args):
               model=profile.get('model'), seconds=profile.get('latency_s'))]
 
 
-def detail_lines(result, total):
-    """How the numbers came about: the card and the model, the range, Gemini's note, the side photos."""
-    notes = localized_notes(result.get('notes'))
-    lines = [recognition_caption(result)]
-    if total is not None:
-        lines.append(t('result.details_range', low=total['low'], high=total['high']))
-    if notes:
-        lines.append(notes)
-    return lines + side_caption(side_args() or {}) + profile_caption(profile_args() or {})
-
-
-def result_footer_expanders(result, total):
-    """Collapsible bottom sections on the result page: engineering telemetry and consolidated data/source notes."""
-    with st.container(key='fc_result_foot'):
-        with st.expander(t('result.details_title'), icon=':material/info:'):
-            st.markdown(theme.detail_list(detail_lines(result, total)), unsafe_allow_html=True)
-        with st.expander(t('result.source_title'), icon=':material/description:'):
-            st.markdown(theme.key_rule(), unsafe_allow_html=True)
-            st.caption(t('result.source_body'))
+def result_footer():
+    """At the bottom of the result page: where the numbers come from."""
+    with st.container(key='fc_result_foot'), st.expander(t('result.source_title'), icon=':material/description:'):
+        st.markdown(theme.key_rule(), unsafe_allow_html=True)
+        st.caption(t('result.source_body'))
 
 
 def show_what_changed(result):
@@ -1732,7 +1704,7 @@ def main():
         if total is not None:
             with st.container(key='fc_keep', horizontal=True):
                 log_bar('log_meal', {'lang': language(), 'meal': meal_data(rows, total, macros),
-                                     'page': kept_page(result, items, rows, total, macros),
+                                     'page': kept_page(items, rows, total, macros),
                                      'words': {**log_words('save', 'saved', 'moved', 'failed', 'follows', 'numbers_only',
                                                            'change', 'date', 'time', 'confirm'),
                                                'cancel': t('btn.cancel')}})
@@ -1752,7 +1724,7 @@ def main():
             with st.container(key='fc_start'):
                 start_card(raw, key)
     if result:
-        result_footer_expanders(result, total)
+        result_footer()
     if dev_mode():
         developer_details(result)
     st.markdown(theme.footer(), unsafe_allow_html=True)
