@@ -16,50 +16,56 @@ gracefully so callers always fall back to bounding-box geometry without raising:
    for z(r) = h (1 - r^p) (cone p=1 -> f_2d=0.50; paraboloid p=2 -> f_2d=0.67; slab p>=4 -> f_2d>=0.80).
 """
 from collections import OrderedDict
+from functools import wraps
 from hashlib import sha256
 import math
+from threading import Lock
 
 import cv2
 import numpy as np
 
 WORK_MAX_SIDE = 1024  # downsample large photos for fast (<15 ms) and noise-robust silhouette extraction
-_CACHE_MAX = 32       # keyed on (fn, sha256(jpeg), rounded coords): retains zero JPEG memory across reruns
-_RESULT_CACHE = OrderedDict()
+_CACHE_MAX = 256
+_RESULT_CACHE = OrderedDict()  # (function, sha256 of the photo, its outlines) -> result: no photo is kept
+_CACHE_LOCK = Lock()  # every visitor's page runs in its own thread
+_TRACING = Lock()     # one photo decoded at a time: the public site's memory is small
 
 
-def _cache_key(fn_name, jpeg, *params):
-    return (fn_name, sha256(jpeg).digest(), params) if isinstance(jpeg, (bytes, bytearray)) and jpeg else None
-
-
-def _cache_get(key):
-    if key is None or key not in _RESULT_CACHE:
-        return False, None
-    _RESULT_CACHE.move_to_end(key)
-    val = _RESULT_CACHE[key]
-    return True, ({k: (list(v) if isinstance(v, list) else v) for k, v in val.items()} if isinstance(val, dict) else val)
-
-
-def _cache_put(key, val):
-    if key is None:
-        return val
-    stored = {k: (list(v) if isinstance(v, list) else v) for k, v in val.items()} if isinstance(val, dict) else val
-    _RESULT_CACHE[key] = stored
-    _RESULT_CACHE.move_to_end(key)
-    while len(_RESULT_CACHE) > _CACHE_MAX:
-        _RESULT_CACHE.popitem(last=False)
-    return val
-
-
-def _rbox(box):
-    return tuple(round(float(v), 1) for v in box) if box is not None else None
-
-
-def _rquad(quad):
-    if quad is None:
+def _rounded(value):
+    """A number, a box or a card outline to a tenth of a pixel, as part of a cache key."""
+    if value is None:
         return None
-    if isinstance(quad[0], (list, tuple, np.ndarray)):
-        return tuple((round(float(p[0]), 1), round(float(p[1]), 1)) for p in quad)
-    return _rbox(quad)
+    return tuple(_rounded(v) for v in value) if hasattr(value, '__len__') else round(float(value), 1)
+
+
+def _copied(result):
+    return ({k: (list(v) if isinstance(v, list) else v) for k, v in result.items()} if isinstance(result, dict)
+            else result)
+
+
+def _remembered(trace):
+    """trace(jpeg, food_box, other=None), worked out once per photo and outline: the page asks again on every click.
+
+    None is remembered like any other result, so a photo that cannot be traced is not decoded over and over either.
+    """
+    @wraps(trace)
+    def run(jpeg, food_box, *other, **named):
+        if not jpeg:
+            return None
+        key = (trace.__name__, sha256(jpeg).digest(), _rounded(food_box),
+               _rounded([*other, *named.values()]))
+        with _CACHE_LOCK:
+            if key in _RESULT_CACHE:
+                _RESULT_CACHE.move_to_end(key)
+                return _copied(_RESULT_CACHE[key])
+        with _TRACING:
+            result = trace(jpeg, food_box, *other, **named)
+        with _CACHE_LOCK:
+            _RESULT_CACHE[key] = _copied(result)
+            while len(_RESULT_CACHE) > _CACHE_MAX:
+                _RESULT_CACHE.popitem(last=False)
+        return result
+    return run
 
 
 def _decode_scaled(jpeg):
@@ -154,35 +160,32 @@ def _top_foreground_mask(jpeg, food_box, plate_box=None):
     return fg, (fx0, fy0, fx1, fy1), sc
 
 
+@_remembered
 def trace_top_footprint(jpeg, food_box, plate_box=None):
     """Tight foreground box and occupancy {'fill': float, 'box': [x0, y0, x1, y1]} inside top-down `food_box`, or None.
 
     Eliminates box-slop bias when a detector draws a loose box spilling over empty plate rim or table corners:
     the returned tight box and its internal fill are invariant to loose box padding.
     """
-    ck = _cache_key('top_footprint', jpeg, _rbox(food_box), _rbox(plate_box))
-    hit, cached = _cache_get(ck)
-    if hit:
-        return cached
     res = _top_foreground_mask(jpeg, food_box, plate_box)
     if res is None:
-        return _cache_put(ck, None)
+        return None
     fg, (fx0, fy0, fx1, fy1), sc = res
     raw_fill = float(fg.mean())
     if not 0.25 <= raw_fill <= 0.96:
-        return _cache_put(ck, None)
+        return None
     ys, xs = np.nonzero(fg)
     if xs.size < 25:
-        return _cache_put(ck, None)
+        return None
     tx0, tx1 = int(xs.min()), int(xs.max()) + 1
     ty0, ty1 = int(ys.min()), int(ys.max()) + 1
     tight_area = float((tx1 - tx0) * (ty1 - ty0))
     tight_fill = float(fg[ty0:ty1, tx0:tx1].mean()) if tight_area > 0 else raw_fill
     if not 0.25 <= tight_fill <= 0.96:
-        return _cache_put(ck, None)
+        return None
     tight_box = [(fx0 + tx0) / sc, (fy0 + ty0) / sc, (fx0 + tx1) / sc, (fy0 + ty1) / sc]
-    return _cache_put(ck, {'fill': max(0.35, min(0.92, tight_fill)), 'box': tight_box,
-                           'raw_fill': max(0.35, min(0.92, raw_fill))})
+    return {'fill': max(0.35, min(0.92, tight_fill)), 'box': tight_box,
+            'raw_fill': max(0.35, min(0.92, raw_fill))}
 
 
 def trace_top_fill(jpeg, food_box, plate_box=None):
@@ -191,6 +194,7 @@ def trace_top_fill(jpeg, food_box, plate_box=None):
     return fp['raw_fill'] if fp is not None else None
 
 
+@_remembered
 def trace_profile_vessel(jpeg, food_box, card_quad=None):
     """Trace exterior plate/vessel silhouette below `food_box` in an eye-level profile photo, or return None.
 
@@ -201,13 +205,9 @@ def trace_profile_vessel(jpeg, food_box, card_quad=None):
     Returns {'plate': [px0, py0, px1, py1], 'base': [bx0, by0, bx1, by1], 'y_equator': float,
     'y_front_rim': float, 'elev_deg': float} in original photo pixels.
     """
-    ck = _cache_key('vessel', jpeg, _rbox(food_box), _rquad(card_quad))
-    hit, cached = _cache_get(ck)
-    if hit:
-        return cached
     img, sc = _decode_scaled(jpeg)
     if img is None:
-        return _cache_put(ck, None)
+        return None
     # Work at <= 640 px long side for fast (~15-25 ms) and smooth GrabCut graph-cut.
     h0, w0 = img.shape[:2]
     if max(h0, w0) > 640:
@@ -448,15 +448,16 @@ def trace_profile_vessel(jpeg, food_box, card_quad=None):
     py1 = (y_bot_r + ry0) * inv
     py0 = max(0.0, y_eq - (y_front - y_eq))
     bx0, bx1 = (bx0_r + rx0) * inv, (bx1_r + rx0) * inv
-    return _cache_put(ck, {
+    return {
         'plate': [px0, py0, px1, py1],
         'base': [bx0, max(py0, py1 - 12.0), bx1, py1],
         'y_equator': y_eq,
         'y_front_rim': y_front,
         'elev_deg': elev_deg,
-    })
+    }
 
 
+@_remembered
 def trace_profile_mound_power(jpeg, food_box, y_base=None):
     """Estimate power-law exponent p in [1.0, 3.5] of a mound silhouette z = h(1 - r^p) from its 2D profile shape.
 
@@ -464,13 +465,9 @@ def trace_profile_mound_power(jpeg, food_box, y_base=None):
     central lower food interior (FG) to measure the true silhouette area ratio f_2d = p / (p + 1) above y_base.
     Color-agnostic; returns None if the silhouette is fragmented or ambiguous.
     """
-    ck = _cache_key('mound_power', jpeg, _rbox(food_box), round(float(y_base), 1) if y_base is not None else None)
-    hit, cached = _cache_get(ck)
-    if hit:
-        return cached
     img, sc = _decode_scaled(jpeg)
     if img is None:
-        return _cache_put(ck, None)
+        return None
     h0, w0 = img.shape[:2]
     if max(h0, w0) > 640:
         gsc = 640.0 / float(max(h0, w0))
@@ -551,4 +548,4 @@ def trace_profile_mound_power(jpeg, food_box, y_base=None):
     if not 0.42 <= f_2d <= 0.85:
         return None
     p = f_2d / max(0.15, 1.0 - f_2d)
-    return _cache_put(ck, max(1.0, min(3.5, p)))
+    return max(1.0, min(3.5, p))

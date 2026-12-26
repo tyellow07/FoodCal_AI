@@ -14,6 +14,7 @@ from src.portion.multi_view import (
     _pinhole_diam, _profile_bowl_extent, _profile_plate_extent, _profile_plate_height,
     profile_measure, profile_volume, vertical_card_scale,
 )
+from src.portion import nutrition_model
 from src.portion.nutrition_model import (
     INGREDIENTS, STAPLE_STIR_FRY_OIL, STIR_FRIED_RICE_DENSITY, food_nutrition, nutrition_for_ingredients,
 )
@@ -190,7 +191,41 @@ class StapleStirFryNutritionTests(unittest.TestCase):
         self.assertIn('60/20/20', prompt)
         self.assertIn('scallion_pancake', prompt)
         for raw in ('scallion', 'Scallions', 'green_onion', 'green onion', 'spring_onion'):
-            self.assertEqual(ingredient_key(raw), 'garlic_chives', raw)
+            self.assertEqual(ingredient_key(raw), 'scallion', raw)
+
+    def test_every_ingredient_of_the_table_can_be_recognised(self):
+        from src.detection.gemini_vision import ingredient_key
+        self.assertEqual([key for key in INGREDIENTS if ingredient_key(key) != key], [])
+
+    def test_recipe_prior_never_drops_an_ingredient_it_has_no_role_for(self):
+        """A stir-fried pasta's family has no sauce role: the tomato sauce keeps its share instead of vanishing."""
+        for pasta, beef in ((45, 20), (20, 45)):  # a plausible staple share, and one the prior corrects
+            fused = dict(nutrition_model.fuse_recipe_prior([('pasta', pasta), ('tomato_sauce', 35), ('beef', beef)], 'stir_fried'))
+            self.assertEqual(fused['tomato_sauce'], 35)
+            self.assertAlmostEqual(float(sum(fused.values())), 100, delta=0.2)
+
+    def test_untraceable_photo_is_traced_once(self):
+        from unittest.mock import patch
+        from src.portion import bowl_profile
+        jpeg = b'not a photo, first seen in this test'
+        with patch.object(bowl_profile, '_decode_scaled', return_value=(None, 1.0)) as decode:
+            for trace in (bowl_profile.trace_top_footprint, bowl_profile.trace_profile_vessel,
+                          bowl_profile.trace_profile_mound_power):
+                self.assertIsNone(trace(jpeg, [10, 10, 90, 90]))
+                self.assertIsNone(trace(jpeg, [10, 10, 90, 90]))
+        self.assertEqual(decode.call_count, 3)
+
+    def test_unusable_profile_photo_falls_back_with_its_own_note(self):
+        """The eye-level photo's failure is not blamed on the oblique photo, which was never taken here."""
+        from src.ui.portions import portion_rows
+        dish = {'detection_id': 'G1', 'class_name': 'other', 'display_name': '湯', 'container': 'bowl',
+                'bounding_box': {'x_min': 100, 'y_min': 100, 'x_max': 300, 'y_max': 300},
+                'components': [('clear_broth', 100)], 'cooking_method': 'none'}
+        profile = {'geometry': vertical_card_scale([0, 0, 86, 54]),
+                   'boxes': {'G1': {'food': [10, 10, 90, 60], 'container': None, 'base': None}}}
+        [row], total, _ = portion_rows([dish], [300, 300, 386, 354], {}, {}, None, None, profile)
+        self.assertEqual((row['notes'], row['volume_method']), (['profile_not_measurable'], 'top'))
+        self.assertIsNotNone(total)
 
 
 class WebAppThreeViewWiringTests(unittest.TestCase):

@@ -129,8 +129,15 @@ def typed_grams(key):
     return round(grams) if known else None
 
 
+NO_SIGNAL = (None, None)
+
+
 def typed_signal(key):
-    """(grams, seq) from the grams_field component so re-typing a previous value after a server sync is still detected."""
+    """(grams, seq) from the grams_field component so re-typing a previous value after a server sync is still detected.
+
+    NO_SIGNAL: the field has sent nothing since it was drawn, which is also how it reads after it was off the page for a
+    while. That is not the person emptying it: an emptied field comes with its seq.
+    """
     raw = st.session_state.get(key)
     seq = raw.get('seq') if isinstance(raw, dict) else None
     return typed_grams(key), seq

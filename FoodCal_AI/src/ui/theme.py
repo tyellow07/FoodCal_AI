@@ -337,6 +337,8 @@ table.fc-side-table th { white-space:normal; line-height:1.3; vertical-align:bot
   [class*="st-key-fc_ir_"] [data-testid="stHorizontalBlock"] { gap:.28rem !important; }
   [class*="st-key-fc_ir_"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2) { flex:0 0 124px !important; width:124px !important; min-width:124px !important; }
   [class*="st-key-fc_ir_"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(3) { flex:0 0 30px !important; width:30px !important; min-width:30px !important; }
+  [class*="st-key-fc_da_"] [data-testid^="stBaseButton"] { padding:.25rem .35rem !important; }
+  [class*="st-key-fc_da_"] [data-testid^="stBaseButton"] [data-testid="stMarkdownContainer"] p { white-space:normal !important; line-height:1.25 !important; }
   .fc-ing-name { font-size:14px; }
 }
 

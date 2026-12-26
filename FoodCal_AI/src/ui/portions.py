@@ -6,7 +6,9 @@ photo_energy_estimate result is not touched.
 """
 import csv
 from decimal import Decimal, ROUND_HALF_UP
+from functools import lru_cache
 from pathlib import Path
+import pickle
 import re
 
 from src.portion.bowl_profile import (trace_profile_mound_power, trace_profile_vessel, trace_top_fill,
@@ -36,6 +38,7 @@ NOTES = {
     'side_mixed': '斜視照裡這道菜和後面的菜分不開，仍用單張照片估',
     'side_on_food': '這道菜疊在或靠在別的菜上，斜視照量不出它自己的厚度，仍用單張照片估',
     'side_bowl_not_measurable': '斜視照量不出碗或杯子的深度，仍用單張照片估',
+    'profile_not_measurable': '側視照量不出這道菜，改用其他照片估',
     'invalid_side_box': '斜視照的框不正確，這道菜仍用單張照片估',
 }
 
@@ -334,6 +337,18 @@ def side_views(items, card_box, top, side, photo):
     return {**views, **found['dishes']}, found
 
 
+@lru_cache(maxsize=512)
+def _volume_of(call):
+    measure, args, options = pickle.loads(call)
+    return measure(*args, **options)
+
+
+def _volume(measure, *args, **options):
+    """measure(...), remembered: the page asks for every dish again on each click, and the angles and outlines that
+    span the range take a slow server a while. The result is shared, so it is read and never changed."""
+    return _volume_of(pickle.dumps((measure, args, options)))
+
+
 def _with_side(row, rough, detection, box, card_box, side):
     """Replace the single-photo volume with the two-photo one when the side photo has this dish; keep both.
 
@@ -355,9 +370,9 @@ def _with_side(row, rough, detection, box, card_box, side):
             raise ValueError('side_container_box_missing' if in_bowl else 'side_height_not_measurable')
         if (in_bowl or not view) and detection['detection_id'] in _hidden(boxes):
             raise ValueError('side_front_hidden')
-        both = multi_view_volume(detection['class_name'], box, card_box, seen['food'], view or flat_card,
-                                 detection.get('container'), seen.get('container'), detection.get('shape'),
-                                 side_rim_box_px=seen.get('rim'))
+        both = _volume(multi_view_volume, detection['class_name'], box, card_box, seen['food'], view or flat_card,
+                       detection.get('container'), seen.get('container'), detection.get('shape'),
+                       side_rim_box_px=seen.get('rim'))
     except ValueError as error:
         row['notes'].append(str(error).split(':')[0])
         return rough
@@ -417,15 +432,16 @@ def _with_profile(row, rough, detection, box, card_box, side, profile, *, top_ph
         if side:
             s_boxes = side.get('boxes') or {}
             seen = s_boxes.get(detection['detection_id'])
-            if seen:
-                s_view = (side.get('views') or {}).get(detection['detection_id']) or side.get('geometry')
+            s_view = (side.get('views') or {}).get(detection['detection_id']) or side.get('geometry')
+            # How full a bowl is takes the oblique photo's angle and the bowl's whole edge, as in _with_side.
+            if seen and (kind == 'plate' or (s_view and detection['detection_id'] not in _hidden(s_boxes))):
                 oblique = {'food': seen.get('food'), 'container': seen.get('container'),
                            'rim': seen.get('rim'), 'geometry': s_view}
-        both = profile_volume(detection['class_name'], top_box_use, card_box, measured,
-                              detection.get('container'), detection.get('shape'), oblique=oblique,
-                              top_photo=top_photo)
-    except ValueError as error:
-        row['notes'].append(str(error).split(':')[0])
+        both = _volume(profile_volume, detection['class_name'], top_box_use, card_box, measured,
+                       detection.get('container'), detection.get('shape'), oblique=oblique,
+                       top_photo={k: top_photo.get(k) for k in ('size', 'lens')} if top_photo else None)
+    except ValueError:
+        row['notes'].append('profile_not_measurable')  # not the oblique photo's codes: that one may still do
         return None
     single_grams = (_scale(rough['volume_ml'], row['nutrition']['density']) if row.get('nutrition') is not None
                     else rough.get('grams'))

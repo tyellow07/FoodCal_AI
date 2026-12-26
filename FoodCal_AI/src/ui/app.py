@@ -42,7 +42,7 @@ from src.ui.portions import (LOOKS, dish_components, ingredient_subtitle, left_o
                              with_rim)
 from src.portion.card_locator import find_card, load_card_designs, load_card_features, load_card_reference
 from src.ui.corner_picker import box_picker, corner_picker
-from src.ui.grams_field import STEP_GRAMS, grams_field, typed_grams, typed_signal
+from src.ui.grams_field import NO_SIGNAL, STEP_GRAMS, grams_field, typed_signal
 from src.ui.photo_labels import COLORS, data_url, labelled_photo
 from src.ui.result_image import save_button
 from src.portion.multi_view import marked_card_geometry, side_view_geometry, vertical_card_scale
@@ -354,7 +354,7 @@ def _dish_state(dish_id):
         'added': [],
         'next_added': 1,
         'total_override': None,
-        'last_total_sig': (None, None),
+        'last_total_sig': NO_SIGNAL,
         'last_ing_sig': {},
         'total_rev': 0,
         'ing_rev': 0,
@@ -385,11 +385,15 @@ def _sync_edits_before_compute(items, card_box, reference, side, profile=None, *
         state = _dish_state(did)
         w_total_sig = typed_signal(f'grams_{tag}_{did}')
         w_total = w_total_sig[0]
+        if w_total_sig == NO_SIGNAL:  # drawn anew: what was typed before stays, and the next number counts as new
+            state['last_total_sig'] = NO_SIGNAL
         active_ids = _active_ing_ids(item, state)
         changed_ings = []
         for ing_id in active_ids:
             w_ing_sig = typed_signal(f'ing_grams_{tag}_{did}_{ing_id}')
-            if w_ing_sig != state['last_ing_sig'].get(ing_id, (None, None)):
+            if w_ing_sig == NO_SIGNAL:
+                state['last_ing_sig'].pop(ing_id, None)
+            elif w_ing_sig != state['last_ing_sig'].get(ing_id):
                 changed_ings.append((ing_id, w_ing_sig))
 
         if changed_ings:
@@ -1432,7 +1436,7 @@ def profile_result(items, rows, profile, photo):
         else:
             unseen.append(name)
     labelled_photo(photo['shown'], photo['size'], numbered, key='profile_labels', alt=t('profile.name'))
-    why = [(row['name'], note_text(code)) for row in rows for code in row['notes'] if 'side_' in code]
+    why = [(row['name'], note_text(code)) for row in rows for code in row['notes'] if code.startswith('profile_')]
     st.markdown(theme.side_table(rows, why, methods=('profile', '3view'), col_key='table.with_profile',
                                  empty_key='profile.none_measurable', note_key='profile.table_note'),
                 unsafe_allow_html=True)
