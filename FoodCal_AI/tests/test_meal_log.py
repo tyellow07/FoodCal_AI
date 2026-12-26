@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import unittest
 
-from src.ui import meal_log
+from src.ui import history, meal_log
 
 STAND_IN = """
 const kept = new Map();
@@ -22,9 +22,17 @@ def meal(at, *dishes, id_='m'):
 
 class MealLogScriptTests(unittest.TestCase):
     def test_nothing_about_a_meal_goes_back_to_the_server(self):
-        for script in (meal_log.BAR_JS, meal_log.LIST_JS):
+        for script in (meal_log.BAR_JS, history.JS):
             for way in ('setStateValue', 'setTriggerValue', 'fetch(', 'XMLHttpRequest', 'sendBeacon', 'WebSocket', 'cookie'):
                 self.assertNotIn(way, script)
+
+    @unittest.skipUnless(shutil.which('node'), 'needs node')
+    def test_the_scripts_are_put_together_soundly(self):
+        """Both are joined from shared parts: a name defined twice, or a bracket lost, would leave the page without them."""
+        for name, script in (('bar', meal_log.BAR_JS), ('history', history.JS)):
+            done = subprocess.run(['node', '--check', '--input-type=module', '-'], input=script, capture_output=True,
+                                  text=True, encoding='utf-8', timeout=30)
+            self.assertEqual(done.returncode, 0, f'{name}: {done.stderr}')
 
     @unittest.skipUnless(shutil.which('node'), 'needs node')
     def run_in_node(self, expression, meals=()):

@@ -121,30 +121,30 @@ MESSAGES = {
     'home.privacy_body': _(
         '照片僅留在這次瀏覽的記憶體中，不會存檔到伺服器；送出辨識前會自動移除相機資訊（含 GPS）並將比例尺卡片區域塗蓋遮蔽。'
         '依 Google Gemini 免費版條款，送出的影像內容可能用於改進產品，拍照時請避免拍到人臉或敏感個資。'
-        '按「記下這餐」留下的紀錄（日期、菜名、克數、熱量與三大營養素，不含照片）只存在你的瀏覽器裡，不會傳到伺服器，隨時可以匯出或刪除。',
+        '按「記下這餐」留下的紀錄（照片、菜名、克數和完整的結果）只存在你的瀏覽器裡，不會傳到伺服器，隨時可以匯出或刪除。',
         'Photos stay only in session memory and are never saved on a server. Camera metadata (including GPS) is stripped '
         'and the reference card area is painted over before sending. Under Google Gemini free-tier terms, submitted '
         'images may be used to improve products, so keep faces and personal details out of the frame. Meals you log '
-        '(date, dishes, weights, calories and macros, no photos) are kept only in your browser and never sent to the '
-        'server; you can export or delete them at any time.',
+        '(the photo, dishes, weights and the full result) are kept only in your browser and never sent to the server; '
+        'you can export or delete them at any time.',
         '写真はこの閲覧中のメモリにのみ保持され、サーバーには保存されません。送信前に撮影情報（GPS を含む）を削除し、基準カードの領域を自動で塗りつぶします。'
         'Google Gemini 無料版の規約により、送信画像は製品改善に利用される場合があります。顔や個人情報が写らないようにしてください。'
-        '「この食事を記録」で残した記録（日付、料理名、重さ、カロリー、三大栄養素。写真は含みません）はお使いのブラウザの中だけに保存され、'
+        '「この食事を記録」で残した記録（写真、料理名、重さ、結果の画面）はお使いのブラウザの中だけに保存され、'
         'サーバーには送られません。いつでも書き出しや削除ができます。',
         '사진은 이번 세션 메모리에만 유지되며 서버에 저장되지 않습니다. 전송 전 카메라 정보(GPS 포함)를 삭제하고 기준 카드 영역을 자동으로 가립니다. '
         'Google Gemini 무료 약관에 따라 전송된 이미지는 제품 개선에 활용될 수 있으니 얼굴이나 민감한 정보가 나오지 않게 찍어 주세요. '
-        '‘이 식사 기록하기’로 남긴 기록(날짜, 음식 이름, 무게, 칼로리, 3대 영양소, 사진 제외)은 사용 중인 브라우저에만 저장되고 '
+        '‘이 식사 기록하기’로 남긴 기록(사진, 음식 이름, 무게, 전체 결과)은 사용 중인 브라우저에만 저장되고 '
         '서버로 보내지 않으며, 언제든지 내보내거나 삭제할 수 있습니다.',
         'Foto hanya berada di memori sesi ini dan tidak pernah disimpan di server. Data kamera (termasuk GPS) dihapus '
         'dan area kartu acuan ditutup otomatis sebelum dikirim. Menurut ketentuan gratis Google Gemini, gambar yang '
         'dikirim dapat digunakan untuk meningkatkan produk, jadi hindari wajah atau data pribadi. Makanan yang Anda catat '
-        '(tanggal, nama hidangan, berat, kalori, dan makronutrien, tanpa foto) hanya tersimpan di peramban Anda dan tidak '
-        'dikirim ke server; bisa diekspor atau dihapus kapan saja.',
+        '(foto, nama hidangan, berat, dan hasil lengkapnya) hanya tersimpan di peramban Anda dan tidak dikirim ke server; '
+        'bisa diekspor atau dihapus kapan saja.',
         'Ảnh chỉ nằm trong bộ nhớ phiên này và không lưu trên máy chủ. Dữ liệu máy ảnh (gồm GPS) được xóa sạch và vùng '
         'thẻ chuẩn được che trước khi gửi. Theo điều khoản miễn phí của Google Gemini, ảnh gửi lên có thể dùng để cải '
-        'thiện sản phẩm, vì vậy tránh để lọt khuôn mặt hay thông tin cá nhân. Các bữa bạn ghi lại (ngày, tên món, khối lượng, '
-        'calo và ba nhóm chất chính, không có ảnh) chỉ lưu trong trình duyệt của bạn, không gửi lên máy chủ; bạn có thể xuất '
-        'hoặc xóa bất cứ lúc nào.'),
+        'thiện sản phẩm, vì vậy tránh để lọt khuôn mặt hay thông tin cá nhân. Các bữa bạn ghi lại (ảnh, tên món, khối lượng '
+        'và toàn bộ kết quả) chỉ lưu trong trình duyệt của bạn, không gửi lên máy chủ; bạn có thể xuất hoặc xóa bất cứ '
+        'lúc nào.'),
     'faq.q1': _('一定要用學生證嗎？', 'Do I have to use a student ID card?', '学生証でないといけませんか？',
                 '반드시 학생증을 써야 하나요?', 'Apakah harus memakai kartu mahasiswa?', 'Có bắt buộc dùng thẻ sinh viên không?'),
     'faq.a1': _('不用，任何標準尺寸（85.6 × 54 mm）的卡片背面平放皆可，例如學生證、悠遊卡、一卡通或一般金融卡。',
@@ -202,7 +202,7 @@ MESSAGES = {
     'image.not_counted': _('沒算進合計', 'Not in the total', '合計に含まれていません', '합계에 포함되지 않음',
                            'Tidak masuk total', 'Chưa tính vào tổng'),
     'image.card': _('比例尺卡片', 'Reference card', '基準カード', '기준 카드', 'Kartu acuan', 'Thẻ chuẩn'),
-    'log.title': _('我的餐點紀錄', 'My meal log', '食事の記録', '내 식사 기록', 'Catatan makan saya', 'Nhật ký bữa ăn của tôi'),
+    'log.title': _('歷史紀錄', 'Meal history', '食事の履歴', '식사 기록', 'Riwayat makan', 'Lịch sử bữa ăn'),
     'log.save': _('記下這餐', 'Log this meal', 'この食事を記録', '이 식사 기록하기', 'Catat makanan ini', 'Ghi lại bữa này'),
     'log.saved': _('已記下', 'Logged', '記録しました', '기록했습니다', 'Sudah dicatat', 'Đã ghi'),
     'log.failed': _('沒有存成功：這個瀏覽器不讓網站存資料，或是空間滿了。',
@@ -217,6 +217,38 @@ MESSAGES = {
                      'Nếu sau đó bạn sửa khối lượng, nhật ký cũng cập nhật theo.'),
     'log.when': _('用餐時間', 'Time of the meal', '食べた日時', '식사 시간', 'Waktu makan', 'Thời gian ăn'),
     'log.see': _('看紀錄', 'See the log', '記録を見る', '기록 보기', 'Lihat catatan', 'Xem nhật ký'),
+    'log.open': _('歷史紀錄', 'History', '履歴', '기록', 'Riwayat', 'Lịch sử'),
+    'log.window': _('開新視窗', 'New window', '新しいウィンドウ', '새 창', 'Jendela baru', 'Cửa sổ mới'),
+    'log.home': _('回首頁', 'Home', 'ホーム', '홈', 'Beranda', 'Trang chủ'),
+    'log.back': _('回清單', 'All meals', '一覧へ', '목록', 'Semua', 'Danh sách'),
+    'log.lead': _('點一筆，就能看當時的完整結果。', 'Choose a meal to see its full result again.',
+                  '記録を選ぶと、そのときの結果をもう一度見られます。', '기록을 누르면 그때의 전체 결과를 다시 볼 수 있어요.',
+                  'Pilih satu catatan untuk melihat lagi hasil lengkapnya.', 'Chọn một bữa để xem lại toàn bộ kết quả lúc đó.'),
+    'log.empty': _(
+        '還沒有紀錄。分析完照片後，按「{button}」就會出現在這裡。',
+        'No meals yet. After a photo is analysed, press "{button}" and the meal appears here.',
+        'まだ記録がありません。写真の分析が終わったら「{button}」を押すと、ここに表示されます。',
+        '아직 기록이 없습니다. 사진 분석이 끝난 뒤 ‘{button}’를 누르면 여기에 나타납니다.',
+        'Belum ada catatan. Setelah foto dianalisis, tekan "{button}" dan catatannya muncul di sini.',
+        'Chưa có bữa nào. Sau khi phân tích ảnh, hãy nhấn "{button}" để bữa ăn hiện ở đây.'),
+    'log.no_page': _(
+        '這筆只留下數字，沒有當時的畫面。', 'Only the numbers of this meal were kept, not its page.',
+        'この記録は数値だけで、そのときの画面は残っていません。', '이 기록은 숫자만 남아 있고 당시 화면은 없습니다.',
+        'Untuk catatan ini hanya angkanya yang tersimpan, bukan tampilannya.', 'Bữa này chỉ còn các con số, không còn màn hình lúc đó.'),
+    'log.missing': _(
+        '這個瀏覽器裡沒有這筆紀錄。紀錄只存在當初記下它的瀏覽器裡。',
+        'This meal is not in this browser. A meal is kept only in the browser it was logged in.',
+        'この記録はこのブラウザにはありません。記録は、記録したブラウザの中だけに残ります。',
+        '이 브라우저에는 이 기록이 없습니다. 기록은 처음 기록한 브라우저에만 남습니다.',
+        'Catatan ini tidak ada di peramban ini. Catatan hanya tersimpan di peramban tempat makanan itu dicatat.',
+        'Trình duyệt này không có bữa ăn đó. Mỗi bữa chỉ được lưu trong trình duyệt đã ghi nó.'),
+    'log.numbers_only': _(
+        '只記下了數字：這個瀏覽器存不下照片和完整結果。',
+        'Only the numbers were logged: this browser could not keep the photo and the full result.',
+        '数値だけを記録しました。このブラウザには写真と結果の画面を保存できませんでした。',
+        '숫자만 기록했습니다. 이 브라우저에는 사진과 전체 결과를 저장할 수 없었습니다.',
+        'Hanya angkanya yang tercatat: peramban ini tidak bisa menyimpan foto dan hasil lengkapnya.',
+        'Chỉ ghi được các con số: trình duyệt này không lưu được ảnh và toàn bộ kết quả.'),
     'log.meals': _('{n} 餐', 'Meals: {n}', '{n} 食', '{n}끼', '{n} kali makan', '{n} bữa'),
     'log.remove': _('刪除：{names}', 'Delete: {names}', '削除：{names}', '삭제: {names}', 'Hapus: {names}', 'Xóa: {names}'),
     'log.removed': _('已刪除：{names}', 'Deleted: {names}', '削除しました：{names}', '삭제했습니다: {names}',
@@ -229,17 +261,20 @@ MESSAGES = {
     'log.clear_sure': _('確定，刪除全部 {n} 筆', 'Yes, delete all {n}', 'はい、{n} 件すべて削除', '네, {n}건 모두 삭제',
                         'Ya, hapus semua ({n})', 'Đúng, xóa cả {n} bữa'),
     'log.note': _(
-        '紀錄只存在這個瀏覽器裡，不會傳到伺服器，也不含照片。清除網站資料就會不見，重要的請匯出；共用的電腦用完請刪除。',
-        'The log is kept only in this browser: nothing is sent to the server, and it holds no photos. Clearing the site\'s '
-        'data erases it, so export what you want to keep; on a shared computer, delete it when you are done.',
-        '記録はこのブラウザの中だけに残り、サーバーには送られません。写真も含みません。サイトのデータを消去すると消えるので、'
-        '残したいものは書き出してください。共用のパソコンでは、使い終わったら削除してください。',
-        '기록은 이 브라우저에만 남고 서버로 보내지 않으며 사진도 들어 있지 않습니다. 사이트 데이터를 지우면 사라지니 보관할 '
-        '기록은 내보내 주세요. 공용 컴퓨터에서는 사용 후 삭제해 주세요.',
-        'Catatan ini hanya tersimpan di peramban ini: tidak dikirim ke server dan tidak memuat foto. Catatan hilang kalau '
-        'data situs dihapus, jadi ekspor yang ingin disimpan; di komputer bersama, hapus setelah selesai.',
-        'Nhật ký chỉ nằm trong trình duyệt này: không gửi lên máy chủ và không có ảnh. Xóa dữ liệu trang web là mất, nên hãy '
-        'xuất những gì muốn giữ; trên máy dùng chung, hãy xóa sau khi dùng xong.'),
+        '紀錄和照片只存在這個瀏覽器裡，不會傳到伺服器。清除網站資料就會不見，重要的請匯出（CSV 只有數字，沒有照片）；'
+        '共用的電腦用完請刪除。',
+        'The log and its photos are kept only in this browser; nothing is sent to the server. Clearing the site\'s data '
+        'erases them, so export what you want to keep (the CSV holds the numbers, not the photos); on a shared computer, '
+        'delete them when you are done.',
+        '記録と写真はこのブラウザの中だけに残り、サーバーには送られません。サイトのデータを消去すると消えるので、残したいものは'
+        '書き出してください（CSV は数値だけで、写真は含みません）。共用のパソコンでは、使い終わったら削除してください。',
+        '기록과 사진은 이 브라우저에만 남고 서버로 보내지 않습니다. 사이트 데이터를 지우면 사라지니 보관할 기록은 내보내 주세요'
+        '(CSV에는 숫자만 있고 사진은 없습니다). 공용 컴퓨터에서는 사용 후 삭제해 주세요.',
+        'Catatan dan fotonya hanya tersimpan di peramban ini; tidak ada yang dikirim ke server. Semuanya hilang kalau data '
+        'situs dihapus, jadi ekspor yang ingin disimpan (CSV berisi angka, tanpa foto); di komputer bersama, hapus setelah '
+        'selesai.',
+        'Nhật ký và ảnh chỉ nằm trong trình duyệt này, không gửi lên máy chủ. Xóa dữ liệu trang web là mất, nên hãy xuất '
+        'những gì muốn giữ (tệp CSV chỉ có số, không có ảnh); trên máy dùng chung, hãy xóa sau khi dùng xong.'),
     'log.note_webkit': _(
         'Safari 和 iPhone 上的瀏覽器，可能會清掉 7 天沒開過的網站的紀錄。',
         'Safari, and any browser on an iPhone, may erase the log of a site that was not opened for 7 days.',
@@ -388,8 +423,8 @@ MESSAGES = {
     'tip.top.detail': _('整盤菜和比例尺卡片都要拍進去', 'Get the whole meal and the reference card in the frame', '料理全体と基準カードを入れて撮ります',
                         '음식 전체와 기준 카드가 모두 나오게', 'Seluruh makanan dan kartu acuan harus masuk bingkai',
                         'Cả khay đồ ăn và thẻ chuẩn đều phải lọt khung'),
-    'tip.private.title': _('照片不會保存', 'Photos are not kept', '写真は保存されません', '사진은 저장되지 않아요',
-                           'Foto tidak disimpan', 'Ảnh không được lưu'),
+    'tip.private.title': _('伺服器不存照片', 'No photos kept on the server', 'サーバーに写真は残りません',
+                           '서버에 사진을 저장하지 않아요', 'Foto tidak disimpan di server', 'Máy chủ không lưu ảnh'),
     'tip.private.detail': _('只留在這次的記憶體；請不要拍到人臉', 'Only in memory for this visit; keep faces out of the shot',
                             'この回のメモリにだけ残ります。顔が写らないようにしてください', '이번 접속의 메모리에만 남아요. 얼굴이 찍히지 않게 해 주세요',
                             'Hanya di memori untuk kunjungan ini; jangan sampai ada wajah',

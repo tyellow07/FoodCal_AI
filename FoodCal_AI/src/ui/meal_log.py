@@ -1,26 +1,27 @@
-"""A log of meals in the visitor's own browser: a button on the result page, and a list with what each day adds up to.
+"""A log of meals in the visitor's own browser: the button that logs the meal on the page, and how a meal is kept.
 
-Like the picture button (st.components.v2, inline HTML/CSS/JS, no build step) the browser does all of it. The meals stay
-in its localStorage and nothing about them comes back to the server, so there is no account and no database, and the
-free server, which forgets its files at every restart, has nothing to lose. Clearing the browser's site data clears the
-log as well, hence the CSV file.
+Like the picture button (st.components.v2, inline HTML/CSS/JS, no build step) the browser does all of it. A meal's
+numbers stay in its localStorage, and the whole result page with its photos in its IndexedDB. Nothing about them comes
+back to the server, so there is no account and no database, and the free server, which forgets its files at every
+restart, has nothing to lose. Clearing the browser's site data clears the log as well, hence the CSV file. history.py
+shows the log.
 """
 import streamlit as st
+
+from .result_image import PAGE_PHOTO_JS
 
 BAR_HTML = ('<div class="fc-log-bar"><button type="button" class="save"><svg viewBox="0 0 24 24" aria-hidden="true">'
             '<path d="M7 3.5v3m10-3v3M4.5 9.5h15M6 5h12a1.5 1.5 0 0 1 1.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 '
             '4.5 19V6.5A1.5 1.5 0 0 1 6 5zm6 7v5.5m-2.75-2.75h5.5"/></svg><span></span></button>'
             '<b role="status"></b><input type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59">'
             '<span class="sum"></span><button type="button" class="see"></button><small></small></div>')
-LIST_HTML = '<div class="fc-log"></div>'
 
 CSS = """
-.fc-log, .fc-log-bar { font-family: inherit; font-size: 15px; line-height: 1.5; color: var(--fc-ink); }
-.fc-log button, .fc-log-bar button { box-sizing: border-box; min-height: 40px; padding: 6px 16px; border-radius: 8px;
+.fc-log-bar { font-family: inherit; font-size: 15px; line-height: 1.5; color: var(--fc-ink); }
+.fc-log-bar button { box-sizing: border-box; min-height: 40px; padding: 6px 16px; border-radius: 8px;
   border: 1px solid var(--fc-line); background: var(--fc-card); color: var(--fc-ink); font: inherit; cursor: pointer; }
-.fc-log button:hover, .fc-log-bar button:hover { border-color: var(--fc-green); color: var(--fc-green); }
-.fc-log button:focus-visible, .fc-log-bar button:focus-visible, .fc-log-bar input:focus-visible {
-  outline: 2px solid var(--fc-green); outline-offset: 2px; }
+.fc-log-bar button:hover { border-color: var(--fc-green); color: var(--fc-green); }
+.fc-log-bar :is(button, input):focus-visible { outline: 2px solid var(--fc-green); outline-offset: 2px; }
 
 .fc-log-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 40px; }
 .fc-log-bar .save { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px;
@@ -32,35 +33,16 @@ CSS = """
 .fc-log-bar input { box-sizing: border-box; height: 38px; min-width: 0; padding: 0 8px; border-radius: 8px;
   border: 1px solid var(--fc-line); background: var(--fc-card); color: inherit; font: inherit; font-size: 16px; }
 .fc-log-bar .sum { font-variant-numeric: tabular-nums; }
-.fc-log .undo, .fc-log-bar .see { min-height: 32px; padding: 2px 4px; border: 0; background: none;
+.fc-log-bar .see { min-height: 32px; padding: 2px 4px; border: 0; background: none;
   color: var(--fc-green); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .fc-log-bar small { flex: 1 0 100%; font-size: 13.5px; color: var(--fc-muted); }
-
-.fc-log h3 { margin: 0 0 10px; font-size: 18px; font-weight: 700; line-height: 1.35; }
-.fc-log .day { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 9px 0 3px;
-  border-top: 1px solid var(--fc-line); font-weight: 700; font-variant-numeric: tabular-nums; }
-.fc-log small { font-size: 13.5px; font-weight: 400; color: var(--fc-muted); word-break: keep-all; }
-.fc-log .day small { flex: 1 0 100%; }
-.fc-log .meal { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto 40px; gap: 0 8px; padding: 6px 0;
-  font-variant-numeric: tabular-nums; }
-.fc-log time { color: var(--fc-muted); }
-.fc-log .what { overflow-wrap: anywhere; }
-.fc-log .meal b { font-weight: 600; white-space: nowrap; }
-.fc-log .meal small { grid-area: 2 / 2 / auto / -1; }
-.fc-log .remove { grid-area: 1 / 4; width: 40px; height: 40px; min-height: 0; margin: -9px 0; padding: 0; border: 0;
-  background: none; color: var(--fc-muted); font-size: 20px; line-height: 1; }
-.fc-log .gone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px;
-  padding: 3px 0; color: var(--fc-muted); overflow-wrap: anywhere; }
-.fc-log .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 10px; }
-.fc-log .danger { border-color: var(--fc-protein); color: var(--fc-protein); }
-.fc-log .note { margin: 0; font-size: 13.5px; color: var(--fc-muted); }
 @media (max-width: 640px) { .fc-log-bar .save { flex: 1 0 100%; } }
 """
 
-# What both parts share. A meal is {id, at, dishes}: at is local time as the date field writes it ('2026-12-26T18:05'),
+# What history.py needs as well. A meal is {id, at, dishes}: at is local time as the date field writes it ('2026-12-26T18:05'),
 # and a dish that has no calories holds null for its numbers. Tested with node in tests/test_meal_log.py.
 STORE_JS = r"""
-const KEY = 'foodcal.meals.v1', CHANGED = 'foodcal-meals';
+const KEY = 'foodcal.meals.v1', CHANGED = 'foodcal-meals', SHOW = 'foodcal-history';  // a key, and two events
 // Which logged meal belongs to a photo, for as long as this page is open: that one follows the page.
 const mine = (window.foodcalMeals ??= new Map());
 
@@ -82,6 +64,25 @@ const write = (meals) => {  // whether the browser took them
   }
   window.dispatchEvent(new Event(CHANGED));
   return true;
+};
+// The result page of a meal as it was, photos included, is too big for localStorage. IndexedDB keeps it under the meal's
+// id: 'page' is all of it, 'small' a little photo for the list.
+const PARTS = ['small', 'page'];
+let shelf;
+const onShelf = async (mode, use) => {  // use(store, part) asks each part for something; gives both answers when done
+  shelf ??= new Promise((done, fail) => {
+    const ask = indexedDB.open('foodcal', 1);
+    ask.onupgradeneeded = () => PARTS.forEach((part) => ask.result.createObjectStore(part));
+    ask.onsuccess = () => done(ask.result);
+    ask.onerror = () => fail(ask.error);
+  });
+  const job = (await shelf).transaction(PARTS, mode);
+  const asks = PARTS.map((part) => use(job.objectStore(part), part));
+  await new Promise((done, fail) => {
+    job.oncomplete = done;
+    job.onabort = () => fail(job.error);
+  });
+  return asks.map((ask) => ask?.result);
 };
 const follow = (draw) => {  // draw again when the log changes, here or in another tab; returns how to stop
   const other = (ev) => { if (ev.key === KEY || ev.key === null) draw(); };
@@ -126,7 +127,45 @@ const csv = (meals, head) => {  // one line a dish, the oldest first
 };
 """
 
-BAR_JS = STORE_JS + r"""
+BAR_JS = STORE_JS + PAGE_PHOTO_JS + r"""
+const LARGE = 960, SMALL = 320;  // the longest side of a kept photo, on the page and in the list
+
+const shown = async (where) => {  // a photo on this page; one just added is drawn a moment after its numbers
+  for (let turn = 0; turn < 40; turn += 1) {
+    const img = pagePhoto(where);
+    if (img?.naturalWidth) return img;
+    await new Promise((on) => { setTimeout(on, 250); });
+  }
+  throw new Error('no such photo on the page');
+};
+const copy = (img, { width, card, card_name }, longest) => {  // with the reference card covered, as in a saved picture
+  const canvas = document.createElement('canvas'), k = Math.min(1, longest / Math.max(img.naturalWidth, img.naturalHeight));
+  [canvas.width, canvas.height] = [img.naturalWidth, img.naturalHeight].map((side) => Math.round(side * k));
+  const g = canvas.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, 0, 0, canvas.width, canvas.height);
+  if (card) {
+    hideCard(g, card, 0, 0, canvas.width / width, longest === LARGE ? card_name : '',
+      { size: 24, family: 'sans-serif', color: '#636761' });
+  }
+  return canvas.toDataURL('image/jpeg', 0.78);
+};
+// The result page as it is now, with its photos, under a logged meal. same(): whether the page still shows that meal.
+const keep = async (id, page, same) => {
+  const photos = [];
+  let small;
+  for (const photo of page.photos) {
+    const img = await shown(photo.where);
+    if (!same()) return;
+    small ??= copy(img, photo, SMALL);  // of the first one, the meal from above
+    photos.push({ ...photo, url: copy(img, photo, LARGE) });
+  }
+  if (!read().some((meal) => meal.id === id)) return;  // deleted meanwhile
+  const kept = { small, page: { ...page, photos } };
+  await onShelf('readwrite', (store, part) => store.put(kept[part], id));
+  window.dispatchEvent(new Event(CHANGED));  // the list can show the photo now
+};
+
 export default function (component) {
   const { data, parentElement } = component;
   const root = parentElement.querySelector('.fc-log-bar');
@@ -135,7 +174,7 @@ export default function (component) {
   const first = !root.page;
   root.page = data;
   const draw = () => {
-    const { meal, words, lang } = root.page;
+    const { meal, page, words, lang } = root.page;
     const meals = read(), logged = meals.find(({ id }) => id === mine.get(meal.photo));
     if (logged && JSON.stringify(logged.dishes) !== JSON.stringify(meal.dishes)) {
       logged.dishes = meal.dishes;  // a weight was changed after the meal was logged
@@ -145,13 +184,22 @@ export default function (component) {
     root.classList.toggle('logged', Boolean(logged));
     status.textContent = logged ? '✓ ' + words.saved : root.failed ? words.failed : '';
     if (!logged) return;
+    const now = logged.id + JSON.stringify(page);
+    if (root.kept !== now) {  // just logged, or changed since
+      root.kept = now;
+      root.work = (root.work ?? Promise.resolve()).then(() => keep(logged.id, page, () => (
+        root.isConnected && mine.get(root.page.meal.photo) === logged.id))).then(() => true, () => false).then((whole) => {
+        root.bare = !whole;
+        root.draw();
+      });
+    }
     if (when.value !== logged.at) when.value = logged.at;
     when.setAttribute('aria-label', words.when);
     when.title = words.when;
     const same = meals.filter((one) => dayOf(one) === dayOf(logged));
     day.textContent = [dayName(dayOf(logged), lang), fill(words.meals, same.length), energy(same)].join(' · ');
     see.textContent = words.see;
-    small.textContent = words.follows;
+    small.textContent = root.bare ? words.numbers_only : words.follows;
   };
   if (first) {
     save.addEventListener('click', () => {
@@ -166,8 +214,7 @@ export default function (component) {
       write(read().map((one) => (one.id === id ? { ...one, at: when.value } : one)));
     });
     when.addEventListener('blur', () => root.draw());  // an unfinished date goes back to the one in the log
-    see.addEventListener('click', () => (
-      document.querySelector('.st-key-fc_log')?.scrollIntoView({ behavior: 'smooth' })));
+    see.addEventListener('click', () => window.dispatchEvent(new Event(SHOW)));  // the window in history.py
   }
   root.draw = draw;
   root.stop?.();
@@ -177,119 +224,10 @@ export default function (component) {
 }
 """
 
-LIST_JS = STORE_JS + r"""
-const DAYS = 3;  // days with meals shown at first
-const webkit = 'GestureEvent' in window;  // Safari, and every browser on an iPhone or iPad
-
-const el = (tag, name, text = '', ...inside) => {
-  const node = document.createElement(tag);
-  node.className = name;
-  node.append(text, ...inside);  // as text: a name is never read as HTML
-  return node;
-};
-const button = (name, text, press) => {
-  const node = el('button', name, text);
-  node.type = 'button';
-  node.addEventListener('click', press);
-  return node;
-};
-const save = async (file) => {
-  // On an iPhone the share sheet, as for the picture: a browser inside another app, such as LINE's, ignores a download.
-  if (webkit && matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-    try {
-      return await navigator.share({ files: [file] });
-    } catch (error) {
-      if (error.name === 'AbortError') return;  // closed without choosing
-    }
-  }
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(file);
-  link.download = file.name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-};
-
-export default function (component) {
-  const { data, parentElement } = component;
-  const root = parentElement.querySelector('.fc-log');
-  root.page = data;
-  const draw = () => {
-    const { words, lang } = root.page, gone = root.gone, meals = read();
-    const empty = !meals.length && !gone;
-    root.getRootNode().host?.closest('.st-key-fc_log')?.toggleAttribute('data-full', !empty);  // theme.py hides it else
-    if (empty) {
-      root.replaceChildren();
-      return;
-    }
-    const names = ({ dishes }) => dishes.map(({ name }) => name).join(words.and);
-    const parts = (some) => words.macros.map(([key, name]) => (  // a line breaks between them, never inside one
-      `${name} ${Math.round(sum(some, key))} g`.replaceAll(' ', '\u00a0'))).join(' · ');
-    const row = (meal) => {
-      if (meal === gone) {
-        return el('div', 'gone', fill(words.removed, names(meal)), button('undo', words.undo, () => {
-          root.gone = null;
-          write([...read(), meal]);
-        }));
-      }
-      const remove = button('remove', '×', () => {
-        root.gone = meal;
-        write(read().filter(({ id }) => id !== meal.id));
-        root.querySelector('.undo')?.focus({ preventScroll: true });
-      });
-      remove.title = fill(words.remove, names(meal));
-      remove.setAttribute('aria-label', remove.title);
-      return el('div', 'meal', '', el('time', '', meal.at.slice(11)), el('span', 'what', names(meal)),
-        el('b', '', energy([meal])), el('small', '', `${Math.round(sum([meal], 'grams'))} g · ${parts([meal])}`), remove);
-    };
-    const days = byDay(gone ? [...meals, gone] : meals), shown = root.all ? days : days.slice(0, DAYS);
-    const blocks = shown.flatMap(([day, all]) => {
-      const some = all.filter((meal) => meal !== gone);
-      const head = el('div', 'day', el('span', '', dayName(day, lang)));
-      if (some.length) head.append(el('span', '', `${fill(words.meals, some.length)} · ${energy(some)}`));
-      if (some.length > 1) head.append(el('small', '', parts(some)));  // of one meal they stand right below
-      return [head, ...all.map(row)];
-    });
-    const older = days.slice(shown.length).flatMap(([, all]) => all).length;
-    const tools = el('div', 'tools');
-    if (older) {
-      tools.append(button('', fill(words.more, older), () => {
-        root.all = true;
-        draw();
-      }));
-    }
-    if (meals.length && !root.sure) {
-      tools.append(button('', words.export, () => save(new File([csv(read(), words.columns)],
-        `FoodCal_${local(new Date()).slice(0, 10)}.csv`, { type: 'text/csv' }))), button('', words.clear, () => {
-        root.sure = true;
-        draw();
-      }));
-    } else if (meals.length) {
-      tools.append(button('danger', fill(words.clear_sure, meals.length), () => {
-        root.sure = false;
-        root.gone = null;
-        write([]);
-      }), button('', words.cancel, () => {
-        root.sure = false;
-        draw();
-      }));
-    }
-    root.replaceChildren(el('h3', '', words.title), ...blocks, tools,
-      el('p', 'note', words.note + (webkit ? ' ' + words.note_webkit : '')));
-  };
-  root.stop?.();
-  root.stop = follow(draw);
-  draw();
-  return () => root.stop();
-}
-"""
-
 
 def log_bar(key, data):
-    """The button that logs the meal on the page. data: see app.meal_data; every text is in the page's language."""
+    """The button that logs the meal on the page. data: app.meal_data and app.kept_page; every text is in the page's
+    language."""
     # Registered on every call, like the corner picker: each Streamlit runtime has its own registry.
     st.components.v2.component('fc_meal_bar', html=BAR_HTML, css=CSS, js=BAR_JS)(key=key, width='stretch', data=data)
 
-
-def log_list(key, data):
-    """The logged meals, by day. The server only sends the texts: what is in the log it never learns."""
-    st.components.v2.component('fc_meal_list', html=LIST_HTML, css=CSS, js=LIST_JS)(key=key, width='stretch', data=data)

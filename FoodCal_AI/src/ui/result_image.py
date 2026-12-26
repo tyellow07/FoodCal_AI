@@ -36,23 +36,40 @@ CSS = """
 @media (max-width: 640px) { .fc-save .open { width: 100%; } }
 """
 
-JS = """
-const W = 760, EDGE = 18, GAP = 12, PAD = 14, SHARP = 2;  // width, margin, between and inside cards; pixels per unit
-
-// The photo as it stands on the page, with or without names, or being marked.
-const pagePhoto = () => {
-  for (const host of document.querySelectorAll('.st-key-fc_plate *')) {
+# Shared with the meal log, which keeps the photos of a logged meal.
+PAGE_PHOTO_JS = """
+// A photo as it stands on the page, with or without names, or being marked. where: the key of what it is drawn in.
+const pagePhoto = (where) => {
+  for (const host of document.querySelectorAll(`.st-key-${where}, .st-key-${where} *`)) {
     const img = host.shadowRoot?.querySelector('.fc-labels img, .fc-corners img');
     if (img) return img;
   }
   return null;
 };
+// Covers the reference card on a photo drawn at (x, y), k times the size the card's corners are measured in. name is
+// written on it when it fits; size is its height.
+const hideCard = (g, card, x, y, k, name, { size, family, color }) => {
+  const [cx, cy] = [0, 1].map((i) => card.reduce((sum, p) => sum + p[i], 0) / 4);
+  g.beginPath();  // a little larger than the card, so no edge of it shows
+  card.forEach((p) => g.lineTo(x + (cx + (p[0] - cx) * 1.06) * k, y + (cy + (p[1] - cy) * 1.06) * k));
+  g.closePath();
+  Object.assign(g, { fillStyle: '#E4E8E2', strokeStyle: '#CBD3CA', lineWidth: size / 11 });
+  g.fill();
+  g.stroke();
+  Object.assign(g, { font: `600 ${size}px ${family}`, fillStyle: color, textAlign: 'center' });
+  const span = Math.hypot(card[1][0] - card[0][0], card[1][1] - card[0][1]) * k;
+  if (g.measureText(name).width < span - size * 0.7) g.fillText(name, x + cx * k, y + cy * k + size * 0.36);
+};
+"""
+
+JS = PAGE_PHOTO_JS + """
+const W = 760, EDGE = 18, GAP = 12, PAD = 14, SHARP = 2;  // width, margin, between and inside cards; pixels per unit
 
 async function draw(data, root) {
   const look = getComputedStyle(root);
   const colour = (name) => look.getPropertyValue('--fc-' + name).trim();  // the page's own
   const [ink, muted, line, white, ground] = ['ink', 'muted', 'line', 'card', 'bg'].map(colour);
-  const photo = pagePhoto();
+  const photo = pagePhoto('fc_plate');
   if (photo && !photo.complete) await photo.decode();
   await document.fonts.ready;
   const canvas = document.createElement('canvas');
@@ -210,17 +227,7 @@ async function draw(data, root) {
     rounded(x, top, across, down, 12);
     g.clip();
     g.drawImage(photo, x, top, across, down);
-    if (data.card) {
-      const [cx, cy] = [0, 1].map((i) => data.card.reduce((sum, p) => sum + p[i], 0) / 4);
-      g.beginPath();  // a little larger than the card, so no edge of it shows
-      data.card.forEach((p) => g.lineTo(x + (cx + (p[0] - cx) * 1.06) * k, top + (cy + (p[1] - cy) * 1.06) * k));
-      g.closePath();
-      paint('#E4E8E2', '#CBD3CA');
-      const span = Math.hypot(data.card[1][0] - data.card[0][0], data.card[1][1] - data.card[0][1]) * k;
-      if (wide(data.card_name, 11, 600) < span - 8) {
-        write(data.card_name, x + cx * k, top + cy * k - 7.7, 11, { weight: 600, color: muted, align: 'center' });
-      }
-    }
+    if (data.card) hideCard(g, data.card, x, top, k, data.card_name, { size: 11, family: look.fontFamily, color: muted });
     const boxed = data.dishes.rows.filter((dish) => dish.box);
     for (const { box: b, color } of boxed) {
       const area = [x + b[0] * k, top + b[1] * k, (b[2] - b[0]) * k, (b[3] - b[1]) * k];
