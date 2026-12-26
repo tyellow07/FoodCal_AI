@@ -7,6 +7,8 @@ maxUploadSize = 20
 gatherUsageStats = false
 
 [client]
+# Our own page may ask Streamlit whether the connection is still alive (src/ui/photo_box.py); nobody else's page may.
+allowedOrigins = ["https://tyellow.me", "https://nthu-foodcal-ai.onrender.com", "http://localhost:*", "http://127.0.0.1:*"]
 # Hide developer-only toolbar items such as "Deploy" for demo viewers.
 toolbarMode = "viewer"
 # The meal log's page (src/ui/pages/history.py) opens from the app's own button, not from a side menu.

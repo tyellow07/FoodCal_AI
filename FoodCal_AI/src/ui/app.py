@@ -34,7 +34,7 @@ import streamlit as st
 from streamlit.runtime.scriptrunner import get_script_run_ctx
 from streamlit.runtime.uploaded_file_manager import UploadedFile
 from src.ui import theme
-from src.ui.adapter import HEAVY_WORK, open_photo, prepare_photo
+from src.ui.adapter import HEAVY_WORK, MAX_UPLOAD_BYTES, open_photo, prepare_photo
 from src.ui.explain import dish_name, food_name, ingredient_name, method_name
 from src.ui.i18n import DEFAULT, FALLBACK, LANGUAGES, NOTES_LANGUAGE, from_locale, join, known, language, set_language, t
 from src.ui.portions import (LOOKS, dish_components, ingredient_subtitle, left_out, manual_ingredient, note_text,
@@ -45,6 +45,7 @@ from src.ui.corner_picker import box_picker, corner_picker
 from src.ui.grams_field import NO_SIGNAL, STEP_GRAMS, grams_field, typed_signal
 from src.ui.history import history_view
 from src.ui.meal_log import log_bar
+from src.ui.photo_box import watch_upload
 from src.ui.photo_labels import COLORS, data_url, label_data, labelled_photo
 from src.ui.result_image import save_button
 from src.portion.multi_view import marked_card_geometry, side_view_geometry, vertical_card_scale
@@ -257,6 +258,22 @@ def change_photo():
     st.session_state.pop('gemini_error', None)
     st.session_state['upload_generation'] = st.session_state.get('upload_generation', 0) + 1
     st.rerun()
+
+
+def photo_box(kind, label, key, turn):
+    """An upload box, and what sees the chosen photo through when the connection drops (photo_box.py). turn: how many
+    photos were chosen here and given up again in this session."""
+    words = {name: t('up.' + name) for name in ('sending', 'opening', 'offline', 'again', 'slow', 'failed', 'idle',
+                                                'again_button')}
+    with st.container(key='fc_box_' + kind, gap=None):
+        uploaded = st.file_uploader(label, type=None, key=key, label_visibility='collapsed')
+        watch_upload('watch_' + kind, {
+            'kind': kind, 'turn': turn, 'limit': MAX_UPLOAD_BYTES,
+            'words': {**words, 'too_large': t('err.invalid_upload_size'), 'cancel': t('btn.cancel')}})
+    if uploaded is not None:
+        # It came along with the first run of a new session (the server restarted, or the phone was away for long). The
+        # box had no name yet when this run looked for a photo; now it has.
+        st.rerun()
 
 
 def forget_upload(uploaded):
@@ -577,8 +594,8 @@ def upload_stage(key):
     """No photo yet: one large upload box with photo tips, visual shooting guides, samples, and collapsible FAQ/info."""
     with st.container(key='fc_upload'):
         st.markdown(theme.upload_intro(), unsafe_allow_html=True)
-        st.file_uploader(t('upload.label'), type=None,
-                         key=f"upload_{st.session_state.get('upload_generation', 0)}", label_visibility='collapsed')
+        turn = st.session_state.get('upload_generation', 0)
+        photo_box('top', t('upload.label'), f'upload_{turn}', turn)
         st.markdown(theme.photo_tips(), unsafe_allow_html=True)
         if not key and gemini_key() is None:
             st.info(t('key.missing'))  # the visitor's own key goes in the next step
@@ -772,8 +789,7 @@ def add_dish_picker(photo, result):
 def side_drop():
     """Compact upload box for the optional side photo, with shooting-angle instructions and visual guide tucked in a tip."""
     with st.container(key='fc_side_drop'):
-        st.file_uploader(t('side.upload_label'), type=None, key=side_upload_key(),
-                         label_visibility='collapsed')
+        photo_box('side', t('side.upload_label'), side_upload_key(), st.session_state.get('side_generation', 0))
     st.markdown(theme.side_tip(t('side.guide_title'), t('side.help'),
                                guide_data_url(SIDE_GUIDE_PATH), t('guide.side_title')), unsafe_allow_html=True)
 
@@ -796,8 +812,8 @@ def side_staged(staged, note, remove_key, retake=False):
 def profile_drop():
     """Compact upload box for the optional 3rd eye-level vertical profile photo, with visual shooting guide tucked in a tip."""
     with st.container(key='fc_profile_drop'):
-        st.file_uploader(t('profile.upload_label'), type=None, key=profile_upload_key(),
-                         label_visibility='collapsed')
+        photo_box('profile', t('profile.upload_label'), profile_upload_key(),
+                  st.session_state.get('profile_generation', 0))
     st.markdown(theme.side_tip(t('profile.guide_title'), t('profile.help'),
                                guide_data_url(PROFILE_GUIDE_PATH), t('guide.profile_title')), unsafe_allow_html=True)
 
@@ -1577,7 +1593,7 @@ def photo_bytes():
     """
     uploaded = st.session_state.get(f"upload_{st.session_state.get('upload_generation', 0)}")
     if isinstance(uploaded, UploadedFile):  # else none, or the mark Streamlit leaves for one already taken
-        data = uploaded.getvalue()
+        data = uploaded.getvalue() or b'unreadable'  # an empty file: the next step says that it cannot be read
         st.session_state['photo'] = {'raw': data, 'name': uploaded.name, 'source': 'upload',
                                      'sha': sha256(data).hexdigest()}
         forget_upload(uploaded)
