@@ -423,6 +423,7 @@ table.fc-side-table th { white-space:normal; line-height:1.3; vertical-align:bot
 STEPS = (('01', 'step3.1'), ('02', 'step3.2'), ('03', 'step3.3'))
 
 MACRO_COLORS = {'protein': '#B86852', 'carb': '#C2954B', 'fat': '#668499'}
+MACRO_KCAL = {'protein': 4, 'carb': 4, 'fat': 9}  # of a gram
 PILL_COLORS = (('#ECF3EE', '#5B8A68'), ('#F9F2E4', '#C2954B'), ('#F7ECE8', '#B86852'),
                ('#EBF0F4', '#668499'), ('#F1ECF4', '#8A7296'), ('#EAF3F1', '#568A84'))
 CSS_TEXTS = {'--fc-t-drop-title': 'css.drop_title', '--fc-t-drop-note': 'css.drop_note', '--fc-t-choose': 'css.choose',
@@ -691,7 +692,7 @@ def mobile_summary(total, macros, nutrients=None):
 
 def macro_energy(macros):
     """kcal of each macronutrient, which its part of the colour bar stands for."""
-    return {'protein': macros['protein'] * 4, 'carb': macros['carb'] * 4, 'fat': macros['fat'] * 9}
+    return {k: macros[k] * kcal for k, kcal in MACRO_KCAL.items()}
 
 
 def _macro_bar_html(macros):
