@@ -97,6 +97,7 @@
 !/tests/test_ingredient_pilot.py
 !/tests/test_meal_log.py
 !/tests/test_photo_box.py
+!/tests/test_corner_picker.py
 !/tests/test_nutrition_bootstrap.py
 !/tests/test_nutrition_candidate_lookup.py
 !/tests/test_nutrition_context_provider.py

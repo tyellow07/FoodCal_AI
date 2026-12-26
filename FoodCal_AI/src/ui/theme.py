@@ -53,6 +53,8 @@ CSS = """
 .st-key-fc_result_foot [data-testid="stExpander"] details { border: 0; }
 .st-key-fc_result_foot { margin-top: 1.15rem; }
 .st-key-fc_plate { scroll-margin-top: 4rem; }  /* the fixed bar at the top must not cover it after a scroll */
+.st-key-fc_marking { scroll-margin-top: 4.5rem; }
+@media (min-height: 820px) { .st-key-fc_marking { scroll-margin-top: 8.5rem; } }  /* there is room for the heading too */
 
 /* Typography */
 .fc-title2 { font-size:20px; font-weight:700; color:var(--fc-ink); line-height:1.35; margin:.2rem 0 .25rem; }

@@ -22,6 +22,7 @@ from functools import lru_cache
 from importlib import import_module
 import itertools
 import logging
+from math import dist
 import re
 import sys
 import threading
@@ -708,21 +709,31 @@ def result_photo(photo, items, rows=None):
 
 
 def corner_labels():
-    return {'status': t('pick.corners_status'), 'reset': t('pick.corners_reset')}
+    return {'find': t('pick.card_find'), 'status': t('pick.corners_status'), 'adjust': t('pick.corners_adjust'),
+            'smaller': t('pick.smaller'), 'larger': t('pick.larger'), 'reset': t('pick.corners_reset')}
+
+
+def unlike_a_card(outline):
+    """Why an outline marked in the top photo is not one of a card, in the page language, or None."""
+    try:
+        cm_per_px(outline)
+    except ValueError as error:
+        return note_text(str(error))
+    top, right, bottom, left = (dist(outline[i], outline[(i + 1) % 4]) for i in range(4))
+    if max(top, bottom) > 1.5 * min(top, bottom) or max(right, left) > 1.5 * min(right, left):
+        return note_text('card_box_shape_not_a_card')  # one corner is elsewhere: a tilted photo makes a quarter at most
 
 
 def card_picker(photo):
-    """The photo to click the student card's four corners on; a card-shaped outline is used at once."""
-    st.markdown(theme.pick_intro(t('btn.card_box'), t('pick.card_lead')), unsafe_allow_html=True)
-    picked = corner_picker(photo['shown'], photo['size'], key='card_corners_' + input_tag(), labels=corner_labels())
-    if picked is not None and picked != st.session_state.get('card_box'):
-        try:
-            cm_per_px(picked)
-        except ValueError as error:
-            st.warning(note_text(str(error)))
-        else:
-            st.session_state['card_box'], st.session_state['card_source'] = picked, 'manual'
-            set_plate_mode(None)
+    """The photo to mark the reference card on by its four corners. They begin where the card was found or last marked,
+    so that often only one has to be moved; an outline unlike a card is not taken."""
+    card = st.session_state.get('card_box')
+    with st.container(key='fc_marking'):
+        picked = corner_picker(photo['shown'], photo['size'], key='card_corners_' + input_tag(), known=card and _quad(card),
+                               labels={**corner_labels(), 'ok': t('pick.corners_ok')}, refuse=unlike_a_card)
+    if picked:
+        st.session_state['card_box'], st.session_state['card_source'] = picked, 'manual'
+        set_plate_mode(None)
     if st.button(t('btn.cancel'), key='card_cancel'):
         set_plate_mode(None)
 
@@ -1669,7 +1680,8 @@ def show_what_changed(result):
     photo when the card or a food is to be marked on it. The browser runs the script only when its text changes, so
     typing grams or switching the language does not move the page."""
     mode = st.session_state.get('plate_mode') if result else None
-    place = "document.querySelector('.st-key-fc_plate')?.scrollIntoView()" if mode else (
+    photo = '.st-key-fc_marking' if mode == 'card' else '.st-key-fc_plate'
+    place = f"document.querySelector('{photo}')?.scrollIntoView()" if mode else (
         """document.querySelector('[data-testid="stMain"]')?.scrollTo(0, 0)""")
     st.html(f'<script>/* {input_tag()} {bool(result)} {mode} */ {place};</script>', unsafe_allow_javascript=True)
 

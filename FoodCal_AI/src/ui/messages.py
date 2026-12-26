@@ -700,17 +700,17 @@ MESSAGES = {
                       'Tự khoanh trên ảnh món bị bỏ sót hoặc nhận sai'),
     'plate_mode.card': _('標記卡片', 'Mark card', 'カードを指定', '카드 표시', 'Tandai kartu', 'Đánh dấu thẻ'),
     'plate_mode.add': _('加一道菜', 'Add a dish', '料理を追加', '요리 추가', 'Tambah hidangan', 'Thêm món'),
-    'pick.card_lead': _(
-        '在照片上點比例尺卡片的四個角（順序不拘，卡片斜放也可以），點完第四個就會套用。點偏了可以拖動角落，或按「重點」。',
-        'Click the four corners of the reference card on the photo, in any order (a tilted card is fine); it applies '
-        'after the fourth. Drag a corner to adjust it, or press "Start over".',
-        '写真の上で基準カードの四隅をクリックしてください（順序は自由、斜めでも可）。4 つ目で反映されます。ずれたら角をドラッグするか、「やり直す」を押してください。',
-        '사진에서 기준 카드의 네 모서리를 클릭하세요(순서 상관없음, 비스듬해도 됨). 네 번째를 찍으면 적용됩니다. 어긋나면 모서리를 끌거나 "다시 찍기"를 누르세요.',
-        'Klik keempat sudut kartu acuan di foto, urutan bebas (kartu miring tidak apa-apa); diterapkan setelah '
-        'sudut keempat. Seret sudut untuk menggeser, atau tekan "Ulangi".',
-        'Bấm lần lượt bốn góc thẻ chuẩn trên ảnh, thứ tự tùy ý (thẻ nằm nghiêng cũng được); áp dụng sau góc thứ '
-        'tư. Kéo một góc để chỉnh, hoặc bấm "Làm lại".'),
-    'pick.corners_status': _('已點 {n}/4 個角', '{n} of 4 corners', '{n}/4 隅', '{n}/4 모서리', '{n} dari 4 sudut', '{n}/4 góc'),
+    'pick.card_find': _('點一下卡片，把它放大', 'Tap the card to enlarge it', 'カードをタップして拡大', '카드를 눌러 확대하세요',
+                        'Ketuk kartunya untuk memperbesar', 'Chạm vào thẻ để phóng to'),
+    'pick.corners_status': _('點卡片的四個角（{n}/4）', "Mark the card's four corners ({n}/4)", 'カードの四隅を指定（{n}/4）',
+                             '카드의 네 모서리를 찍으세요 ({n}/4)', 'Tandai keempat sudut kartu ({n}/4)',
+                             'Chọn bốn góc của thẻ ({n}/4)'),
+    'pick.corners_adjust': _('拖曳角落，對準卡片的四個角', "Drag the corners onto the card's corners",
+                             '角をドラッグして、カードの四隅に合わせます', '모서리를 끌어 카드의 네 모서리에 맞추세요',
+                             'Seret titiknya sampai pas di sudut kartu', 'Kéo các góc cho khớp với bốn góc thẻ'),
+    'pick.larger': _('＋ 放大', '+ Zoom in', '＋ 拡大', '+ 확대', '+ Perbesar', '+ Phóng to'),
+    'pick.smaller': _('－ 縮小', '− Zoom out', '－ 縮小', '− 축소', '− Perkecil', '− Thu nhỏ'),
+    'pick.corners_ok': _('確定', 'Done', '決定', '확인', 'Selesai', 'Xong'),
     'pick.box_status': _('已點 {n}/2 個對角', '{n} of 2 corners', '{n}/2 隅', '{n}/2 모서리', '{n} dari 2 sudut', '{n}/2 góc'),
     'pick.corners_reset': _('重點', 'Start over', 'やり直す', '다시 찍기', 'Ulangi', 'Làm lại'),
     'pick.add_lead': _(

@@ -469,6 +469,8 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertTrue(any('直立的標準卡片' in i.value for i in app.info))
         tag = str(app.session_state['input_key'][0])[:12]
 
+        self.assertNotIn('ok', self.corner_picker(app)['labels'])  # the page's own button goes on from here
+
         # Tilted / square card is rejected without calling Gemini.
         square = {'corners': [[50, 50], [200, 50], [200, 200], [50, 200]]}
         app.session_state['profile_card_' + tag] = square
@@ -996,23 +998,45 @@ class StreamlitOfflineTests(unittest.TestCase):
             with patch.object(grams_field.st, 'session_state', state):
                 self.assertIsNone(grams_field.typed_grams('k'))
 
+    @staticmethod
+    def corner_picker(app):
+        """What the browser gets to draw the corner picker with."""
+        return next(json.loads(e.proto.json) for e in app.get('bidi_component')
+                    if e.proto.component_name == 'fc_corner_picker')
+
     def test_card_marked_by_its_four_corners(self):
-        """The card picker takes four clicked corners (any order, any angle); a shape unlike a card is refused."""
+        """The card picker begins where the card is known to be and takes four corners (any order, any angle) once they are
+        confirmed; for a shape unlike a card it says so and stays."""
         app = self.photo_app()
         app.checkbox(key='gemini_consent').check().run()
         self.recognised(app).run()
-        next(b for b in app.button if b.label == '重標卡片').click().run()
+        remark = lambda: next(b for b in app.button if b.label == '重標卡片').click().run()
+        remark()
+        self.assertEqual(self.corner_picker(app)['known'], [[20, 20], [180, 20], [180, 120], [20, 120]])
+        self.assertIsNone(self.corner_picker(app)['corners'])  # nothing is confirmed yet
+        self.assertEqual(self.corner_picker(app)['labels']['ok'], '確定')
+        self.assertNotIn('refused', self.corner_picker(app)['labels'])
         key = 'card_corners_' + str(app.session_state['input_key'][0])[:12]
         app.session_state[key] = {'corners': [[100, 100], [100, 140], [140, 140], [140, 100]]}  # a square
         app.run()
         self.assertEqual(app.session_state['plate_mode'], 'card')  # still picking
-        self.assertTrue(any('不像標準卡片' in w.value for w in app.warning))
+        self.assertIn('不像標準卡片', self.corner_picker(app)['labels']['refused'])
+        self.assertEqual(app.session_state['card_box'], [20, 20, 180, 120])
+        app.session_state[key] = {'corners': [[84, 100], [254, 235], [40, 235], [40, 100]]}  # one corner is elsewhere
+        app.run()
+        self.assertIn('不像標準卡片', self.corner_picker(app)['labels']['refused'])
         app.session_state[key] = {'corners': [[300, 60], [40, 20], [30, 180], [290, 220]]}  # a tilted card, clicked out of order
         app.run()
         self.assertFalse(app.exception)
         self.assertIsNone(app.session_state['plate_mode'])
         self.assertEqual(app.session_state['card_source'], 'manual')
-        self.assertEqual(app.session_state['card_box'], [[40.0, 20.0], [300.0, 60.0], [290.0, 220.0], [30.0, 180.0]])
+        tilted = [[40.0, 20.0], [300.0, 60.0], [290.0, 220.0], [30.0, 180.0]]
+        self.assertEqual(app.session_state['card_box'], tilted)
+        remark()  # and confirmed as it is
+        self.assertEqual((app.session_state['plate_mode'], self.corner_picker(app)['known']), ('card', tilted))
+        app.session_state[key] = {'corners': tilted}
+        app.run()
+        self.assertEqual((app.session_state['plate_mode'], app.session_state['card_box']), (None, tilted))
 
     def test_card_overlay_syncs_with_manual_remark_toggle_side_views_and_languages(self):
         """Green frontend card cover follows auto/manual marks, stays on when labels hide, clears during re-mark,
