@@ -2144,9 +2144,17 @@ def fuse_recipe_prior(components, method='none', *, container='plate', class_nam
         if b_lo <= vis_role['base'] <= b_hi:
             return parsed
 
+    # A soup without noodles or rice holds anything from 5% solids (蛋花湯) to 50% (湯餃): no typical share fits, and
+    # every one of them became 69% broth. What was seen stays, unless a soup's broth was left out or is far too small.
+    if family == 'soup_noodle_or_soup' and not any(k in BASE_STAPLE_KEYS for k, _, _ in known):
+        if method != 'soup' or vis_role['sauce'] >= spec['sauce'][1]:  # 滷白菜, 關東煮: some broth, but no soup
+            return parsed
+        broth = spec['sauce'][0] / (spec['sauce'][0] + spec['topping'][0]) if injected_sauce else spec['sauce'][1]
+        solids = 1.0 - vis_role['sauce']
+        fused_roles = {r: broth if r == 'sauce' else (1.0 - broth) * vis_role[r] / solids for r in active_roles}
     # On a flat plate, solid ingredients lie spread out visibly (no deep-bowl vertical occlusion): fuse only the
     # absorbed/liquid sauce role and preserve visible solids' relative proportions.
-    if container != 'bowl' and 'sauce' in active_roles:
+    elif container != 'bowl' and 'sauce' in active_roles:
         typ, lo, hi, w_p, _ = spec['sauce']
         p_norm = typ / prior_sum
         sauce_fused = min(hi, max(lo, (1.0 - w_p) * vis_role['sauce'] + w_p * p_norm))
