@@ -839,6 +839,33 @@ class StreamlitOfflineTests(unittest.TestCase):
         for script, fields in ((meal_log.BAR_JS, photo), (history.JS, {**photo, 'url': ''})):
             self.assertLessEqual(set(re.findall(r'\bphoto\.(\w+)', script)), set(fields))
 
+    def test_the_title_leads_back_to_the_first_page(self):
+        app = self.photo_app()
+        self.assertEqual([b.label for b in app.button if b.key == 'go_home'], ['FoodCal AI 餐點熱量估算'])  # photo chosen
+        app.checkbox(key='gemini_consent').check().run()
+        self.recognised(app).run()
+        self.assertTrue(self.page_text(app).count('fc-hero'))
+        app.button(key='go_home').click().run()
+        self.assertFalse(app.exception)
+        self.assertNotIn('result', app.session_state)
+        self.assertNotIn('photo', app.session_state)
+        self.assertEqual(len(app.file_uploader), 1)  # the upload step again
+        self.assertFalse([b for b in app.button if b.key == 'go_home'])  # it is the first page already
+        self.assertTrue(app.session_state['gemini_consent'])  # as after "change photo"
+
+    def test_the_title_is_a_link_while_an_analysis_runs(self):
+        """Streamlit answers a button only when the running analysis is over; a link works at once."""
+        from src.ui import app as page
+        with patch.object(page.st, 'session_state', {'going_start': True, 'lang': 'en'}), \
+                patch.object(page.st, 'button') as button, patch.object(page.st, 'markdown') as drawn:
+            page.set_language('en')
+            try:
+                page.page_title(self.fail)
+            finally:
+                page.set_language('zh-TW')
+        button.assert_not_called()
+        self.assertIn('<a href="/?lang=en" target="_self">FoodCal AI', drawn.call_args.args[0])
+
     def test_the_log_has_a_page_of_its_own(self):
         """/history, opened directly: Streamlit takes the address from the file's name."""
         page = Path(__file__).resolve().parents[1]/'src/ui/pages/history.py'
@@ -854,6 +881,11 @@ class StreamlitOfflineTests(unittest.TestCase):
             self.assertEqual(view.call_args.args[1]['links'], {'home': '/?lang=ja', 'apart': '/history?lang=ja'})
         self.assertFalse(app.exception)
         self.assertFalse(app.file_uploader)
+        app = AppTest.from_file(str(page.parents[1]/'app.py'), default_timeout=10).run()
+        app.switch_page('pages/history.py').run()
+        app.button(key='go_home').click().run()  # the title
+        self.assertFalse(app.exception)
+        self.assertEqual(len(app.file_uploader), 1)
 
     def test_grams_field_starts_from_the_estimate(self):
         with patch('src.ui.grams_field.grams_field') as field_drawn:
