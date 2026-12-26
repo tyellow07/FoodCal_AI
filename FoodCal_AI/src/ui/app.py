@@ -121,14 +121,11 @@ def remember_language():
     st.query_params['lang'] = st.session_state['lang']
 
 
-def top_bar(log_button=True):
-    """The button that opens the meal log, and the language menu; CSS pins both to the top of the window."""
-    with st.container(key='fc_top', horizontal=True):
-        if log_button:
-            history_view('history', history_data())
-        with st.container(key='fc_lang'):
-            st.selectbox(t('lang.label'), list(LANGUAGES), format_func=LANGUAGES.get, key='lang',
-                         on_change=remember_language, label_visibility='collapsed')
+def language_menu():
+    """CSS pins it to the top right of the window."""
+    with st.container(key='fc_lang'):
+        st.selectbox(t('lang.label'), list(LANGUAGES), format_func=LANGUAGES.get, key='lang',
+                     on_change=remember_language, label_visibility='collapsed')
 
 
 def card_files():
@@ -1257,16 +1254,24 @@ def history_data(apart=False):
                         *(f'{name} (g)' for _, name, _, _ in macros)]}}
 
 
-def page_title(leave):
-    """The title on every page but the first, which it leads back to; leave() goes there.
+def page_title(leave=None, log_button=True):
+    """The title and, level with it, the button that opens the meal log. On every page but the first the title leads
+    back to the first one; leave() goes there.
 
     A button keeps the consent and a typed key, and is quick: loading the site anew takes four seconds on the public
     server. But it would have to wait for an analysis that is running, so meanwhile the title is a link.
+
+    Every step draws it in the same place, so that an open log stays open when the page behind it goes on.
     """
-    if any(key.startswith('going_') for key in st.session_state):
-        st.markdown(theme.title_link(f'/?lang={language()}'), unsafe_allow_html=True)
-    elif st.button(t('header.title'), key='go_home', type='tertiary'):
-        leave()
+    with st.container(key='fc_title', horizontal=True, vertical_alignment='center'):
+        if leave is None:
+            st.markdown(theme.title(), unsafe_allow_html=True)
+        elif any(key.startswith('going_') for key in st.session_state):
+            st.markdown(theme.title(f'/?lang={language()}'), unsafe_allow_html=True)
+        elif st.button(t('header.title'), key='go_home', type='tertiary'):
+            leave()
+        if log_button:
+            history_view('history', history_data())
 
 
 def history_page():
@@ -1274,8 +1279,8 @@ def history_page():
     set_language(page_language())
     st.set_page_config(page_title=f"{t('log.title')} · FoodCal AI", page_icon=':material/restaurant:', layout='wide')
     st.markdown(theme.CSS + theme.lang_css(), unsafe_allow_html=True)
-    top_bar(log_button=False)
-    page_title(lambda: st.switch_page('app.py', query_params={'lang': language()}))
+    language_menu()
+    page_title(lambda: st.switch_page('app.py', query_params={'lang': language()}), log_button=False)
     history_view('history_page', history_data(apart=True))
     st.markdown(theme.footer(), unsafe_allow_html=True)
 
@@ -1682,7 +1687,7 @@ def main():
     set_language(page_language())
     st.set_page_config(page_title=t('page.title'), page_icon=':material/restaurant:', layout='wide')
     st.markdown(theme.CSS + theme.lang_css(), unsafe_allow_html=True)
-    top_bar()
+    language_menu()
     for kept in ('gemini_consent', OWN_KEY):  # keep consent and the typed key while their boxes are not drawn
         if kept in st.session_state:
             st.session_state[kept] = st.session_state[kept]
@@ -1698,8 +1703,8 @@ def main():
     if result:
         items, rows, total, macros = compute(result)
     if not raw:
-        st.markdown(theme.header(), unsafe_allow_html=True)
-        st.markdown(theme.steps(0), unsafe_allow_html=True)
+        page_title()
+        st.markdown(theme.tagline() + theme.steps(0), unsafe_allow_html=True)
         upload_stage(key)
         if dev_mode():
             developer_details(None)
@@ -1716,8 +1721,9 @@ def main():
             with st.container(key='fc_keep', horizontal=True):
                 log_bar('log_meal', {'lang': language(), 'meal': meal_data(rows, total, macros),
                                      'page': kept_page(result, items, rows, total, macros),
-                                     'words': log_words('save', 'saved', 'failed', 'follows', 'numbers_only', 'when', 'see',
-                                                        'meals')})
+                                     'words': {**log_words('save', 'saved', 'moved', 'failed', 'follows', 'numbers_only',
+                                                           'change', 'date', 'time', 'confirm'),
+                                               'cancel': t('btn.cancel')}})
                 if 'size' in preview:
                     save_button('save_image', picture_data(items, rows, total, macros, preview['size']))
     left, right = st.columns([1.38, 1], gap='medium')

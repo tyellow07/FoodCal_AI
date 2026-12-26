@@ -12,7 +12,7 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual(html.count('fc-step done'), 2)
         self.assertEqual(html.count('class="fc-step"') + html.count('class="fc-step done"'), 3)
         self.assertIn('KEY RULE', theme.key_rule())
-        self.assertNotIn('NTHU', theme.header())
+        self.assertNotIn('NTHU', theme.title() + theme.tagline())
         self.assertIn('NTHU', theme.footer())
         summary = theme.result_summary(
             {'low': Decimal(300), 'mid': Decimal(480), 'high': Decimal(900),

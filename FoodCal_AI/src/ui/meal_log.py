@@ -13,8 +13,11 @@ from .result_image import PAGE_PHOTO_JS
 BAR_HTML = ('<div class="fc-log-bar"><button type="button" class="save"><svg viewBox="0 0 24 24" aria-hidden="true">'
             '<path d="M7 3.5v3m10-3v3M4.5 9.5h15M6 5h12a1.5 1.5 0 0 1 1.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 '
             '4.5 19V6.5A1.5 1.5 0 0 1 6 5zm6 7v5.5m-2.75-2.75h5.5"/></svg><span></span></button>'
-            '<b role="status"></b><input type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59">'
-            '<span class="sum"></span><button type="button" class="see"></button><small></small></div>')
+            '<b role="status"></b><span class="at"></span><button type="button" class="change"></button>'
+            '<form><label><span></span><input type="date" min="2000-01-01" required></label>'
+            '<label><span></span><input type="time" required></label>'
+            '<div><button class="ok"></button><button type="button" class="back"></button></div></form>'
+            '<small></small></div>')
 
 CSS = """
 .fc-log-bar { font-family: inherit; font-size: 15px; line-height: 1.5; color: var(--fc-ink); }
@@ -29,21 +32,35 @@ CSS = """
 .fc-log-bar svg { flex: 0 0 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6;
   stroke-linecap: round; stroke-linejoin: round; }
 .fc-log-bar b { color: var(--fc-green); }
-.fc-log-bar.logged .save, .fc-log-bar:not(.logged) :is(input, .sum, .see, small) { display: none; }
-.fc-log-bar input { box-sizing: border-box; height: 38px; min-width: 0; padding: 0 8px; border-radius: 8px;
-  border: 1px solid var(--fc-line); background: var(--fc-card); color: inherit; font: inherit; font-size: 16px; }
-.fc-log-bar .sum { font-variant-numeric: tabular-nums; }
-.fc-log-bar .see { min-height: 32px; padding: 2px 4px; border: 0; background: none;
-  color: var(--fc-green); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.fc-log-bar.logged .save, .fc-log-bar:not(.logged) :is(.at, .change, small) { display: none; }
+.fc-log-bar.editing :is(b, .at, .change, small), .fc-log-bar:not(.editing) form { display: none; }
+.fc-log-bar .at { font-variant-numeric: tabular-nums; }
 .fc-log-bar small { flex: 1 0 100%; font-size: 13.5px; color: var(--fc-muted); }
-@media (max-width: 640px) { .fc-log-bar .save { flex: 1 0 100%; } }
+/* the day and the time of a meal: large fields that open their calendar wherever they are pressed, and a clear way out */
+.fc-log-bar form, .fc-log-bar form div, .fc-log-bar label { display: flex; align-items: center; gap: 8px; }
+.fc-log-bar form { flex: 1 1 auto; flex-wrap: wrap; gap: 10px 14px; }
+.fc-log-bar label { color: var(--fc-muted); }
+.fc-log-bar input { box-sizing: border-box; height: 44px; min-width: 0; margin: 0; padding: 0 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--fc-line); background: var(--fc-card); color: var(--fc-ink); font: inherit; font-size: 16px;
+  -webkit-appearance: none; appearance: none; }  /* an iPhone's own look is a grey pill as wide as it likes */
+.fc-log-bar input::-webkit-date-and-time-value { margin: 0; text-align: left; }
+.fc-log-bar form button { min-height: 44px; min-width: 84px; }
+.fc-log-bar .ok { border-color: var(--fc-green); background: var(--fc-green); color: #fff; font-weight: 600; }
+.fc-log-bar .ok:hover { background: var(--fc-green-hover); color: #fff; }
+@media (max-width: 640px) {
+  .fc-log-bar .save, .fc-log-bar form { flex: 1 0 100%; }
+  .fc-log-bar label { flex: 1 1 0; min-width: 0; flex-direction: column; align-items: stretch; gap: 2px; }
+  .fc-log-bar input { width: 100%; }
+  .fc-log-bar form div { flex: 1 0 100%; }
+  .fc-log-bar form button { flex: 1 1 0; }
+}
 """
 
 # What history.py needs as well. A meal is {id, at, dishes, cooking, nutrients}: at is local time as the date field writes
 # it ('2026-12-26T18:05'), and a dish that has no calories holds null for its numbers. The first meals, logged on
 # 2026-12-26, have no cooking and nutrients. Tested with node in tests/test_meal_log.py.
 STORE_JS = r"""
-const KEY = 'foodcal.meals.v1', CHANGED = 'foodcal-meals', SHOW = 'foodcal-history';  // a key, and two events
+const KEY = 'foodcal.meals.v1', CHANGED = 'foodcal-meals';  // a key, and an event
 // Which logged meal belongs to a photo, for as long as this page is open: that one follows the page.
 const mine = (window.foodcalMeals ??= new Map());
 
@@ -171,8 +188,8 @@ const facts = ({ dishes, cooking, nutrients }) => ({ dishes, cooking, nutrients 
 export default function (component) {
   const { data, parentElement } = component;
   const root = parentElement.querySelector('.fc-log-bar');
-  const [save, label, status, when, day, see, small] = ['.save', '.save span', '[role=status]', 'input', '.sum', '.see',
-    'small'].map((name) => root.querySelector(name));
+  const [save, label, status, at, change, form, date, time, ok, back, small] = ['.save', '.save span', '[role=status]', '.at',
+    '.change', 'form', '[type=date]', '[type=time]', '.ok', '.back', 'small'].map((name) => root.querySelector(name));
   const first = !root.page;
   root.page = data;
   const draw = () => {
@@ -184,7 +201,8 @@ export default function (component) {
     }
     label.textContent = words.save;
     root.classList.toggle('logged', Boolean(logged));
-    status.textContent = logged ? '✓ ' + words.saved : root.failed ? words.failed : '';
+    if (!logged) root.classList.remove('editing');  // deleted in the log meanwhile
+    status.textContent = logged ? `✓ ${logged.at === root.moved ? words.moved : words.saved}` : root.failed ? words.failed : '';
     if (!logged) return;
     const now = logged.id + JSON.stringify(page);
     if (root.kept !== now) {  // just logged, or changed since
@@ -195,28 +213,48 @@ export default function (component) {
         root.draw();
       });
     }
-    if (when.value !== logged.at) when.value = logged.at;
-    when.setAttribute('aria-label', words.when);
-    when.title = words.when;
-    const same = meals.filter((one) => dayOf(one) === dayOf(logged));
-    day.textContent = [dayName(dayOf(logged), lang), fill(words.meals, same.length), energy(same)].join(' · ');
-    see.textContent = words.see;
+    at.textContent = `${dayName(dayOf(logged), lang)} ${logged.at.slice(11)}`;
+    change.textContent = words.change;
+    [date, time].forEach((field, i) => { field.previousSibling.textContent = [words.date, words.time][i]; });
+    [ok.textContent, back.textContent] = [words.confirm, words.cancel];
     small.textContent = root.bare ? words.numbers_only : words.follows;
   };
   if (first) {
     save.addEventListener('click', () => {
       const { meal } = root.page, id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       mine.set(meal.photo, id);
+      root.moved = '';
       root.failed = !write([...read(), { id, at: local(new Date()), ...facts(meal) }]);
       if (root.failed) root.draw();
     });
-    when.addEventListener('change', () => {
-      const id = mine.get(root.page.meal.photo);
-      if (!when.value || !when.validity.valid) return;  // a year still being typed: 0002, 0020, 0202
-      write(read().map((one) => (one.id === id ? { ...one, at: when.value } : one)));
+    let keys = false;  // whoever opened the fields with a key finds the button again afterwards
+    const edit = (on) => {
+      root.classList.toggle('editing', on);
+      if (!on && keys) change.focus();
+    };
+    change.addEventListener('click', ({ detail }) => {
+      const logged = read().find(({ id }) => id === mine.get(root.page.meal.photo));
+      if (!logged) return;
+      [date.value, time.value] = logged.at.split('T');
+      date.max = [dayOf(logged), local(new Date()).slice(0, 10)].sort()[1];  // nobody has eaten tomorrow's meal
+      keys = !detail;
+      edit(true);
+      if (keys) date.focus();
     });
-    when.addEventListener('blur', () => root.draw());  // an unfinished date goes back to the one in the log
-    see.addEventListener('click', () => window.dispatchEvent(new Event(SHOW)));  // the window in history.py
+    for (const field of [date, time]) {
+      field.addEventListener('click', () => {  // a computer opens the calendar only from its small icon
+        try { field.showPicker(); } catch { /* an older browser: typing still works */ }
+      });
+    }
+    form.addEventListener('submit', (event) => {  // the button, or Enter; only with a date and a time that can be
+      event.preventDefault();
+      const id = mine.get(root.page.meal.photo);
+      root.moved = `${date.value}T${time.value.slice(0, 5)}`;
+      edit(false);
+      write(read().map((one) => (one.id === id ? { ...one, at: root.moved } : one)));  // which draws this again
+    });
+    form.addEventListener('keydown', ({ key }) => { if (key === 'Escape') edit(false); });
+    back.addEventListener('click', () => edit(false));
   }
   root.draw = draw;
   root.stop?.();
