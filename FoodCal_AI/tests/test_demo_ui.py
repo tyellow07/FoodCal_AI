@@ -784,6 +784,32 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertEqual([sum(column) for column in zip(*rows)], total[0])
         self.assertEqual([m['grams'] for m in data['macros']] + [data['kcal']], [str(n) for n in total[0][:3] + total[0][5:]])
 
+    def test_a_meal_can_be_logged_in_the_visitors_browser(self):
+        """The page hands over this meal's numbers and the texts; what is in the log stays in the browser."""
+        from src.ui import meal_log
+        unknown = {'detection_id': 'G2', 'class_name': 'other', 'display_name': '仙草凍', 'components': [('other', 100)]}
+        with patch('src.ui.meal_log.log_bar') as bar, patch('src.ui.meal_log.log_list') as listed:
+            AppTest.from_file(str(Path(__file__).resolve().parents[1]/'src/ui/app.py'), default_timeout=10).run()
+            listed.assert_called_once()  # on the first page
+            app = self.grams_app(unknown)
+            bar.assert_not_called()  # without a card or a weight there is nothing to log yet
+            self.type_grams(app, G1=150)
+            data, log = (json.loads(json.dumps(drawn.call_args.args[1])) for drawn in (bar, listed))  # as the browser gets it
+        self.assertFalse(app.exception)
+        self.assertEqual(data['meal'], {'photo': str(app.session_state['input_key'][0])[:12], 'dishes': [
+            {'name': '白飯', 'grams': 150, 'kcal': 274, 'protein': 4.6, 'carb': 61.5, 'fat': 0.4},  # as on the page
+            {'name': '仙草凍', 'grams': None, 'kcal': None, 'protein': None, 'carb': None, 'fat': None}]})
+        self.assertEqual(set(log), {'lang', 'words'})
+        self.assertEqual(log['words']['columns'],
+                         ['日期', '時間', '菜名', '重量 (g)', 'kcal', '蛋白質 (g)', '醣類 (g)', '脂肪 (g)'])
+        for script, words in ((meal_log.BAR_JS, data['words']), (meal_log.LIST_JS, log['words'])):
+            self.assertEqual(set(re.findall(r'words\.(\w+)', script)) - set(words), set())  # nothing shown 'undefined'
+
+    def test_the_log_is_not_shown_while_a_photo_waits_to_start(self):
+        with patch('src.ui.meal_log.log_list') as listed:
+            self.assertFalse(self.photo_app().exception)
+        listed.assert_not_called()
+
     def test_grams_field_starts_from_the_estimate(self):
         with patch('src.ui.grams_field.grams_field') as field_drawn:
             app = self.photo_app()

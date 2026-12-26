@@ -30,13 +30,14 @@ CSS = """
 .block-container { padding-top: 2.8rem; padding-bottom: 2.5rem; max-width: 1180px; }
 
 /* Harmonious cards with generous breathing room */
-.st-key-fc_plate, .st-key-fc_recognition, .st-key-fc_start, .st-key-fc_upload, .st-key-fc_guides, .st-key-fc_samples {
+.st-key-fc_plate, .st-key-fc_recognition, .st-key-fc_start, .st-key-fc_upload, .st-key-fc_guides, .st-key-fc_samples,
+.st-key-fc_log {
   background: var(--fc-card); border-radius: 16px !important; border: 1px solid var(--fc-line) !important;
   padding: 1.25rem 1.35rem !important; box-shadow: 0 1px 3px rgba(43,45,42,.03); }
 .st-key-fc_plate [data-testid="stImage"] img { max-height: 62vh; object-fit: contain; border-radius: 12px; }
 
 /* Homepage centred single-column flow */
-.st-key-fc_upload, .st-key-fc_guides, .st-key-fc_samples, .st-key-fc_home_info, .fc-or {
+.st-key-fc_upload, .st-key-fc_guides, .st-key-fc_samples, .st-key-fc_log, .st-key-fc_home_info, .fc-or {
   max-width: 820px; width: 100%; margin-left: auto !important; margin-right: auto !important; }
 .st-key-fc_upload, .st-key-fc_guides, .st-key-fc_samples { padding: 1.45rem 1.6rem 1.35rem !important; }
 .st-key-fc_guides [data-testid="stImage"] img { border-radius: 12px; border: 1px solid var(--fc-line); }
@@ -52,7 +53,10 @@ CSS = """
 .st-key-fc_home_info [data-testid="stExpander"] details,
 .st-key-fc_result_foot [data-testid="stExpander"] details { border: 0; }
 .st-key-fc_result_foot { margin-top: 1.15rem; }
-.st-key-fc_plate { scroll-margin-top: 4rem; }  /* the fixed bar at the top must not cover it after a scroll */
+.st-key-fc_plate, .st-key-fc_log { scroll-margin-top: 4rem; }  /* the fixed bar at the top must not cover it after a scroll */
+[data-testid="stLayoutWrapper"]:has(> .st-key-fc_log:not([data-full])) { display:none; }  /* meal_log.py: no meal logged yet */
+
+[data-testid="stColumn"] .st-key-fc_log { margin-top: 1rem; }
 
 /* Typography */
 .fc-title2 { font-size:20px; font-weight:700; color:var(--fc-ink); line-height:1.35; margin:.2rem 0 .25rem; }
@@ -371,7 +375,7 @@ table.fc-side-table th { white-space:normal; line-height:1.3; vertical-align:bot
   .fc-macro-card { padding:.55rem .55rem; display:flex; flex-direction:column; justify-content:space-between; }
   .fc-macro-card .lbl { font-size:13px; white-space:normal; line-height:1.3; }
   .fc-macro-card .val { font-size:clamp(20px, 5.7vw, 22px); }  /* room for "512.5 g" on a 360 px phone */
-  .st-key-fc_plate, .st-key-fc_recognition, .st-key-fc_start, .st-key-fc_samples { padding:1rem 1rem !important; }
+  .st-key-fc_plate, .st-key-fc_recognition, .st-key-fc_start, .st-key-fc_samples, .st-key-fc_log { padding:1rem 1rem !important; }
   .st-key-fc_upload { padding:1.15rem 1.05rem 1rem !important; }
   .st-key-fc_plate [data-testid="stImage"] img { max-height:32vh; }  /* the start button comes after it */
   .fc-title2 { font-size:18px; }

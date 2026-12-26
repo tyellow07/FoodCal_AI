@@ -43,6 +43,7 @@ from src.ui.portions import (LOOKS, dish_components, ingredient_subtitle, left_o
 from src.portion.card_locator import find_card, load_card_designs, load_card_features, load_card_reference
 from src.ui.corner_picker import box_picker, corner_picker
 from src.ui.grams_field import NO_SIGNAL, STEP_GRAMS, grams_field, typed_signal
+from src.ui.meal_log import log_bar, log_list
 from src.ui.photo_labels import COLORS, data_url, labelled_photo
 from src.ui.result_image import save_button
 from src.portion.multi_view import marked_card_geometry, side_view_geometry, vertical_card_scale
@@ -577,6 +578,7 @@ def upload_stage(key):
         st.markdown(theme.photo_tips(), unsafe_allow_html=True)
         if not key and gemini_key() is None:
             st.info(t('key.missing'))  # the visitor's own key goes in the next step
+    meal_log_card()
     shooting_guides_section()
     samples = sample_photos()
     if samples:
@@ -897,6 +899,15 @@ def dish_kcal(row):
     return row['kcal'] and int(row['kcal']['mid'] + (row['hidden_kcal']['mid'] if row['hidden_kcal'] else 0))
 
 
+def dish_macros(row):
+    """A dish's protein, carbs and fat in grams, with what its cooking adds; empty when it is not counted."""
+    if row['kcal'] is None:
+        return {}
+    if row.get('macros') is not None:
+        return row['macros']
+    return macros_for_grams(row['grams'], row['nutrition']) if row['nutrition'] else {}
+
+
 def row_meta(row):
     """Weight only, keeping the recognition list uncluttered. A typed weight also says what it comes to, right where it
     was changed: the total is out of sight on a phone."""
@@ -1119,9 +1130,7 @@ def picture_data(items, rows, total, macros, size):
     seen, cooked = total['visible']['mid'], total['hidden']['mid']
 
     def dish(number, row, item):
-        counted, kcal = row['kcal'] is not None, dish_kcal(row)
-        grams = row['macros'] if (counted and row.get('macros') is not None) else (
-            macros_for_grams(row['grams'], row['nutrition']) if counted and row['nutrition'] else {})
+        counted, kcal, grams = row['kcal'] is not None, dish_kcal(row), dish_macros(row)
         return {'number': number, 'name': row['name'], 'color': COLORS[(number - 1) % len(COLORS)],
                 'note': grams_text(row) if counted else t('image.not_counted'),
                 'cells': [str(grams.get(k, '—')) for k in theme.MACRO_COLORS] + (
@@ -1154,6 +1163,31 @@ def picture_data(items, rows, total, macros, size):
         'words': {**{k: t('image.' + k) for k in ('button', 'keep', 'close', 'hint', 'failed')},
                   'saved': t('image.saved', name='{name}')},
     }
+
+
+def meal_data(rows):
+    """What the log keeps of this meal: each dish as the page shows it, without numbers when it is not counted. 'photo'
+    only tells the browser which logged meal is the one on this page; it is not kept."""
+    def dish(row):
+        macros = dish_macros(row)
+        return {'name': row['name'], 'grams': int(row['grams']['mid']) if row['kcal'] is not None else None,
+                'kcal': dish_kcal(row), **{k: float(macros[k]) if k in macros else None for k in theme.MACRO_COLORS}}
+    return {'photo': input_tag(), 'dishes': [dish(row) for row in rows]}
+
+
+def log_words(*names):
+    return {name: t('log.' + name) for name in names}
+
+
+def meal_log_card():
+    """The meals this browser has logged. The card stays hidden until it says that there are some."""
+    macros = [(k, t('macro.' + k)) for k in theme.MACRO_COLORS]
+    with st.container(key='fc_log'):
+        log_list('meal_list', {'lang': language(), 'words': {
+            **log_words('title', 'meals', 'remove', 'removed', 'undo', 'more', 'export', 'clear', 'clear_sure', 'note',
+                        'note_webkit'), 'cancel': t('btn.cancel'), 'and': t('sep.list'), 'macros': macros,
+            'columns': [t('log.date'), t('log.time'), t('log.dish'), t('log.weight') + ' (g)', 'kcal',
+                        *(f'{name} (g)' for _, name in macros)]}})
 
 
 def nutrition_card(rows, total, macros):
@@ -1589,8 +1623,12 @@ def main():
     if result:
         summary_card(rows, total, macros)
         preview = preview_image(raw)
-        if total is not None and 'size' in preview:
-            save_button('save_image', picture_data(items, rows, total, macros, preview['size']))
+        if total is not None:
+            with st.container(key='fc_keep', horizontal=True):
+                log_bar('log_meal', {'lang': language(), 'meal': meal_data(rows), 'words': log_words(
+                    'save', 'saved', 'failed', 'follows', 'when', 'see', 'meals')})
+                if 'size' in preview:
+                    save_button('save_image', picture_data(items, rows, total, macros, preview['size']))
     left, right = st.columns([1.38, 1], gap='medium')
     with left:
         with st.container(key='fc_plate'):
@@ -1601,6 +1639,7 @@ def main():
     with right:
         if result:
             nutrition_card(rows, total, macros)
+            meal_log_card()
         else:
             with st.container(key='fc_start'):
                 start_card(raw, key)
