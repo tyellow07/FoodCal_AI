@@ -317,7 +317,8 @@ class GeminiVisionTests(unittest.TestCase):
         self.assertNotIn('dish', third)  # no such dish: shown on its own
         self.assertEqual([d['id'] for d in result['dishes']], ['D1'])  # only dishes with a food in the list
         prompt = gv.instructions()
-        for text in ('照燒雞', '白切雞', 'recipe', 'dish_number', 'Traditional Chinese characters'):
+        for text in ('照燒雞', '白切雞', 'recipe', 'dish_number', 'Traditional Chinese characters',
+                     '水煮蛋', 'blanched_with_oil'):
             self.assertIn(text, prompt)
         self.assertEqual(SCHEMA['required'], ['dishes', 'foods', 'notes', 'plate_box_2d'])
 

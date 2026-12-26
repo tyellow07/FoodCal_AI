@@ -94,8 +94,12 @@ class NutritionModelTests(unittest.TestCase):
 
     def test_recipe_adds_sodium_saturated_fat_and_sugar(self):
         greens = food_nutrition([('leafy_vegetable', 100)], 'stir_fried')
-        self.assertEqual(greens['hidden_sodium_mg_per_100g'], (D('196.5'), D('393')))  # 0.5-1 g salt x 393 mg/g
+        self.assertEqual(greens['hidden_sodium_mg_per_100g'], (D('196.5'), D('520')))  # 0.5 g salt low, 520 mg high
         self.assertEqual(greens['hidden_sat_fat_g_per_100g'], (D('0.483'), D('1.288')))  # 3-8 g soybean oil x 16.1%
+        pan = food_nutrition([('egg', 100)], 'pan_fried')
+        self.assertEqual(pan['hidden_sodium_mg_per_100g'], (D(0), D('380')))
+        boiled = food_nutrition([('egg', 100)], 'boiled_or_steamed')
+        self.assertEqual(boiled['hidden_sodium_mg_per_100g'], (D(0), D(0)))
         egg = food_nutrition([('braised_egg', 100)], 'braised')  # TFDA value already holds the braising
         self.assertEqual(egg['hidden_sodium_mg_per_100g'], (D(0), D(0)))
         plain = food_nutrition([('cooked_rice', 100)], 'none')
@@ -104,8 +108,8 @@ class NutritionModelTests(unittest.TestCase):
     def test_nutrients_for_grams_and_totals(self):
         greens = food_nutrition([('leafy_vegetable', 100)], 'stir_fried')
         part = nutrients_for_grams({'low': D(100), 'mid': D(100), 'high': D(100)}, greens)
-        self.assertEqual(part['sodium_mg'], {'visible': D('72'), 'hidden': D('295'), 'hidden_low': D('197'),
-                                             'hidden_high': D('393'), 'partial': False})
+        self.assertEqual(part['sodium_mg'], {'visible': D('72'), 'hidden': D('358'), 'hidden_low': D('197'),
+                                             'hidden_high': D('520'), 'partial': False})
         self.assertEqual((part['iron_mg']['visible'], part['fiber_g']['visible']), (D('2.2'), D('1.9')))
         bowl = food_nutrition([('cooked_rice', 80), ('braised_pork_mince', 20)], 'none')
         total = add_nutrients(add_nutrients(empty_nutrients(), part),

@@ -157,7 +157,10 @@ Then list the foods (foods), every visible ingredient of those dishes, each with
 - cooking_method: how this ingredient is cooked in its dish's usual recipe (the recipe above), checked against what
   you see (照燒 is sweet_sauce, 白切 is boiled_or_steamed, 滷 is braised; use stir_fried for dry stir-fries, fried rice
   and fried noodles like 炒青菜/炒飯/炒麵, and thickened_gravy for saucy thickened/stewed dishes like 燴飯/滑蛋燴飯/勾芡蓋飯);
-  one of the keys below. Plain rice is none.
+  one of the keys below. Plain rice is none. Use boiled_or_steamed only for plain boiled or steamed items with no
+  visible drizzled oil or sauce (水煮蛋, 水煮雞胸, 原味清蒸); if steamed fish or blanched greens have hot oil, soy sauce,
+  or braised meat sauce poured over them (淋熱油／蒸魚醬油／肉燥的清蒸魚或燙青菜), use blanched_with_oil (or braised when
+  heavily sauced).
   For a drink, the sweetness: read it from the cup sticker or label (全糖, 少糖, 半糖, 微糖, 無糖) when you can, use
   drink_sugar_unknown for a shop drink whose sweetness you cannot read, and none for plain milk, black coffee or
   water. Raw fruit is none. A dessert in syrup (豆花, 仙草, 紅豆湯, 刨冰) is sweet_soup; count shaved ice as ice, plus
