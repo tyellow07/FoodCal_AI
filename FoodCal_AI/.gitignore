@@ -209,6 +209,7 @@
 !/docs/claude_vision_v0.md
 !/requirements-vision.txt
 !/src/detection/gemini_vision.py
+!/src/detection/ingredient_names.py
 !/tests/test_gemini_vision.py
 !/docs/gemini_vision_v0.md
 !/src/portion/nutrition_model.py

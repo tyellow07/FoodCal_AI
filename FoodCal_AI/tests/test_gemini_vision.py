@@ -250,6 +250,43 @@ class GeminiVisionTests(unittest.TestCase):
         self.assertEqual(item['components'], [('cooked_rice', 70), ('braised_pork_mince', 20), ('other', 10)])
         self.assertEqual(result['notes'], '')
 
+    def test_other_names_of_an_ingredient_are_understood(self):
+        from src.detection.ingredient_names import SAME_FOOD, ingredient_key, names
+        self.assertEqual([key for key in SAME_FOOD if key not in INGREDIENTS], [])
+        self.assertEqual([(name, key) for name, key in names() if ingredient_key(name) != key], [])  # no name twice
+        for key, (chinese, *_) in INGREDIENTS.items():
+            for written in (f'{key} = {chinese}', chinese, key.replace('_', ' ').title()):  # as the prompt lists it
+                self.assertEqual(ingredient_key(written), key, written)
+        for key, written in {
+                'century_egg': ('皮蛋', 'Preserved egg', 'Century eggs', 'thousand-year egg', 'century egg (皮蛋)'),
+                'egg': ('visible_fried_egg', 'Over-easy egg', '荷包蛋'),
+                'cooked_rice': ('cooked_rice_region', 'White rice'),
+                'scallion': ('chopped green onions', '蔥花'), 'carrot': ('sliced carrots', 'Carrot slices'),
+                'strawberry': ('strawberries',), 'tomato': ('tomatoes',), 'beef': ('sliced beef',),
+                'beef_slices': ('beef slices',), 'job_tears': ("Job's tears",)}.items():
+            for name in written:
+                self.assertEqual(ingredient_key(name), key, name)
+        for name in ('排骨', '燴飯', '蒸蛋', '茶葉蛋', '嫩豆腐', '牛肉麵', 'meatball', 'steamed egg', 'fried chicken', 'cheese',
+                     'seaweed', 'unicorn_steak', '（熟）', '', None, 5, ['egg']):  # two foods, or none of the table
+            self.assertEqual(ingredient_key(name), 'other', name)
+
+    def test_a_food_named_like_an_ingredient_is_that_ingredient(self):
+        """Gemini may miss an entry of the long list and still name the food right; then the name decides."""
+        def parts(*pairs, **named):
+            dish = food(**{'key': 'other', **named})
+            if pairs:
+                dish['components'] = [{'ingredient': name, 'share_percent': share} for name, share in pairs]
+            return run(FakeClient(reply(dish)), self.image)['items'][0].get('components')
+        egg = dict(name_zh='皮蛋', name_en='Century egg')
+        self.assertEqual(parts(('other', 100), **egg), [('century_egg', 100)])
+        self.assertEqual(parts(**egg), [('century_egg', 100)])
+        self.assertEqual(parts(('other', 100), name_zh='', name_en='Preserved eggs'), [('century_egg', 100)])
+        self.assertEqual(parts(('other', 100), name_zh='臭豆腐', name_en='Stinky tofu'), [('other', 100)])
+        tofu = dict(name_zh='皮蛋豆腐', name_en='Century egg tofu')
+        self.assertEqual(parts(('tofu', 65), ('preserved egg', 35), **tofu), [('tofu', 65), ('century_egg', 35)])
+        self.assertEqual(parts(('tofu', 65), ('other', 35), **egg), [('tofu', 65), ('other', 35)])  # partly known
+        self.assertIsNone(parts(key='cooked_rice_region'))  # a known food has its usual composition
+
     def test_ingredients_carry_their_dish_and_its_recipe(self):
         """Each ingredient has its own box; the dish it belongs to (names, recipe) comes along for the page."""
         def dish(number, zh, en, recipe):
