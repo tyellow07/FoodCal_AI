@@ -8,8 +8,7 @@ import json
 
 import streamlit as st
 
-from .photo_labels import (CARD_OVERLAY_FILL, CARD_OVERLAY_FILL_ALPHA, CARD_OVERLAY_STROKE,
-                           CARD_OVERLAY_STROKE_WIDTH, CARD_OVERLAY_TEXT_COLOR)
+from .photo_labels import CARD_OVERLAY_FILL, CARD_OVERLAY_STROKE, CARD_OVERLAY_STROKE_WIDTH, CARD_OVERLAY_TEXT_COLOR
 
 HTML = ('<div class="fc-save"><button type="button" class="open"><svg viewBox="0 0 24 24" aria-hidden="true">'
         '<path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14"/></svg><span></span></button>'
@@ -43,7 +42,7 @@ CSS = """
 
 # Shared with the meal log, which keeps the photos of a logged meal.
 _CARD_STYLE_JS = (
-    f'const CARD_STYLE = {json.dumps({"fill": CARD_OVERLAY_FILL, "fillAlpha": CARD_OVERLAY_FILL_ALPHA, "stroke": CARD_OVERLAY_STROKE, "strokeWidth": CARD_OVERLAY_STROKE_WIDTH, "textColor": CARD_OVERLAY_TEXT_COLOR})};\n'
+    f'const CARD_STYLE = {json.dumps({"fill": CARD_OVERLAY_FILL, "stroke": CARD_OVERLAY_STROKE, "strokeWidth": CARD_OVERLAY_STROKE_WIDTH, "textColor": CARD_OVERLAY_TEXT_COLOR})};\n'
 )
 
 PAGE_PHOTO_JS = _CARD_STYLE_JS + """
@@ -56,19 +55,19 @@ const pagePhoto = (where) => {
   return null;
 };
 // Covers the reference card on a photo drawn at (x, y), k times the size the card's corners are measured in. name is
-// written on it when it fits; size is the maximum label height.
+// written on it when it fits; size is the maximum label height. These pictures are passed on: the cover is opaque, and a
+// little larger than the card, so no edge of it shows.
 const hideCard = (g, card, x, y, k, name, { size, family }) => {
-  const pts = card.map((p) => [x + p[0] * k, y + p[1] * k]);
+  const [mx, my] = [0, 1].map((i) => card.reduce((sum, p) => sum + p[i], 0) / 4);
+  const pts = card.map((p) => [x + (mx + (p[0] - mx) * 1.06) * k, y + (my + (p[1] - my) * 1.06) * k]);
   const cx = pts.reduce((sum, p) => sum + p[0], 0) / 4;
   const cy = pts.reduce((sum, p) => sum + p[1], 0) / 4;
   g.save();
   g.beginPath();
   pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
   g.closePath();
-  g.globalAlpha = CARD_STYLE.fillAlpha;
   g.fillStyle = CARD_STYLE.fill;
   g.fill();
-  g.globalAlpha = 1;
   g.strokeStyle = CARD_STYLE.stroke;
   g.lineWidth = Math.max(1.5, CARD_STYLE.strokeWidth);
   g.lineJoin = 'round';
