@@ -70,6 +70,7 @@ python -B -m src.pipeline.diagnostic_demo
 - 2026-12-26 食材換個寫法也認得（`docs/gemini_vision_v0.md` 第 13 節、`src/detection/ingredient_names.py`）：794 tests，794 passed，0 skipped（下一條的 792 項加這次的 2 項，不含同一天另一個分支的餐點紀錄）。提示和回答格式沒有改；沒有用真的 Gemini 試過。
 - 2026-12-26 檢查 2026-12-25、26 直接推上 `main` 的新功能（第三張側視照、逐樣食材改克數、食材表 341 種）：`main`（5d3215f）共 788 項，2 項失敗。一項是真的錯誤（菜「暫時取消」再加回來，填過的食材克數不見），一項是測試沒有像瀏覽器那樣重送欄位狀態。修正內容見 `docs/demo_ui_v0.md`「逐樣食材改克數、第三張照片的修正」。修正後 792 項全過、0 skipped（新增 4 項；分組同時跑，約 37 秒）；diagnostic_demo exit 0；`tools.benchmark_multi_view` 三視角平均誤差 13.4%（這個評估只跑幾何模型，沒有用到這次改的部分）。**Gemini 的提示改過（`bowl_structure`、`layer`、青蔥），還沒有用真的 Gemini 試過。**
 - 2026-12-26 餐點紀錄存在使用者的瀏覽器裡（`docs/demo_ui_v0.md`「餐點紀錄」、`src/ui/meal_log.py`、`tests/test_meal_log.py`）：798 tests，798 passed，0 skipped（新增 6 項；其中 3 項要有 Node 才會跑，沒有就 skip）；Chrome 裡實際點過。還沒有用真的 iPhone 和 LINE 測過。
+- 2026-12-26 修正沒有麵飯的湯（蛋花湯、貢丸湯、湯餃、火鍋）：食譜先驗把每一碗的湯都變成 69%，現在照看到的比例算（`docs/demo_ui_v0.md`「逐樣食材改克數、第三張照片的修正」的表格）。加在既有的測試裡，項數不變：800 tests，800 passed，0 skipped。
 
 ## 私有測試與缺席資源
 

@@ -329,7 +329,20 @@ class RecipePriorAndBowlBoundsTests(unittest.TestCase):
         fused_soup = dict(fuse_recipe_prior(noodle_15, 'soup', container='bowl'))
         self.assertGreaterEqual(float(fused_soup['clear_broth']), 38.0)
 
-        # 6. Anti-regression guards: plain white rice, single side dish, non-staple bento side, and drinks untouched
+        # 6. A soup without noodles or rice keeps the shares that were seen, however thin or full it is
+        for soup, method in (([('clear_broth', 90), ('egg', 7), ('scallion', 3)], 'soup'),
+                             ([('clear_broth', 50), ('dumplings', 50)], 'soup'),
+                             ([('napa_cabbage', 80), ('clear_broth', 20)], 'braised')):  # a stew with some broth
+            self.assertEqual(infer_dish_family(soup, method, 'bowl'), 'soup_noodle_or_soup')
+            self.assertEqual(fuse_recipe_prior(soup, method, container='bowl', layers={'egg': 'base'}), soup)
+        for seen, broth in ((10, 38.0), (0, 76.5)):  # far too little broth, and none reported
+            soup = [('tofu', 60 - seen), ('egg', 40)] + [('clear_broth', seen)] * (seen > 0)
+            fused = dict(fuse_recipe_prior(soup, 'soup', container='bowl'))
+            self.assertAlmostEqual(float(fused['clear_broth']), broth, delta=0.1)
+            self.assertAlmostEqual(float(fused['tofu'] / fused['egg']), (60 - seen) / 40, delta=0.02)
+            self.assertAlmostEqual(float(sum(fused.values())), 100, delta=0.2)
+
+        # 7. Anti-regression guards: plain white rice, single side dish, non-staple bento side, and drinks untouched
         for comps, method, cont in [
             ([('cooked_rice', 100)], 'none', 'bowl'),
             ([('cabbage', 100)], 'stir_fried', 'plate'),
