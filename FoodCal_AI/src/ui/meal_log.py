@@ -227,14 +227,19 @@ export default function (component) {
       root.failed = !write([...read(), { id, at: local(new Date()), ...facts(meal) }]);
       if (root.failed) root.draw();
     });
-    const edit = (on) => root.classList.toggle('editing', on);
+    let keys = false;  // whoever opened the fields with a key finds the button again afterwards
+    const edit = (on) => {
+      root.classList.toggle('editing', on);
+      if (!on && keys) change.focus();
+    };
     change.addEventListener('click', ({ detail }) => {
       const logged = read().find(({ id }) => id === mine.get(root.page.meal.photo));
       if (!logged) return;
       [date.value, time.value] = logged.at.split('T');
       date.max = [dayOf(logged), local(new Date()).slice(0, 10)].sort()[1];  // nobody has eaten tomorrow's meal
+      keys = !detail;
       edit(true);
-      if (!detail) date.focus();  // pressed with a key
+      if (keys) date.focus();
     });
     for (const field of [date, time]) {
       field.addEventListener('click', () => {  // a computer opens the calendar only from its small icon
