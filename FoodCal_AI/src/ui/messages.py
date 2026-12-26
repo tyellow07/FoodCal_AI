@@ -527,12 +527,12 @@ MESSAGES = {
     'start.title': _('開始辨識這張照片', 'Recognise this photo', 'この写真を認識する', '이 사진 인식하기', 'Kenali foto ini',
                      'Nhận diện ảnh này'),
     'start.lead': _(
-        'AI 會找出照片裡的每道菜和食材，估算份量與熱量，通常 5–30 秒。',
-        'AI finds each dish and its ingredients in the photo and estimates portions and calories, usually in 5–30\u00a0s.',
-        'AI が写真の料理と食材を見つけ、分量とカロリーを見積もります（通常 5〜30 秒）。',
-        'AI가 사진 속 요리와 재료를 찾아 양과 칼로리를 추정합니다(보통 5–30초).',
-        'AI mengenali tiap hidangan dan bahannya di foto, lalu memperkirakan porsi dan kalorinya, biasanya 5–30 detik.',
-        'AI nhận diện từng món và nguyên liệu trong ảnh, rồi ước tính khẩu phần và calo, thường mất 5–30 giây.'),
+        'AI 會找出照片裡的每道菜和食材，估算份量與熱量。',
+        'AI finds each dish and its ingredients in the photo and estimates portions and calories.',
+        'AI が写真の料理と食材を見つけ、分量とカロリーを見積もります。',
+        'AI가 사진 속 요리와 재료를 찾아 양과 칼로리를 추정합니다.',
+        'AI mengenali tiap hidangan dan bahannya di foto, lalu memperkirakan porsi dan kalorinya.',
+        'AI nhận diện từng món và nguyên liệu trong ảnh, rồi ước tính khẩu phần và calo.'),
     'consent.label': _('我了解並同意把照片傳給 Google Gemini 辨識',
                        'I understand and agree to send the photo to Google Gemini for recognition',
                        '写真を Google Gemini に送って認識することを理解し、同意します',
@@ -603,25 +603,22 @@ MESSAGES = {
                             'Centang persetujuan di atas untuk mulai.', 'Hãy đánh dấu đồng ý ở trên để bắt đầu.'),
     'btn.start': _('開始辨識 →', 'Start recognition →', '認識を開始 →', '인식 시작 →', 'Mulai kenali →', 'Bắt đầu nhận diện →'),
     'start.side_caption': _(
-        '會先辨識俯視照，再看斜視照量厚度（多一次 Gemini，約多 5–30 秒）。',
-        'The top-down photo is recognised first, then the side photo measures how thick the food is (one more Gemini '
-        'call, about 5–30 s extra).',
-        'まず真上からの写真を認識し、次に側面写真で厚みを測ります（Gemini をもう1回使うので 5〜30 秒ほど長くかかります）。',
-        '먼저 위에서 찍은 사진을 인식한 뒤 측면 사진으로 두께를 잽니다(Gemini를 한 번 더 써서 5–30초 정도 더 걸립니다).',
-        'Foto dari atas dikenali dulu, lalu foto samping dipakai untuk mengukur ketebalan (satu panggilan Gemini lagi, '
-        'sekitar 5–30 detik lebih lama).',
-        'Ảnh chụp từ trên xuống được nhận diện trước, sau đó ảnh chụp nghiêng dùng để đo độ dày (gọi Gemini thêm '
-        'một lần, lâu hơn khoảng 5–30 giây).'),
+        '會先辨識俯視照，再看斜視照量厚度。',
+        'The top-down photo is recognised first, then the side photo measures how thick the food is.',
+        'まず真上からの写真を認識し、次に側面写真で厚みを測ります。',
+        '먼저 위에서 찍은 사진을 인식한 뒤 측면 사진으로 두께를 잽니다.',
+        'Foto dari atas dikenali dulu, lalu foto samping dipakai untuk mengukur ketebalan.',
+        'Ảnh chụp từ trên xuống được nhận diện trước, sau đó ảnh chụp nghiêng dùng để đo độ dày.'),
     'start.profile_caption': _(
-        '會先辨識俯視照，再以側視照的直立卡片精準量碗高與碗底寬（多一次 Gemini，約多 5–30 秒）。',
+        '會先辨識俯視照，再以側視照的直立卡片精準量碗高與碗底寬。',
         'The top-down photo is recognised first, then the eye-level profile photo measures exact bowl height and taper '
-        'from the upright card (one more Gemini call, about 5–30 s extra).',
-        'まず真上からの写真を認識し、次に真横写真の立てたカードで器の高さと底幅を正確に測ります（Gemini をもう1回使い 5〜30 秒ほどかかります）。',
-        '먼저 위에서 찍은 사진을 인식한 뒤 수평 측면 사진의 세운 카드로 그릇 높이와 바닥 폭을 정확히 잽니다(Gemini 1회 추가, 약 5–30초 소요).',
+        'from the upright card.',
+        'まず真上からの写真を認識し、次に真横写真の立てたカードで器の高さと底幅を正確に測ります。',
+        '먼저 위에서 찍은 사진을 인식한 뒤 수평 측면 사진의 세운 카드로 그릇 높이와 바닥 폭을 정확히 잽니다.',
         'Foto dari atas dikenali dulu, lalu foto sejajar mata mengukur tinggi dan alas mangkuk secara presisi dari kartu '
-        'tegak (satu panggilan Gemini lagi, sekitar 5–30 detik).',
+        'tegak.',
         'Ảnh từ trên xuống được nhận diện trước, sau đó ảnh ngang tầm mắt đo chính xác chiều cao và đáy bát từ thẻ dựng '
-        'đứng (gọi Gemini thêm 1 lần, khoảng 5–30 giây).'),
+        'đứng.'),
     'btn.change_photo': _('換照片', 'Change', '写真変更', '사진 변경', 'Ganti', 'Đổi ảnh'),
     'btn.cancel': _('取消', 'Cancel', 'キャンセル', '취소', 'Batal', 'Hủy'),
     'btn.remove': _('移除', 'Remove', '削除', '삭제', 'Hapus', 'Gỡ'),
