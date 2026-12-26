@@ -627,12 +627,8 @@ MESSAGES = {
     'btn.remove': _('移除', 'Remove', '削除', '삭제', 'Hapus', 'Gỡ'),
     'spin.card': _('尋找比例尺卡片中…', 'Looking for the reference card…', '基準カードを探しています…', '기준 카드를 찾는 중…',
                    'Mencari kartu acuan…', 'Đang tìm thẻ chuẩn…'),
-    'spin.gemini': _('Gemini 辨識中…（通常 5–30 秒，免費版忙的時候會更久）',
-                     'Gemini is recognising… (usually 5–30 s, longer when the free tier is busy)',
-                     'Gemini が認識中…（通常 5〜30 秒、無料版が混んでいるともっとかかります）',
-                     'Gemini 인식 중… (보통 5–30초, 무료 버전이 붐비면 더 걸립니다)',
-                     'Gemini sedang mengenali… (biasanya 5–30 detik, lebih lama bila versi gratis sedang sibuk)',
-                     'Gemini đang nhận diện… (thường 5–30 giây, lâu hơn khi bản miễn phí đông)'),
+    'spin.gemini': _('Gemini 辨識中…', 'Gemini is recognising…', 'Gemini が認識中…', 'Gemini 인식 중…',
+                     'Gemini sedang mengenali…', 'Gemini đang nhận diện…'),
 
     # ---- Recognised photo and its tools ----------------------------------------------------------------------
     'caption.card_auto': _('已自動偵測比例尺卡片', 'Reference card detected automatically', '基準カードを自動で検出済み',
