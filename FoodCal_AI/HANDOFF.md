@@ -66,6 +66,7 @@ python -B -m src.pipeline.diagnostic_demo
 - 2026-11-26 六種語言 × 五種寬度（360–1280 px）檢查，修正被截掉的語言選單、按鈕與開關文字（`docs/demo_ui_v0.md` 最後一節）：666 tests，666 passed，0 skipped；diagnostic_demo exit 0；src/ 涵蓋率 91.4%。
 - 2026-12-01 macOS / Python 3.12.16（Homebrew 全新 `.venv`，安裝 `requirements.txt`、`requirements-ui.txt`、`requirements-vision.txt`，未安裝 `python-tk@3.12`）：修正 `test_gemini_vision.py` 無 `httpx` 時的匯入與 Tk GUI 測試的 skip 保護、UI 退化框選／多語 `range_text`／側面表參考密度／成分欄位防呆後，`.venv/bin/python -B -m unittest discover -s tests` 共 685 項，671 passed、0 failures、0 errors、14 skipped（皆為缺 `_tkinter` 的 Tk GUI 測試）；`diagnostic_demo` exit 0；`streamlit run src/ui/app.py` 於 `127.0.0.1:8501` 正常啟動並顯示頁面。
 - 2026-12-02 半成品功能補齊：(1) 只用俯視照時 Gemini 的平鋪／堆起來形狀原本沒被用到，改為各自的厚度（`docs/rough_volume_estimation_v0.md` 第 10 節）；(2) Gemini 回答少欄位時整頁 traceback，改為略過或用預設值，沒找到食物時營養區說明原因（`docs/gemini_vision_v0.md` 第 10 節）；(3) 「＋ 加一道菜」可加 226 種食材任一種（含烹調方式與樣子），並可沿用暫時取消的食物的框來改正認錯（`docs/demo_ui_v0.md` 最後一節）；(4) `tools.measure_latency --predictions` 從批次答案算 Gemini p95，易用性測試流程改成現在的網頁並新增 T5（`docs/usability_test_v0.md`）。只用合成資料與假辨識結果，沒有送照片給 Gemini。
+- 2026-12-26 檢查 2026-12-25、26 直接推上 `main` 的新功能（第三張側視照、逐樣食材改克數、食材表 341 種）：`main`（5d3215f）共 788 項，2 項失敗。一項是真的錯誤（菜「暫時取消」再加回來，填過的食材克數不見），一項是測試沒有像瀏覽器那樣重送欄位狀態。修正內容見 `docs/demo_ui_v0.md`「逐樣食材改克數、第三張照片的修正」。修正後 792 項全過、0 skipped（新增 4 項；分組同時跑，約 37 秒）；diagnostic_demo exit 0；`tools.benchmark_multi_view` 三視角平均誤差 13.4%（這個評估只跑幾何模型，沒有用到這次改的部分）。**Gemini 的提示改過（`bowl_structure`、`layer`、青蔥），還沒有用真的 Gemini 試過。**
 
 ## 私有測試與缺席資源
 
@@ -113,4 +114,4 @@ python -B -m src.pipeline.diagnostic_demo
 4. 找 ≥ 5 位非組員做易用性測試（`docs/usability_test_v0.md`），其中一次用真手機完成 T1（模擬器已在 360／390 px、六種語言看過，`docs/demo_ui_v0.md` 最後一節）。
 5. 辨識速度：Gemini 一次 8.9–37 秒，評分表 4c 要 p95 ≤ 5 秒（量法：`tools.run_gemini_batch` 後跑 `tools.measure_latency --predictions`）。
 6. 工程：組員在 macOS 與 Windows 各做一次乾淨安裝；之後的變更走 PR，由作者以外的人 review。
-7. 已完成：標註的 `reference_card` 框與校園餐工作流程（2026-11-19）；食材表 281 種，含肉類、海鮮與蔬菜（2026-12-23，`docs/nutrition_model_v0.md` 第 9–11 節）。
+7. 已完成：標註的 `reference_card` 框與校園餐工作流程（2026-11-19）；食材表 341 種，含肉類、海鮮與蔬菜（2026-12-25，`docs/nutrition_model_v0.md` 第 9–12 節）。

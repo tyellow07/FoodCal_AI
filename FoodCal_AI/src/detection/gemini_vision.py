@@ -136,9 +136,6 @@ Then list the foods (foods), every visible ingredient of those dishes, each with
   versus scattered mix-ins rather than defaulting to coarse round splits like 60/20/20: in typical cafeteria stir-fried
   rice or noodles, the rice or noodles make up ~70-85% of the weight, while scattered egg bits, shredded/sliced meat
   and chopped vegetables each take smaller shares (~5-15%) unless visibly loaded with heavy toppings.
-- bowl_structure: for container "bowl", set "layered" when toppings sit as a surface layer on top of rice or noodles
-  (燴飯, 蓋飯, 丼飯, 滷肉飯, 雞肉飯, 咖哩飯), and "mixed" when ingredients are evenly mixed or mostly liquid
-  (炒飯, 粥, 湯麵, 牛肉麵, 羹湯, 沙拉). For plate/cup items, use "mixed".
   Write each key exactly as listed below; use "other" for anything not listed. For a drink, count the ice
   cubes you can see as ice and the pearls as tapioca_pearls; a shop milk tea is milk_tea unless it is labelled 鮮奶
   (fresh milk). Pick a meat's cut or organ when you can tell it (pork_jowl, beef_brisket, chicken_gizzard); use
@@ -147,9 +144,12 @@ Then list the foods (foods), every visible ingredient of those dishes, each with
   salmon_sashimi, oyster, crab_stick), otherwise the plain fish, shrimp or squid. Likewise name the vegetable or
   mushroom when you can tell it (cabbage, cauliflower, water_spinach, luffa, king_oyster_mushroom), otherwise
   leafy_vegetable, gourd_vegetable or mushroom; dry seaweed sheets are nori, seaweed in soup is wakame or kelp. Never
-  use scallion_pancake for chopped green onions/scallions (蔥花): map scallions/herbs to garlic_chives or
-  leafy_vegetable, and reserve scallion_pancake strictly for the flatbread (蔥油餅／蔥抓餅). Keys:
+  use scallion_pancake for chopped green onions/scallions (蔥花): those are scallion; scallion_pancake is strictly the
+  flatbread (蔥油餅／蔥抓餅). Keys:
 {chr(10).join(f'  {key} = {INGREDIENTS[key][0]}' for key in sorted(INGREDIENTS))}
+- bowl_structure: for container "bowl", set "layered" when toppings sit as a surface layer on top of rice or noodles
+  (燴飯, 蓋飯, 丼飯, 滷肉飯, 雞肉飯, 咖哩飯), and "mixed" when ingredients are evenly mixed or mostly liquid
+  (炒飯, 粥, 湯麵, 牛肉麵, 羹湯, 沙拉). For plate/cup items, use "mixed".
 - cooking_method: how this ingredient is cooked in its dish's usual recipe (the recipe above), checked against what
   you see (照燒 is sweet_sauce, 白切 is boiled_or_steamed, 滷 is braised; use stir_fried for dry stir-fries, fried rice
   and fried noodles like 炒青菜/炒飯/炒麵, and thickened_gravy for saucy thickened/stewed dishes like 燴飯/滑蛋燴飯/勾芡蓋飯);
@@ -307,10 +307,8 @@ def _parse_json(response):
 
 
 _INGREDIENT_ALIASES = {
-    'scallion': 'garlic_chives', 'scallions': 'garlic_chives',
-    'green_onion': 'garlic_chives', 'green_onions': 'garlic_chives',
-    'spring_onion': 'garlic_chives', 'spring_onions': 'garlic_chives',
-    'chopped_scallion': 'garlic_chives', 'chopped_scallions': 'garlic_chives',
+    'scallions': 'scallion', 'green_onion': 'scallion', 'green_onions': 'scallion', 'spring_onion': 'scallion',
+    'spring_onions': 'scallion', 'chopped_scallion': 'scallion', 'chopped_scallions': 'scallion',
 }
 
 

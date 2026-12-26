@@ -2110,13 +2110,16 @@ def fuse_recipe_prior(components, method='none', *, container='plate', class_nam
         return parsed
 
     layer_map = layers or {}
-    known = [(k, s, component_layer(k, layer_map.get(k))) for k, s in parsed if k in INGREDIENTS]
+    spec = RECIPE_PRIORS[family]
+    tagged = [(k, s, component_layer(k, layer_map.get(k))) for k, s in parsed if k in INGREDIENTS]
+    known = [entry for entry in tagged if entry[2] in spec]
+    # What the family has no prior for (the tomato sauce of a stir-fried pasta) keeps the share that was seen.
+    unmodelled = [(k, s) for k, s, role in tagged if role not in spec]
     unknown = [(k, s) for k, s in parsed if k not in INGREDIENTS]
     tot_known = sum((s for _, s, _ in known), D(0))
     if tot_known <= 0:
         return parsed
 
-    spec = RECIPE_PRIORS[family]
     by_role = {'base': [], 'sauce': [], 'topping': []}
     for k, s, role in known:
         by_role[role].append((k, float(s / tot_known)))
@@ -2190,7 +2193,7 @@ def fuse_recipe_prior(components, method='none', *, container='plate', class_nam
 
     result = [(k, D(str(round(out_map[k], 1))).quantize(D('0.1'), rounding=ROUND_HALF_UP))
               for k in order if out_map[k] > 0]
-    return result + unknown
+    return result + unmodelled + unknown
 
 
 def rebalance_layered_bowl_components(components, *, rim_cm=None, volume_ml=None, layers=None):

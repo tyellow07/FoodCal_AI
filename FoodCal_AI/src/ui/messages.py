@@ -1973,6 +1973,11 @@ MESSAGES = {
         '측면 사진으로 그릇이나 컵의 깊이를 잴 수 없습니다. 사진 한 장으로 추정합니다',
         'Foto samping tidak bisa mengukur kedalaman mangkuk atau gelas; tetap diperkirakan dari satu foto',
         'Ảnh chụp nghiêng không đo được độ sâu của bát hoặc cốc; vẫn ước tính từ một ảnh'),
+    'note.profile_not_measurable': _o(
+        'The eye-level photo cannot measure this dish; the other photos are used instead',
+        '真横写真ではこの料理を測れません。ほかの写真で推定します', '수평 측면 사진으로 이 요리를 잴 수 없어 다른 사진으로 추정합니다',
+        'Foto sejajar mata tidak bisa mengukur hidangan ini; diperkirakan dari foto lain',
+        'Ảnh chụp ngang tầm mắt không đo được món này; ước tính từ các ảnh khác'),
     'note.invalid_side_box': _o(
         'The side photo box is not right; this dish is still estimated from one photo',
         '側面写真の枠が正しくありません。この料理は1枚の写真で推定します', '측면 사진의 박스가 올바르지 않습니다. 이 요리는 사진 한 장으로 추정합니다',

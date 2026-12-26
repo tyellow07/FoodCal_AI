@@ -410,16 +410,20 @@ class StreamlitOfflineTests(unittest.TestCase):
         tag = str(app.session_state['input_key'][0])[:12]
 
         # Tilted / square card is rejected without calling Gemini.
-        app.session_state['profile_card_' + tag] = {'corners': [[50, 50], [200, 50], [200, 200], [50, 200]]}
+        square = {'corners': [[50, 50], [200, 50], [200, 200], [50, 200]]}
+        app.session_state['profile_card_' + tag] = square
         app.run()
+        app.session_state['profile_card_' + tag] = square  # the browser sends a component's state with every run
         with patch('src.detection.gemini_vision.recognize_profile_view') as ask:
             next(b for b in app.button if b.label == '用這四個角繼續 →').click().run()
         ask.assert_not_called()
         self.assertTrue(any('卡片看起來太斜' in e.value for e in app.error))
 
         # Upright portrait card (54 x 85.6 ratio) succeeds and updates the page with vertical measurements.
-        app.session_state['profile_card_' + tag] = {'corners': [[40, 100], [148, 100], [148, 271], [40, 271]]}
+        upright = {'corners': [[40, 100], [148, 100], [148, 271], [40, 271]]}
+        app.session_state['profile_card_' + tag] = upright
         app.run()
+        app.session_state['profile_card_' + tag] = upright
         profile_answer = {
             'boxes': {'G1': {'food': None, 'container': [220, 140, 560, 280], 'base': [280, 265, 500, 280]}},
             'notes': '', 'model': 'test-model', 'latency_s': 1,
@@ -687,8 +691,9 @@ class StreamlitOfflineTests(unittest.TestCase):
     def type_grams(app, **grams):
         """Run the page with what stands in the grams fields; the browser sends a component's state with every run."""
         tag = str(app.session_state['input_key'][0])[:12]
+        app.fc_seq = getattr(app, 'fc_seq', 0) + 1  # the field counts what it sends, an emptied field too
         for dish, value in grams.items():
-            app.session_state[f'grams_{tag}_{dish}'] = {'grams': value}
+            app.session_state[f'grams_{tag}_{dish}'] = {'grams': value, 'seq': app.fc_seq}
         app.run()
 
     @staticmethod
@@ -858,6 +863,17 @@ class StreamlitOfflineTests(unittest.TestCase):
         self.assertEqual(app.session_state['dish_edits']['G1']['ing_grams']['c1'], 75)
         self.assertIn('Ingredients', self.page_text(app))
         app.selectbox(key='lang').set_value('zh-TW').run()
+
+        # Leaving the dish out for now and taking it back draws its fields anew: the edits are still there.
+        app.checkbox(key=f'skip_{tag}_G1').check().run()
+        app.checkbox(key=f'skip_{tag}_G1').uncheck().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state['dish_edits']['G1']['ing_grams'], {'c0': 180, 'c1': 75})
+
+        # Emptying one field in the browser (its seq says so) gives that ingredient back to the estimate.
+        app.session_state[f'ing_grams_{tag}_G1_c1'] = {'grams': None, 'seq': 2}
+        app.run()
+        self.assertEqual(app.session_state['dish_edits']['G1']['ing_grams'], {'c0': 180})
 
         # Edit dish total directly (300 g): all 4 ingredients scale proportionally to sum to 300.
         app.session_state[f'grams_{tag}_G1'] = {'grams': 300, 'seq': 1}
