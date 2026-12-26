@@ -263,11 +263,14 @@ class GeminiVisionTests(unittest.TestCase):
                 'cooked_rice': ('cooked_rice_region', 'White rice'),
                 'scallion': ('chopped green onions', '蔥花'), 'carrot': ('sliced carrots', 'Carrot slices'),
                 'strawberry': ('strawberries',), 'tomato': ('tomatoes',), 'beef': ('sliced beef',),
-                'beef_slices': ('beef slices',), 'job_tears': ("Job's tears",)}.items():
+                'beef_slices': ('beef slices',), 'job_tears': ("Job's tears",), 'fish_cake': ('甜不辣', '黑輪'),
+                'quail_egg': ('鳥蛋', "Quail's eggs"), 'chili_pepper': ('Red chilies', '辣椒'),
+                'oatmeal': ('燕麥粥', 'cooked rolled oats'), 'rolled_oats': ('Rolled oats',),
+                'miso_soup': ('味噌湯', 'Miso soup'), 'miso_paste': ('味噌',)}.items():
             for name in written:
                 self.assertEqual(ingredient_key(name), key, name)
-        for name in ('排骨', '燴飯', '蒸蛋', '茶葉蛋', '嫩豆腐', '牛肉麵', 'meatball', 'steamed egg', 'fried chicken', 'cheese',
-                     'seaweed', 'unicorn_steak', '（熟）', '', None, 5, ['egg']):  # two foods, or none of the table
+        for name in ('排骨', '小腸', '燴飯', '燕麥片', '豆皮', '鹹蛋黃', '牛肉麵', 'miso', 'meatball', 'fried onions', 'fried chicken',
+                     'cheese', 'seaweed', 'unicorn_steak', '（熟）', '', None, 5, ['egg']):  # two foods, or none of the table
             self.assertEqual(ingredient_key(name), 'other', name)
 
     def test_a_food_named_like_an_ingredient_is_that_ingredient(self):

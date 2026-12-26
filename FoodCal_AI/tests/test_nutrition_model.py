@@ -2,9 +2,10 @@
 from decimal import Decimal
 import unittest
 
-from src.portion.nutrition_model import (BONE_IN_REFUSE, COOKING_METHODS, DEFAULT_COMPONENTS, INGREDIENTS, MACROS, MICRO_NOTES, MICROS,
-                                         NUTRIENTS, SEASONING_SODIUM, WHOLE_REFUSE, add_nutrients, empty_nutrients,
-                                         energy_for_grams, food_nutrition, macros_for_grams, nutrients_for_grams,
+from src.portion.nutrition_model import (BASE_STAPLE_KEYS, BONE_IN_REFUSE, CONDIMENT_KEYS, COOKING_METHODS, DEFAULT_COMPONENTS,
+                                         INGREDIENTS, MACROS, MICRO_NOTES, MICROS, NUTRIENTS, SAUCE_LIQUID_KEYS,
+                                         SEASONING_SODIUM, WHOLE_REFUSE, add_nutrients, empty_nutrients, energy_for_grams,
+                                         food_nutrition, fuse_recipe_prior, macros_for_grams, nutrients_for_grams,
                                          nutrition_for_ingredients, rebalance_layered_bowl_components, whole_density)
 from src.portion.rough_volume import FOOD_TEMPLATES
 
@@ -217,6 +218,51 @@ class NutritionModelTests(unittest.TestCase):
         self.assertEqual(DEFAULT_COMPONENTS['braised_napa_cabbage'][0][0][0], 'napa_cabbage')
         greens = [food_nutrition([(key, 100)], 'stir_fried') for key in ('leafy_vegetable', 'cabbage', 'bok_choy', 'spinach')]
         self.assertLess(max(g['visible_kcal_per_100g'] for g in greens) - min(g['visible_kcal_per_100g'] for g in greens), 15)
+
+    def test_everyday_foods(self):
+        """Eggs, noodles, condiments and pickles of 2026-12-26 (docs section 13): conversions and what stays unknown."""
+        self.assertEqual(INGREDIENTS['mee_sua'][1], D(129))        # TFDA dry 350 x 131/356 (USDA somen, cooked / dry)
+        self.assertEqual(MICROS['mee_sua'][4], D('65.8'))          # most of the 752 mg sodium stays in the cooking water
+        self.assertEqual(INGREDIENTS['oatmeal'][1], D(76))         # cooked in water: 406 x 71/379
+        self.assertEqual(INGREDIENTS['rolled_oats'][1], D(406))    # dry, sprinkled on yogurt
+        self.assertEqual(whole_density('lemon'), D('0.63'))        # 34 % peel and seeds
+        for key, nutrient in (('snow_cabbage', 4), ('ketchup', 1), ('yi_noodles', 2), ('steamed_egg', 1)):
+            self.assertIsNone(MICROS[key][nutrient], key)          # not analysed: left unknown
+        self.assertEqual(MICROS['ketchup'][2], D(0))               # fat 0.1 g: saturated fat counted as 0
+        noodles = food_nutrition([('fried_yi_noodles', 35), ('clear_broth', 65)], 'soup')
+        self.assertLess(noodles['visible_kcal_per_100g'], D(80))   # the noodles soaked, not the dry block (479)
+
+    def test_miso_soup_is_salted_by_its_miso_only(self):
+        soup = food_nutrition([('miso_soup', 100)], 'soup')
+        self.assertEqual(soup['hidden_sodium_mg_per_100g'], (D(0), D(0)))
+        self.assertEqual(soup['nutrients_per_100g']['sodium_mg'], D('290.7'))  # 7 % of the paste's 4153, 0.7 % salt
+
+    def test_soy_paste_on_blanched_greens_is_counted_once(self):
+        """That cooking method's sodium stands for soy paste, so it goes when the paste is an ingredient of its own."""
+        def sodium(paste):
+            greens = nutrition_for_ingredients([('water_spinach', 100), ('soy_paste', paste)], 'blanched_with_oil')
+            return greens['nutrients']['sodium_mg']
+        self.assertGreater(sodium(0)['hidden_low'], D(200))
+        self.assertEqual(sodium(5)['hidden_high'], D(0))
+        self.assertGreater(sodium(5)['visible'], D(200))
+        listed = food_nutrition([('water_spinach', 95), ('soy_paste', 5)], 'blanched_with_oil')
+        self.assertEqual(listed['hidden_sodium_mg_per_100g'], (D(0), D(0)))
+
+    def test_condiments_keep_the_share_that_was_seen(self):
+        """The recipe priors make up for gravy the rice hides; a spoon of strong sauce or sesame is all there is."""
+        self.assertLessEqual(CONDIMENT_KEYS, set(INGREDIENTS))
+        self.assertFalse(CONDIMENT_KEYS & (BASE_STAPLE_KEYS | SAUCE_LIQUID_KEYS))
+        bowl = [('cooked_rice', 60), ('beef', 22), ('leafy_vegetable', 10), ('shacha_sauce', 8)]
+        for layers in (None, {'shacha_sauce': 'sauce'}):  # also when Gemini calls it the sauce layer
+            fused = dict(fuse_recipe_prior(bowl, 'thickened_gravy', container='bowl', layers=layers))
+            self.assertEqual(fused['shacha_sauce'], 8)
+            self.assertGreater(fused['gravy_sauce'], 15)
+            self.assertAlmostEqual(float(sum(fused.values())), 100, delta=0.3)
+        for seeds in ('white_sesame', 'black_sesame'):
+            rice = [('cooked_rice', D(97)), (seeds, D(3))]
+            self.assertEqual(fuse_recipe_prior(rice, 'none', container='bowl', bowl_structure='layered'), rice)
+        layered = [('cooked_rice', 40), ('egg', 50), ('ketchup', 10)]
+        self.assertAlmostEqual(float(sum(share for _, share in rebalance_layered_bowl_components(layered))), 100, delta=0.3)
 
     def test_whole_fish_and_shellfish_in_the_shell_count_the_meat_only(self):
         """Like meat on the bone: the shell or the head and bones stay the same while the meat cooks down."""

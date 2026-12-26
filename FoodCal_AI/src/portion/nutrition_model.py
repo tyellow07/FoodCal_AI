@@ -103,7 +103,7 @@ INGREDIENTS = {
     'milkfish': ('虱目魚（熟）', D('224'), D('0.85'), False, 'TFDA J04010 虱目魚平均值（去皮，生）179 ÷ 約 0.80'),
     'shrimp': ('蝦仁（熟）', D('124'), D('0.85'), False, 'TFDA J21009 白對蝦平均值（生）99 ÷ 約 0.80'),
     'squid': ('花枝／魷魚（熟）', D('71'), D('0.85'), False, 'TFDA J35001 真烏賊平均值（生）57 ÷ 約 0.80'),
-    'fish_cake': ('甜不辣（魚漿炸物）', D('176'), D('1.0'), True, 'TFDA R6700401 天婦羅（魚漿，已炸）176；密度：假設值'),
+    'fish_cake': ('甜不辣／黑輪（魚漿炸物）', D('176'), D('1.0'), True, 'TFDA R6700401 天婦羅（魚漿，已炸）176；密度：假設值'),
     'pork_meatball': ('貢丸', D('244'), D('1.0'), False, 'TFDA R5400201 冷凍貢丸 244；密度：假設值'),
     'sausage': ('香腸', D('354'), D('1.0'), False, 'TFDA R5300201 香腸（生）354；密度：假設值'),
     'curry_sauce': ('咖哩醬（不含料）', D('80'), D('1.05'), True, 'TFDA P0200501 咖哩塊 515 × 15.5%（好侍佛蒙特 230 g 一盒配水 1250 mL）；密度：假設值'),
@@ -396,6 +396,61 @@ INGREDIENTS = {
     'sea_cucumber': ('海參（熟，泡發）', D('32'), D('0.95'), False, 'TFDA J4100101 白海參 32；密度：假設值'),
     'lobster': ('龍蝦（熟）', D('116'), D('0.85'), False, 'TFDA J2101701 日本龍蝦 93 ÷ 約 0.80；密度：假設值'),
     'sakura_shrimp': ('櫻花蝦（熟）', D('97'), D('0.55'), True, 'TFDA J2101901 正櫻蝦(熟) 97；密度：假設值'),
+    # ---- everyday foods (2026-12-26, docs/nutrition_model_v0.md section 13) ----
+    # Eggs, tofu, beans
+    'salted_egg': ('鹹蛋', D('185'), D('1.0'), True, 'TFDA K02141 鴨鹹蛋平均值 185；密度：比照滷蛋'),
+    'tea_egg': ('茶葉蛋', D('145'), D('1.0'), True, 'TFDA K01121 茶葉蛋平均值 145；密度：比照滷蛋'),
+    'quail_egg': ('鵪鶉蛋／鳥蛋（水煮）', D('163'), D('1.0'), False, 'TFDA K0311101 鵪鶉水煮蛋 163；密度：比照滷蛋'),
+    'steamed_egg': ('蒸蛋（茶碗蒸）', D('64'), D('1.0'), True, 'TFDA K01503 蒸蛋平均值 64（市售 32、自己加等重的水蒸 80–82）；密度：假設值'),
+    'tamagoyaki': ('玉子燒／厚蛋燒', D('146'), D('0.95'), True, 'TFDA、USDA 都沒有，用日本食品標準成分表（八訂增補 2023 年）12018 厚焼きたまご 146；密度：比照煎蛋'),
+    'soft_tofu': ('嫩豆腐', D('53'), D('1.05'), False, 'TFDA R4701201 嫩豆腐 53；密度：USDA 16127 嫩豆腐切塊 1 杯 248 g'),
+    'fresh_tofu_skin': ('豆包（生豆皮，沒炸過）', D('209'), D('0.9'), False, 'TFDA R4700401 豆腐皮 209；密度：假設值'),
+    'frozen_tofu': ('凍豆腐', D('131'), D('0.7'), False, 'TFDA R4701001 冷凍豆腐 131；密度：假設值，比照油豆腐（孔洞多）'),
+    'vegetarian_meat': ('素肉（大豆蛋白）', D('210'), D('0.9'), False, 'TFDA R4800101 素肉（冷藏）210；密度：假設值'),
+    'natto': ('納豆', D('211'), D('0.74'), True, 'TFDA 沒有，用 USDA SR Legacy 16113 納豆 211；密度：USDA 1 杯 175 g'),
+    # Rice, noodles, bread, snacks
+    'mixed_grain_rice': ('五穀飯／十穀飯（熟）', D('189'), D('0.82'), False, 'TFDA A0510301 五穀米（生）358 × 41.0/77.8（和糙米飯同一個換算）；密度：比照糙米飯'),
+    'oatmeal': ('燕麥粥（燕麥片煮好的）', D('76'), D('0.99'), False, 'TFDA A0810201 即食燕麥片（乾）406 × 71/379（USDA 8121/8120 煮熟與乾的熱量比）；密度：USDA 8121 1 杯 234 g'),
+    'rolled_oats': ('乾燕麥片（沒煮過）', D('406'), D('0.34'), False, 'TFDA A0810201 即食燕麥片（乾）406；密度：USDA 8120 1 杯 81 g'),
+    'mee_sua': ('麵線（煮熟）', D('129'), D('0.74'), False, 'TFDA R1900301 麵線（乾）350 × 131/356（USDA 20117/20116 日本素麵煮熟與乾的熱量比）；密度：USDA 20117 1 杯 176 g'),
+    'yi_noodles': ('意麵（煮熟）', D('132'), D('0.68'), False, 'TFDA R2001001 意麵（濕，沒煮）290 × 131/288（USDA 20094/20093 新鮮蛋麵煮熟與沒煮的熱量比）；密度：USDA 20110 雞蛋麵 1 杯 160 g'),
+    'fried_yi_noodles': ('鍋燒意麵的麵（炸過，泡開）', D('192'), D('0.6'), False, 'TFDA R2000601 鍋燒意麵（乾）479 ÷ 吸水約 2.5 倍（假設，和泡麵一樣）；密度：比照泡麵'),
+    'soba': ('蕎麥麵', D('153'), D('0.48'), False, 'TFDA R2001502 蕎麥麵（濕，含水 63%，和煮好的麵相近）153；密度：USDA 20115 蕎麥麵 1 杯 114 g'),
+    'mi_tai_mu': ('米苔目', D('121'), D('0.6'), False, 'TFDA R1100601 米苔目 121；密度：比照米粉'),
+    'french_bread': ('法國麵包', D('272'), D('0.22'), False, 'TFDA 沒有，用 USDA SR Legacy 18029 法國麵包 272；密度：假設值，比照吐司'),
+    'pizza': ('披薩', D('270'), D('0.6'), True, 'TFDA R2600101 披薩（夏威夷）270；密度：USDA 21299 14 吋一個 853 g，厚度假設 1.4 cm'),
+    'pan_fried_bun': ('水煎包', D('166'), D('0.65'), True, 'TFDA R2800301 水煎包 166；密度：假設值，比照小籠包'),
+    # Sauces and toppings
+    'ketchup': ('番茄醬', D('114'), D('1.01'), True, 'TFDA P1003501 蕃茄醬 114；密度：USDA 11935 番茄醬 1 杯 240 g'),
+    'soy_paste': ('醬油膏', D('103'), D('1.2'), True, 'TFDA P0700701 醬油膏 103；密度：假設值'),
+    'sweet_chili_sauce': ('甜辣醬', D('116'), D('1.1'), True, 'TFDA P1002501 甜辣醬 116；密度：假設值'),
+    'shacha_sauce': ('沙茶醬', D('729'), D('1.0'), True, 'TFDA P1001701 沙茶醬 729；密度：假設值'),
+    'chili_sauce': ('辣椒醬', D('83'), D('1.1'), True, 'TFDA P1003201 辣椒醬 83；密度：假設值'),
+    'miso_paste': ('味噌（醬）', D('215'), D('1.16'), True, 'TFDA P1200101 味噌 215；密度：USDA 16112 味噌 1 杯 275 g'),
+    'miso_soup': ('味噌湯（只算湯，料另計）', D('15'), D('1.0'), True, 'TFDA P1200101 味噌 215 × 7%（假設每 100 g 湯放 7 g 味噌，鹽約 0.7%）；密度：比照清湯'),
+    'honey': ('蜂蜜', D('304'), D('1.43'), True, 'USDA SR Legacy 19296 蜂蜜 304（TFDA N0700201 春蜜 308，沒有分析鈉、鉀、鈣、鐵）；密度：USDA 1 杯 339 g'),
+    'shredded_cheese': ('乳酪絲（焗烤起司）', D('323'), D('1.03'), False, 'TFDA L0500301 刨絲乾酪 323；密度：USDA 1009 融化的起司 1 杯 244 g'),
+    'fried_shallots': ('油蔥酥', D('518'), D('0.24'), True, 'TFDA P0200601 油蔥酥 518；密度：比照 USDA 11284 脫水洋蔥片 1/4 杯 14 g'),
+    'peanut_powder': ('花生粉', D('516'), D('0.4'), True, 'TFDA C1720101 花生粉 516；密度：比照 USDA 12061 杏仁粉 1 杯 95 g'),
+    'white_sesame': ('白芝麻（熟）', D('601'), D('0.61'), True, 'TFDA C1610102 白芝麻（熟，2022 年）601；密度：USDA 12023 芝麻 1 杯 144 g'),
+    'chili_pepper': ('辣椒（紅辣椒）', D('80'), D('0.63'), False, 'TFDA E75006 紅辣椒平均值 80；密度：USDA 11819 切碎 1/2 杯 75 g'),
+    'ginger': ('薑', D('28'), D('0.41'), False, 'TFDA E1900102 粉薑 28（嫩薑 21、老薑 53）；密度：USDA 11216 薑片 1/4 杯 24 g'),
+    'lemon': ('檸檬', D('33'), D('0.9'), False, 'TFDA D3800101 檸檬 33；密度：USDA 9150 果肉 1 杯 212 g'),
+    # Pickles and vegetables
+    'taiwanese_kimchi': ('台式泡菜', D('59'), D('0.6'), True, 'TFDA R4400101 台式泡菜 59；密度：比照韓式泡菜（假設值）'),
+    'preserved_radish': ('菜脯（蘿蔔乾）', D('58'), D('0.75'), False, 'TFDA E0420101 蘿蔔乾 58（買來的狀態，沒有扣掉下鍋前洗掉的鹽）；密度：比照酸菜（假設值）'),
+    'snow_cabbage': ('雪裡紅', D('20'), D('0.65'), False, 'TFDA E3800402 雪裡蕻（新鮮的）20；密度：比照葉菜類（假設值）'),
+    'braised_bamboo': ('筍絲／筍乾（滷）', D('21'), D('0.51'), False, 'TFDA E1100101 熟桂竹筍 21；密度：USDA 11027 熟竹筍 1 杯 120 g'),
+    'daylily': ('金針花', D('40'), D('0.65'), False, 'TFDA E5900101 金針菜（新鮮的）40；密度：比照葉菜類（假設值）'),
+    'yellow_chives': ('韭黃', D('16'), D('0.65'), False, 'TFDA E2600301 韮黃 16；密度：比照葉菜類（假設值）'),
+    'green_garlic': ('蒜苗（青蒜）', D('33'), D('0.44'), False, 'TFDA E2100201 青蒜 33；密度：USDA 11247 熟韭蔥 1/4 杯 26 g'),
+    # Seafood, offal
+    'chikuwa': ('竹輪', D('107'), D('0.9'), False, 'TFDA、USDA 都沒有，用日本食品標準成分表（八訂增補 2023 年）10381 焼き竹輪 107；密度：假設值（中間是空的）'),
+    'fish_roe': ('魚卵（熟）', D('184'), D('0.95'), False, 'TFDA J0700301 鮸魚卵（加工，熟）184；密度：USDA 15072 魚卵 1 大匙 14 g'),
+    'dried_tiny_shrimp': ('蝦皮', D('155'), D('0.2'), False, 'TFDA J2300101 蝦皮（乾貨）155；密度：假設值（又薄又鬆）'),
+    'pork_skin': ('豬皮（滷）', D('491'), D('0.95'), False, 'TFDA I0320301 豬皮（生，帶皮下脂肪）491；燉滷會吸水，比照雞腳不除產率；密度：假設值'),
+    'pork_small_intestine': ('粉腸（豬小腸，熟）', D('248'), D('0.95'), False, 'TFDA I0322001 豬空腸（俗名粉腸，生）186 ÷ 約 0.75；密度：比照豬大腸（假設值）'),
+    'beef_tongue': ('牛舌（熟）', D('284'), D('0.95'), False, 'TFDA 沒有，用 USDA SR Legacy 13340 水煮牛舌 284；密度：比照豬舌（假設值）'),
 }
 
 # Protein, fat, carbohydrate g per 100 g as eaten (same TFDA rows as above; cooked meat = raw / the same yield).
@@ -759,6 +814,61 @@ MACROS = {
     'sea_cucumber': (D('7.4'), D('0.1'), D('0')),
     'lobster': (D('26.9'), D('0.1'), D('1.3')),
     'sakura_shrimp': (D('19.6'), D('1.4'), D('0')),
+    # ---- everyday foods (2026-12-26, docs/nutrition_model_v0.md section 13) ----
+    # Eggs, tofu, beans
+    'salted_egg': (D('13.3'), D('14.1'), D('1.1')),
+    'tea_egg': (D('13.7'), D('9.1'), D('2.2')),
+    'quail_egg': (D('12.3'), D('12.1'), D('0')),
+    'steamed_egg': (D('5.3'), D('4.6'), D('2.2')),
+    'tamagoyaki': (D('10.5'), D('9.2'), D('6.5')),
+    'soft_tofu': (D('4.9'), D('3'), D('1.6')),
+    'fresh_tofu_skin': (D('25.3'), D('11'), D('2.4')),
+    'frozen_tofu': (D('12.9'), D('7.1'), D('3.9')),
+    'vegetarian_meat': (D('23.9'), D('10.1'), D('6')),
+    'natto': (D('19.4'), D('11'), D('12.7')),
+    # Rice, noodles, bread, snacks
+    'mixed_grain_rice': (D('4.6'), D('1.5'), D('38.4')),
+    'oatmeal': (D('2.2'), D('1.8'), D('12.7')),
+    'rolled_oats': (D('11.9'), D('9.6'), D('67.9')),
+    'mee_sua': (D('4.3'), D('0.6'), D('26.6')),
+    'yi_noodles': (D('4.6'), D('0.5'), D('27.3')),
+    'fried_yi_noodles': (D('4'), D('9.1'), D('23.4')),
+    'soba': (D('6.3'), D('1.5'), D('28.6')),
+    'mi_tai_mu': (D('0.6'), D('0.1'), D('29.6')),
+    'french_bread': (D('10.8'), D('2.4'), D('51.9')),
+    'pizza': (D('12'), D('8.7'), D('35.9')),
+    'pan_fried_bun': (D('4.3'), D('5.4'), D('25.2')),
+    # Sauces and toppings
+    'ketchup': (D('1.6'), D('0.1'), D('26.7')),
+    'soy_paste': (D('6.8'), D('0.1'), D('19')),
+    'sweet_chili_sauce': (D('1'), D('0'), D('28.1')),
+    'shacha_sauce': (D('10.2'), D('71.8'), D('10.4')),
+    'chili_sauce': (D('2.6'), D('2.9'), D('11.5')),
+    'miso_paste': (D('10.6'), D('4.5'), D('33.1')),
+    'miso_soup': (D('0.7'), D('0.3'), D('2.3')),
+    'honey': (D('0.3'), D('0'), D('82.4')),
+    'shredded_cheese': (D('25.1'), D('22.6'), D('4.4')),
+    'fried_shallots': (D('7.4'), D('28.8'), D('57.1')),
+    'peanut_powder': (D('28.5'), D('33.8'), D('33')),
+    'white_sesame': (D('21.7'), D('52.4'), D('21.2')),
+    'chili_pepper': (D('3.6'), D('0.9'), D('16.4')),
+    'ginger': (D('1'), D('0.3'), D('6.1')),
+    'lemon': (D('0.7'), D('0.5'), D('7.4')),
+    # Pickles and vegetables
+    'taiwanese_kimchi': (D('0.9'), D('0.3'), D('13.1')),
+    'preserved_radish': (D('2.2'), D('1.2'), D('10.8')),
+    'snow_cabbage': (D('1.5'), D('0.2'), D('3.8')),
+    'braised_bamboo': (D('2.1'), D('0.2'), D('3.5')),
+    'daylily': (D('2.4'), D('0.5'), D('7.4')),
+    'yellow_chives': (D('1.5'), D('0.1'), D('2.9')),
+    'green_garlic': (D('2.1'), D('0.3'), D('6.4')),
+    # Seafood, offal
+    'chikuwa': (D('13.2'), D('0.4'), D('13.3')),
+    'fish_roe': (D('21.9'), D('10.1'), D('3.6')),
+    'dried_tiny_shrimp': (D('33.6'), D('1.3'), D('2.7')),
+    'pork_skin': (D('22.1'), D('44'), D('0')),
+    'pork_small_intestine': (D('14.5'), D('20.5'), D('11.5')),
+    'beef_tongue': (D('19.3'), D('22.3'), D('0')),
 }
 
 # Other nutrients: (key, name, unit, display step), in the order of the MICROS tuples.
@@ -1130,6 +1240,61 @@ MICROS = {
     'sea_cucumber': (D('0'), D('0'), D('0'), D('0'), D('50.9'), D('1.5'), D('64.8'), D('0.6')),
     'lobster': (D('0'), None, D('0'), D('107.6'), D('292.5'), D('557.5'), D('15'), D('0.4')),
     'sakura_shrimp': (D('0'), D('0'), D('0.4'), D('223.3'), D('503.6'), D('208.9'), D('613.7'), D('0.7')),
+    # ---- everyday foods (2026-12-26, docs/nutrition_model_v0.md section 13) ----
+    # Eggs, tofu, beans
+    'salted_egg': (D('0'), D('0.1'), D('4.6'), D('544'), D('1672'), D('135'), D('73'), D('3')),
+    'tea_egg': (D('0'), D('1.8'), D('3.1'), D('390'), D('444'), D('110'), D('50'), D('2.6')),
+    'quail_egg': (D('0'), D('0'), D('4.5'), D('547'), D('89'), D('13'), D('58'), D('2.6')),
+    'steamed_egg': (D('0'), None, D('1.7'), D('156'), D('151'), D('53'), D('24'), D('0.9')),
+    'tamagoyaki': (D('0'), D('6.5'), D('2.59'), D('320'), D('450'), D('130'), D('41'), D('1.3')),
+    'soft_tofu': (D('0.8'), D('0.6'), D('0.5'), D('0'), D('32'), D('165'), D('13'), D('1.3')),
+    'fresh_tofu_skin': (D('0.6'), D('0'), D('1.7'), D('0'), D('23'), D('382'), D('62'), D('4.7')),
+    'frozen_tofu': (D('2.2'), D('0.6'), D('1.3'), D('0'), D('8'), D('109'), D('240'), D('2.5')),
+    'vegetarian_meat': (D('5.5'), D('1.5'), D('1.8'), D('0'), D('731'), D('351'), D('120'), D('4.3')),
+    'natto': (D('5.4'), D('4.89'), D('1.59'), D('0'), D('7'), D('729'), D('217'), D('8.6')),
+    # Rice, noodles, bread, snacks
+    'mixed_grain_rice': (D('2.58'), D('0.47'), D('0.42'), D('0'), D('1.1'), D('137.5'), D('10'), D('0.8')),
+    'oatmeal': (D('1.97'), D('0.17'), D('0.32'), D('0'), D('0.6'), D('62.2'), D('5.6'), D('0.8')),
+    'rolled_oats': (D('10.5'), D('0.9'), D('1.7'), D('0'), D('3'), D('332'), D('30'), D('4.4')),
+    'mee_sua': (D('0.92'), D('0.81'), D('0.15'), D('0'), D('65.8'), D('17.3'), D('6.3'), D('0.4')),
+    'yi_noodles': (D('2.05'), None, None, D('1.4'), D('132'), D('33.5'), D('4.5'), D('0.5')),
+    'fried_yi_noodles': (D('1.2'), None, D('1.64'), D('4.8'), D('396'), D('48.8'), D('2.8'), D('0.4')),
+    'soba': (D('2.6'), D('0.2'), D('0.3'), D('0'), D('136'), D('24'), D('11'), D('0.8')),
+    'mi_tai_mu': (D('0.1'), None, D('0'), D('0'), D('10'), D('5'), D('10'), D('0.4')),
+    'french_bread': (D('2.2'), D('4.62'), D('0.53'), D('0'), D('602'), D('117'), D('52'), D('3.9')),
+    'pizza': (D('2'), D('3.7'), D('2.8'), D('13'), D('437'), D('125'), D('157'), D('0.6')),
+    'pan_fried_bun': (D('2'), D('2.2'), D('1.6'), D('8'), D('310'), D('129'), D('41'), D('0.6')),
+    # Sauces and toppings
+    'ketchup': (D('1.4'), None, D('0'), D('0'), D('1116'), D('392'), D('11'), D('0.8')),
+    'soy_paste': (D('0.4'), None, D('0'), D('0'), D('4050'), D('327'), D('2'), D('2.6')),
+    'sweet_chili_sauce': (D('0.6'), None, D('0'), D('0'), D('1968'), D('123'), D('9'), D('1')),
+    'shacha_sauce': (D('3.7'), None, D('13.2'), D('33'), D('421'), D('355'), D('202'), D('4')),
+    'chili_sauce': (D('4.7'), None, D('0.5'), D('0'), D('4948'), D('226'), D('37'), D('1.8')),
+    'miso_paste': (D('4.5'), D('18'), D('1'), D('0'), D('4153'), D('345'), D('43'), D('1.8')),
+    'miso_soup': (D('0.32'), D('1.26'), D('0.07'), D('0'), D('290.7'), D('24.2'), D('3'), D('0.1')),
+    'honey': (D('0.2'), D('82.12'), D('0'), D('0'), D('4'), D('52'), D('6'), D('0.4')),
+    'shredded_cheese': (D('0'), D('0.4'), D('15.8'), D('76'), D('548'), D('75'), D('940'), D('0.1')),
+    'fried_shallots': (D('14.5'), None, D('14.2'), D('0'), D('30'), D('702'), D('95'), D('10.7')),
+    'peanut_powder': (D('4.9'), None, D('7.01'), D('0'), D('11'), D('940'), D('115'), D('6.8')),
+    'white_sesame': (D('10.1'), D('0.9'), D('8.4'), D('0'), D('18'), D('493'), D('318'), D('7.4')),
+    'chili_pepper': (D('11.4'), D('3'), D('0.4'), D('0'), D('6'), D('517'), D('21'), D('1.7')),
+    'ginger': (D('2.7'), D('0.7'), D('0.1'), D('0'), D('7'), D('297'), D('17'), D('0.7')),
+    'lemon': (D('1.2'), D('0.9'), D('0.2'), D('0'), D('4'), D('150'), D('26'), D('0.2')),
+    # Pickles and vegetables
+    'taiwanese_kimchi': (D('0.8'), D('11.2'), D('0.1'), D('0'), D('330'), D('132'), D('25'), D('0')),
+    'preserved_radish': (D('7.2'), None, None, D('0'), D('3279'), D('400'), D('92'), D('2.1')),
+    'snow_cabbage': (D('1.7'), D('0.3'), D('0'), D('0'), None, D('322'), D('88'), D('1.3')),
+    'braised_bamboo': (D('1.7'), D('0.2'), D('0.1'), D('0'), D('68'), D('93'), D('22'), D('0.2')),
+    'daylily': (D('2.9'), D('3'), D('0.2'), D('0'), D('2'), D('269'), D('23'), D('0.6')),
+    'yellow_chives': (D('1.7'), None, D('0'), D('0'), D('3'), D('158'), D('19'), D('0.6')),
+    'green_garlic': (D('3.2'), D('3'), D('0.1'), D('0'), D('3'), D('279'), D('64'), D('1.1')),
+    # Seafood, offal
+    'chikuwa': (D('0'), D('5.5'), D('0.14'), D('21'), D('990'), D('57'), D('48'), D('0.2')),
+    'fish_roe': (D('0'), None, D('2.4'), D('643'), D('150'), D('221'), D('41'), D('1.5')),
+    'dried_tiny_shrimp': (D('0'), None, D('0.5'), D('426'), D('4273'), D('468'), D('1381'), D('6.3')),
+    'pork_skin': (D('0'), D('0'), D('14.5'), D('70'), D('109'), D('38'), D('8'), D('0.3')),
+    'pork_small_intestine': (D('0'), D('0.13'), D('11.07'), D('278.7'), D('112'), D('240'), D('9.3'), D('1.9')),
+    'beef_tongue': (D('0'), D('0'), D('8.13'), D('132'), D('65'), D('184'), D('5'), D('2.6')),
 }
 PLANT_NO_CHOLESTEROL = '植物性，膽固醇 0（同類較新樣品如 R4700902 傳統豆腐、E3000104 甘藍記 0）'
 ANIMAL_NO_FIBER = '動物性，膳食纖維 0（同類較新樣品如 I0108302 牛腱、K01001 雞蛋平均值記 0）'
@@ -1495,6 +1660,61 @@ MICRO_NOTES = {
     'sea_cucumber': ANIMAL_NO_FIBER,
     'lobster': '÷ 0.80' + '；' + ANIMAL_NO_FIBER + '；' + '糖沒有資料',
     'sakura_shrimp': ANIMAL_NO_FIBER,
+    # ---- everyday foods (2026-12-26, docs/nutrition_model_v0.md section 13) ----
+    # Eggs, tofu, beans
+    'salted_egg': ANIMAL_NO_FIBER,
+    'tea_egg': ANIMAL_NO_FIBER,
+    'quail_egg': '鉀照原值，比生的 K0300101（167 mg）低很多；' + ANIMAL_NO_FIBER,
+    'steamed_egg': '糖沒有資料；' + ANIMAL_NO_FIBER,
+    'tamagoyaki': '日本食品標準成分表 12018 各項都有資料（依食譜推算的值）；糖是葡萄糖、果糖、蔗糖相加',
+    'soft_tofu': PLANT_NO_CHOLESTEROL,
+    'fresh_tofu_skin': PLANT_NO_CHOLESTEROL,
+    'frozen_tofu': PLANT_NO_CHOLESTEROL,
+    'vegetarian_meat': 'R4800101 各項都有資料',
+    'natto': 'USDA 16113 各項都有資料',
+    # Rice, noodles, bread, snacks
+    'mixed_grain_rice': '× 41.0/77.8（生米到熟飯）；' + PLANT_NO_CHOLESTEROL,
+    'oatmeal': '× 71/379（USDA 煮熟／乾）；' + PLANT_NO_CHOLESTEROL,
+    'rolled_oats': PLANT_NO_CHOLESTEROL,
+    'mee_sua': '× 131/356（USDA 煮熟／乾）；鈉、鉀會溶進煮麵水，改用同兩列的比例 161/1840、29/164；' + PLANT_NO_CHOLESTEROL,
+    'yi_noodles': '× 131/288（USDA 煮熟／沒煮）；鈉、鉀會溶進煮麵水，改用同兩列的比例 6/26、24/179；糖、飽和脂肪沒有資料',
+    'fried_yi_noodles': '× 0.4（泡開，同熱量）；糖沒有資料',
+    'soba': PLANT_NO_CHOLESTEROL,
+    'mi_tai_mu': '糖沒有資料；' + PLANT_NO_CHOLESTEROL,
+    'french_bread': 'USDA 18029 各項都有資料；鐵含美國麵粉強化的，台灣的會低一些',
+    'pizza': 'R2600101 各項都有資料',
+    'pan_fried_bun': 'R2800301 各項都有資料',
+    # Sauces and toppings
+    'ketchup': '糖沒有資料；' + LOW_FAT_NO_SAT_FAT + '；' + PLANT_NO_CHOLESTEROL,
+    'soy_paste': '脂肪、膳食纖維、飽和脂肪用 P0700801 黑豆油膏；糖沒有資料；' + PLANT_NO_CHOLESTEROL,
+    'sweet_chili_sauce': '糖沒有資料；' + LOW_FAT_NO_SAT_FAT + '；' + PLANT_NO_CHOLESTEROL,
+    'shacha_sauce': '糖沒有資料',
+    'chili_sauce': '糖沒有資料；' + PLANT_NO_CHOLESTEROL,
+    'miso_paste': PLANT_NO_CHOLESTEROL,
+    'miso_soup': '× 7%（湯裡味噌的比例，假設值）；' + PLANT_NO_CHOLESTEROL,
+    'honey': 'USDA 19296 各項都有資料',
+    'shredded_cheese': '乳製品，膳食纖維 0',
+    'fried_shallots': '糖沒有資料；' + PLANT_NO_CHOLESTEROL,
+    'peanut_powder': '飽和脂肪：C1710101 熟花生 9.1 g × 33.8/43.9（脂肪比例）；糖沒有資料；' + PLANT_NO_CHOLESTEROL,
+    'white_sesame': 'C1610102 各項都有資料',
+    'chili_pepper': PLANT_NO_CHOLESTEROL,
+    'ginger': PLANT_NO_CHOLESTEROL,
+    'lemon': PLANT_NO_CHOLESTEROL,
+    # Pickles and vegetables
+    'taiwanese_kimchi': PLANT_NO_CHOLESTEROL,
+    'preserved_radish': '鈉是沒洗過的 3279 mg，實際吃到的會低一些；糖、飽和脂肪沒有資料；' + PLANT_NO_CHOLESTEROL,
+    'snow_cabbage': '鈉沒有資料：TFDA 的 14 mg 是新鮮的菜，店裡的多半用鹽醃過；' + PLANT_NO_CHOLESTEROL,
+    'braised_bamboo': PLANT_NO_CHOLESTEROL,
+    'daylily': PLANT_NO_CHOLESTEROL,
+    'yellow_chives': '糖沒有資料；' + LOW_FAT_NO_SAT_FAT + '；' + PLANT_NO_CHOLESTEROL,
+    'green_garlic': PLANT_NO_CHOLESTEROL,
+    # Seafood, offal
+    'chikuwa': '日本食品標準成分表 10381 各項都有資料；糖是葡萄糖、果糖、蔗糖、麥芽糖相加',
+    'fish_roe': '糖沒有資料；' + ANIMAL_NO_FIBER,
+    'dried_tiny_shrimp': '糖沒有資料；' + ANIMAL_NO_FIBER,
+    'pork_skin': '不除產率；' + ANIMAL_NO_FIBER,
+    'pork_small_intestine': '÷ 0.75；' + ANIMAL_NO_FIBER,
+    'beef_tongue': 'USDA 13340 各項都有資料',
 }
 
 # key: (name, oil g per 100 g (low, high), sugar g per 100 g (low, high), source note)
@@ -1570,7 +1790,7 @@ WHOLE_REFUSE = {  # percent, TFDA 廢棄率 of the row each ingredient uses
     'wax_apple': D('10.9'), 'sugar_apple': D('43.8'), 'passion_fruit': D('48.0'), 'melon': D('23.3'),
     'pear': D('26.7'), 'peach': D('7.7'), 'lychee': D('30.4'), 'longan': D('31.0'),
     'pomelo': D('40.4'), 'grapefruit': D('31.7'), 'avocado': D('30.2'), 'starfruit': D('10.5'),
-    'jujube': D('8.4'), 'persimmon': D('16.5'), 'mulberry': D('4.3'),
+    'jujube': D('8.4'), 'persimmon': D('16.5'), 'mulberry': D('4.3'), 'lemon': D('34.0'),
 }
 
 # Meat on the bone photographed as one piece (shape 'whole': a drumstick, chicken wings, spare ribs, pork knuckle), a
@@ -1658,6 +1878,8 @@ def _positive_share(value):
 # Layered bowl & staple-specific cooking physics:
 # - BASE_STAPLE_KEYS: cooked gelatinized grains/noodles.
 # - SAUCE_LIQUID_KEYS: pourable/absorbed liquid sauces, gravies, and broths.
+# - CONDIMENT_KEYS: strong sauces, spreads and sprinkles, used by the spoon. They keep the share that was seen: scaled
+#   like a gravy, the 8% shacha sauce of a 燴飯 became 22% (+320 kcal), and 3% sesame on rice became 15%.
 # - STAPLE_STIR_FRY_OIL: dense cooked staples have much lower specific surface area than leafy greens and are
 #   wok-fried in ~350-450 g portions with ~1 Tbsp oil (1.5-3.5 g oil / 100 g), matching TFDA R2100101 炒板條
 #   (149 kcal, 4.2 g total fat / 100 g) and USDA FoodData Central Chinese fried rice (174 kcal, 3.0-4.1 g total
@@ -1672,12 +1894,19 @@ def _positive_share(value):
 BASE_STAPLE_KEYS = frozenset({
     'cooked_rice', 'brown_rice', 'noodles', 'instant_noodles', 'rice_noodles',
     'pasta', 'udon', 'glass_noodles', 'flat_rice_noodles', 'rice_cake', 'congee', 'sticky_rice',
+    'mixed_grain_rice', 'oatmeal', 'mee_sua', 'yi_noodles', 'fried_yi_noodles', 'soba', 'mi_tai_mu',
 })
 SAUCE_LIQUID_KEYS = frozenset({
     'gravy_sauce', 'curry_sauce', 'tomato_sauce', 'cream_sauce', 'pesto',
     'black_pepper_sauce', 'mushroom_sauce', 'coconut_milk', 'clear_broth', 'thick_soup',
+    'miso_soup',
 })
-RICE_GRAIN_KEYS = frozenset({'cooked_rice', 'brown_rice'})
+CONDIMENT_KEYS = frozenset({
+    'ketchup', 'soy_paste', 'sweet_chili_sauce', 'chili_sauce', 'shacha_sauce', 'miso_paste', 'sesame_paste',
+    'mayonnaise', 'butter', 'peanut_butter', 'jam', 'chocolate_spread', 'condensed_milk', 'honey',
+    'peanut_powder', 'white_sesame', 'black_sesame', 'fried_shallots',
+})
+RICE_GRAIN_KEYS = frozenset({'cooked_rice', 'brown_rice', 'mixed_grain_rice'})
 STAPLE_STIR_FRY_OIL = (D('1.5'), D('3.5'))
 STIR_FRIED_RICE_DENSITY = D('0.65')
 STAPLE_DOMINANT_SHARE = D('0.5')  # >= 50% cooked staple weight -> single-wok staple main (fried rice / noodles)
@@ -1707,6 +1936,13 @@ def _skip_hidden_for_ingredient(key, includes_cooking, method_key, n_known):
     if method_key == 'thickened_gravy' and n_known >= 2 and key in BASE_STAPLE_KEYS:
         return True
     return False
+
+
+def _method_sodium(method_key, components):
+    """(low, high) sodium the recipe adds, mg / 100 g. On blanched greens it is soy paste: not again when that is listed."""
+    if method_key == 'blanched_with_oil' and any(key == 'soy_paste' and amount for key, amount in components):
+        return D(0), D(0)
+    return SEASONING_SODIUM[method_key][0]
 
 
 def _effective_density(key, method_key, whole):
@@ -1761,7 +1997,7 @@ def food_nutrition(components, method, whole=False):
         return None
     method_key = method if method in COOKING_METHODS else 'none'
     sugar = COOKING_METHODS[method_key][2]
-    sodium = SEASONING_SODIUM[method_key][0]
+    sodium = _method_sodium(method_key, known)
     staple_share = sum((share for key, share in known if key in BASE_STAPLE_KEYS), D(0)) / total
     staple_dominant = staple_share >= STAPLE_DOMINANT_SHARE
     density = _dish_bulk_density(known, total, method_key, whole)
@@ -1884,7 +2120,7 @@ def nutrition_for_ingredients(ingredient_grams, method='none', whole=False):
     total_known = sum((g for _, g in known), D(0))
     method_key = method if method in COOKING_METHODS else 'none'
     sugar = COOKING_METHODS[method_key][2]
-    sodium = SEASONING_SODIUM[method_key][0]
+    sodium = _method_sodium(method_key, known)
     staple_dominant = (total_known > 0
                        and sum((g for key, g in known if key in BASE_STAPLE_KEYS), D(0)) / total_known >= STAPLE_DOMINANT_SHARE)
 
@@ -2021,7 +2257,9 @@ TEMPLATE_RECIPE_FAMILY = {
 
 
 def component_layer(key, declared=None):
-    """'base', 'sauce', or 'topping' for one component inside a composite dish."""
+    """'base', 'sauce', 'topping' or 'condiment' for one component inside a composite dish."""
+    if key in CONDIMENT_KEYS:
+        return 'condiment'  # also when Gemini calls it a sauce
     if declared in ('base', 'sauce', 'topping'):
         return declared
     if key in BASE_STAPLE_KEYS:
@@ -2113,7 +2351,7 @@ def fuse_recipe_prior(components, method='none', *, container='plate', class_nam
     spec = RECIPE_PRIORS[family]
     tagged = [(k, s, component_layer(k, layer_map.get(k))) for k, s in parsed if k in INGREDIENTS]
     known = [entry for entry in tagged if entry[2] in spec]
-    # What the family has no prior for (the tomato sauce of a stir-fried pasta) keeps the share that was seen.
+    # What the family has no prior for (a condiment, the tomato sauce of a stir-fried pasta) keeps the share seen.
     unmodelled = [(k, s) for k, s, role in tagged if role not in spec]
     unknown = [(k, s) for k, s in parsed if k not in INGREDIENTS]
     tot_known = sum((s for _, s, _ in known), D(0))
@@ -2218,7 +2456,7 @@ def rebalance_layered_bowl_components(components, *, rim_cm=None, volume_ml=None
     if total <= 0:
         return [(k, s) for k, s, _ in tagged]
     base_sum = sum((s for _, s, role in tagged if role == 'base'), D(0))
-    under_sum = sum((s for _, s, role in tagged if role in ('base', 'sauce')), D(0))
+    under_sum = sum((s for _, s, role in tagged if role != 'topping'), D(0))
     topping_sum = sum((s for _, s, role in tagged if role == 'topping'), D(0))
     if base_sum <= 0 or topping_sum <= 0:
         return [(k, s) for k, s, _ in tagged]
