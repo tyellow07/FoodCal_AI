@@ -144,7 +144,10 @@ Then list the foods (foods), every visible ingredient of those dishes, each with
   Likewise pick the fish or seafood when you can tell it (tilapia, saury,
   salmon_sashimi, oyster, crab_stick), otherwise the plain fish, shrimp or squid. Likewise name the vegetable or
   mushroom when you can tell it (cabbage, cauliflower, water_spinach, luffa, king_oyster_mushroom), otherwise
-  leafy_vegetable, gourd_vegetable or mushroom; dry seaweed sheets are nori, seaweed in soup is wakame or kelp. Never
+  leafy_vegetable, gourd_vegetable or mushroom; dry seaweed sheets are nori, seaweed in soup is wakame or kelp. A
+  condiment you can see on the food (ketchup, soy_paste, shacha_sauce, peanut_powder, white_sesame, fried_shallots) is
+  a component with its own small share, usually 1-5%, unless the cooking_method already stands for it (the soy paste of
+  blanched_with_oil, the glaze of sweet_sauce). The liquid of a miso soup is miso_soup, never miso_paste. Never
   use scallion_pancake for chopped green onions/scallions (蔥花): those are scallion; scallion_pancake is strictly the
   flatbread (蔥油餅／蔥抓餅). Keys:
 {chr(10).join(f'  {key} = {INGREDIENTS[key][0]}' for key in sorted(INGREDIENTS))}

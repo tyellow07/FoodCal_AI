@@ -262,20 +262,26 @@ MESSAGES = {
                              '데이터 출처 및 추정 안내', 'Sumber data & catatan perkiraan',
                              'Nguồn dữ liệu & ghi chú ước tính'),
     'result.source_body': _(
-        '食材營養數值取自台灣衛福部食品營養成分資料庫（TFDA）。「食材」為照片中可見食材所換算之熱量，「烹調油糖／調味」則依各菜色常見烹調方式推估，並非照片直接證據；'
+        '食材營養數值主要取自台灣衛福部食品營養成分資料庫（TFDA），少數取自美國農業部（USDA）和日本的官方成分表。'
+        '「食材」為照片中可見食材所換算之熱量，「烹調油糖／調味」則依各菜色常見烹調方式推估，並非照片直接證據；'
         '「≥」代表部分食材缺乏該營養素資料，實際攝取量可能更高。所有數值皆為粗估參考，非醫療或營養診斷建議。',
-        'Ingredient nutrition values come from the Taiwan FDA (TFDA) food composition database. "Food" reflects '
-        'photo-visible ingredients, while "Oil & sugar / seasoning" is estimated from typical cooking methods and is '
-        'not visual proof. "≥" indicates some ingredients lack data for that nutrient, so actual intake may be higher. '
-        'All figures are rough estimates for reference only, not medical or dietary advice.',
-        '食材の栄養価は台湾衛生福利部食品栄養成分データベース（TFDA）に基づいています。「食材」は写真に写る食材からの換算、「調理油・糖／調味」は一般的な調理法からの推定であり写真の証拠ではありません。'
+        'Ingredient nutrition values come mainly from the Taiwan FDA (TFDA) food composition database, a few from the '
+        'official USDA and Japanese tables. "Food" reflects photo-visible ingredients, while "Oil & sugar / seasoning" '
+        'is estimated from typical cooking methods and is not visual proof. "≥" indicates some ingredients lack data for '
+        'that nutrient, so actual intake may be higher. All figures are rough estimates for reference only, not medical '
+        'or dietary advice.',
+        '食材の栄養価は主に台湾衛生福利部食品栄養成分データベース（TFDA）、一部は米国農務省（USDA）と日本食品標準成分表に基づいています。'
+        '「食材」は写真に写る食材からの換算、「調理油・糖／調味」は一般的な調理法からの推定であり写真の証拠ではありません。'
         '「≥」は一部食材のデータ欠損を示し、実際はより多い可能性があります。すべて参考用の概算値であり医療・栄養助言ではありません。',
-        '식재료 영양 수치는 대만 위생복리부 식품영양성분 데이터베이스(TFDA)를 사용합니다. "재료"는 사진 속 식재료 기준이며 "조리 유당/양념"은 조리법 기반 추정치로 사진 증거가 아닙니다. '
+        '식재료 영양 수치는 주로 대만 위생복리부 식품영양성분 데이터베이스(TFDA)를, 일부는 미국 농무부(USDA)와 일본의 공식 성분표를 사용합니다. '
+        '"재료"는 사진 속 식재료 기준이며 "조리 유당/양념"은 조리법 기반 추정치로 사진 증거가 아닙니다. '
         '"≥"는 일부 재료의 자료 부족을 뜻하며 실제 섭취량은 더 높을 수 있습니다. 모든 수치는 참고용 대략값입니다.',
-        'Nilai gizi bahan berasal dari basis data Taiwan FDA (TFDA). "Bahan" berasal dari makanan yang terlihat di foto, '
+        'Nilai gizi bahan terutama berasal dari basis data Taiwan FDA (TFDA), sebagian kecil dari tabel '
+        'resmi USDA dan Jepang. "Bahan" berasal dari makanan yang terlihat di foto, '
         'sedangkan "Minyak & gula / bumbu" diperkirakan dari cara memasak dan bukan bukti foto. Tanda "≥" berarti '
         'sebagian bahan tidak memiliki data zat gizi tersebut. Semua angka hanya perkiraan referensi.',
-        'Giá trị dinh dưỡng lấy từ cơ sở dữ liệu Taiwan FDA (TFDA). "Nguyên liệu" tính từ phần nhìn thấy trên ảnh, còn '
+        'Giá trị dinh dưỡng chủ yếu lấy từ cơ sở dữ liệu Taiwan FDA (TFDA), một số ít từ bảng '
+        'chính thức của USDA và Nhật Bản. "Nguyên liệu" tính từ phần nhìn thấy trên ảnh, còn '
         '"Dầu & đường / gia vị" được ước tính theo cách nấu và không phải bằng chứng từ ảnh. Dấu "≥" cho biết một số '
         'nguyên liệu thiếu số liệu. Mọi con số chỉ mang tính tham khảo.'),
     'side.guide_title': _('拍攝角度提示', 'Shooting angle tips', '撮影角度のコツ', '촬영 각도 팁',
@@ -787,16 +793,16 @@ MESSAGES = {
                           '"≥": sebagian bahan tidak punya data ini, jadi jumlah sebenarnya bisa lebih besar.',
                           '"≥": một số nguyên liệu thiếu số liệu này, thực tế có thể cao hơn.'),
     'nut.source_note': _(
-        '食材的數值來自衛福部食品營養成分資料庫；鈉大多來自調味，橘字依烹調方式估計，不是照片證據。',
-        'Ingredient values come from the Taiwan FDA food composition database; most sodium comes from seasoning, and '
-        'the orange lines are estimated from the cooking method, not photo evidence.',
-        '食材の数値は台湾衛生福利部の食品栄養成分データベースによるものです。ナトリウムの多くは調味料由来で、オレンジ色の行は調理法からの推定で、'
+        '食材的數值主要來自衛福部食品營養成分資料庫；鈉大多來自調味，橘字依烹調方式估計，不是照片證據。',
+        'Ingredient values come mainly from the Taiwan FDA food composition database; most sodium comes from seasoning, '
+        'and the orange lines are estimated from the cooking method, not photo evidence.',
+        '食材の数値は主に台湾衛生福利部の食品栄養成分データベースによるものです。ナトリウムの多くは調味料由来で、オレンジ色の行は調理法からの推定で、'
         '写真の証拠ではありません。',
-        '재료 수치는 대만 위생복리부 식품영양성분 데이터베이스에서 가져왔습니다. 나트륨은 대부분 양념에서 오며, 주황색 줄은 조리법으로 '
+        '재료 수치는 주로 대만 위생복리부 식품영양성분 데이터베이스에서 가져왔습니다. 나트륨은 대부분 양념에서 오며, 주황색 줄은 조리법으로 '
         '추정한 값으로 사진 증거가 아닙니다.',
-        'Nilai bahan berasal dari basis data komposisi gizi Taiwan FDA; sebagian besar natrium berasal dari bumbu, '
+        'Nilai bahan terutama berasal dari basis data komposisi gizi Taiwan FDA; sebagian besar natrium berasal dari bumbu, '
         'dan baris oranye diperkirakan dari cara memasak, bukan bukti foto.',
-        'Số liệu nguyên liệu lấy từ cơ sở dữ liệu thành phần dinh dưỡng của Taiwan FDA; phần lớn natri đến từ gia '
+        'Số liệu nguyên liệu chủ yếu lấy từ cơ sở dữ liệu thành phần dinh dưỡng của Taiwan FDA; phần lớn natri đến từ gia '
         'vị, và các dòng màu cam được ước tính theo cách nấu, không phải bằng chứng từ ảnh.'),
     'recipe.sat_fat_g': _('其中用油約 {hidden} g（食譜估計）', 'of which about {hidden} g from cooking oil (recipe estimate)',
                           'うち調理油 約 {hidden} g（レシピから推定）', '그중 조리용 기름 약 {hidden} g(레시피 추정)',
@@ -1921,6 +1927,55 @@ MESSAGES = {
     'ingredient.sea_cucumber': _o('Sea cucumber (rehydrated)', 'なまこ', '해삼', 'Teripang', 'Hải sâm'),
     'ingredient.lobster': _o('Lobster (cooked)', '伊勢海老・ロブスター', '랍스터', 'Lobster', 'Tôm hùm'),
     'ingredient.sakura_shrimp': _o('Sakura shrimp (cooked)', '桜えび（ゆで）', '벚꽃새우(삶음)', 'Udang sakura', 'Tép biển sakura'),
+    'ingredient.salted_egg': _o('Salted duck egg', '塩漬けアヒルの卵（鹹蛋）', '소금에 절인 오리알', 'Telur asin', 'Trứng vịt muối'),
+    'ingredient.tea_egg': _o('Tea egg', '茶葉蛋（お茶の煮卵）', '차예단(찻잎에 조린 달걀)', 'Telur teh', 'Trứng trà'),
+    'ingredient.quail_egg': _o('Quail egg (boiled)', 'うずらの卵（ゆで）', '메추리알(삶음)', 'Telur puyuh (rebus)', 'Trứng cút (luộc)'),
+    'ingredient.steamed_egg': _o('Steamed egg custard', '茶碗蒸し', '달걀찜', 'Telur kukus', 'Trứng hấp'),
+    'ingredient.tamagoyaki': _o('Tamagoyaki (sweet rolled omelet)', '厚焼き玉子', '일본식 달걀말이', 'Telur dadar gulung Jepang', 'Trứng cuộn kiểu Nhật'),
+    'ingredient.soft_tofu': _o('Soft tofu', '絹ごし豆腐', '연두부', 'Tahu sutra', 'Đậu phụ non'),
+    'ingredient.fresh_tofu_skin': _o('Fresh tofu skin (not fried)', '生湯葉（豆包）', '생두부피', 'Kulit tahu segar (yuba)', 'Tàu hũ ky tươi'),
+    'ingredient.frozen_tofu': _o('Frozen tofu', '冷凍豆腐', '얼린 두부', 'Tahu beku', 'Đậu phụ đông lạnh'),
+    'ingredient.vegetarian_meat': _o('Vegetarian meat (soy protein)', '大豆ミート', '콩고기', 'Daging nabati (protein kedelai)', 'Thịt chay (đạm đậu nành)'),
+    'ingredient.natto': _o('Natto', '納豆', '낫토', 'Natto', 'Natto'),
+    'ingredient.mixed_grain_rice': _o('Mixed-grain rice', '雑穀ごはん', '잡곡밥', 'Nasi multigrain', 'Cơm ngũ cốc'),
+    'ingredient.oatmeal': _o('Oatmeal (cooked)', 'オートミール（煮たもの）', '오트밀(끓인 것)', 'Bubur oat', 'Cháo yến mạch'),
+    'ingredient.rolled_oats': _o('Rolled oats (dry)', 'オートミール（乾燥のまま）', '오트밀(마른 것)', 'Oat kering', 'Yến mạch khô'),
+    'ingredient.mee_sua': _o('Thin wheat noodles (mee sua, cooked)', '麺線・そうめん（ゆで）', '대만식 소면(삶은 것)', 'Misoa (matang)', 'Mì sợi misua (chín)'),
+    'ingredient.yi_noodles': _o('Yi noodles (egg noodles, cooked)', '意麺（卵入り麺、ゆで）', '이몐 달걀면(삶은 것)', 'Mi telur yi (matang)', 'Mì trứng yi (chín)'),
+    'ingredient.fried_yi_noodles': _o('Fried yi noodles (soaked in soup)', '鍋焼き意麺の麺（揚げ麺、戻した状態）', '냄비 이몐의 튀긴 면(불린 것)', 'Mi yi goreng (sudah direndam)', 'Mì yi chiên (đã ngâm)'),
+    'ingredient.soba': _o('Soba noodles', 'そば', '메밀국수', 'Soba (mi buckwheat)', 'Mì soba (kiều mạch)'),
+    'ingredient.mi_tai_mu': _o('Mi tai mu (thick rice noodles)', '米苔目（米の麺）', '미타이무(쌀국수 면)', 'Mi tai mu (mi beras)', 'Mi tai mu (bún gạo sợi to)'),
+    'ingredient.french_bread': _o('French bread', 'フランスパン', '바게트', 'Roti Prancis (baguette)', 'Bánh mì Pháp (baguette)'),
+    'ingredient.pizza': _o('Pizza', 'ピザ', '피자', 'Pizza', 'Pizza'),
+    'ingredient.pan_fried_bun': _o('Pan-fried bun (shui jian bao)', '焼き包子（水煎包）', '군만두빵(수이젠바오)', 'Bakpao goreng (shuijianbao)', 'Bánh bao chiên'),
+    'ingredient.ketchup': _o('Ketchup', 'ケチャップ', '케첩', 'Saus tomat botol (ketchup)', 'Tương cà (ketchup)'),
+    'ingredient.soy_paste': _o('Thick soy sauce (soy paste)', '醤油膏（とろみ醤油）', '걸쭉한 간장(장유가오)', 'Kecap kental Taiwan', 'Nước tương đặc Đài Loan'),
+    'ingredient.sweet_chili_sauce': _o('Sweet chili sauce', '甘口チリソース（甜辣醤）', '달콤한 칠리소스', 'Saus sambal manis', 'Tương ớt ngọt'),
+    'ingredient.shacha_sauce': _o('Shacha sauce', '沙茶醤（サーチャー醤）', '사차장', 'Saus shacha', 'Sốt sa trà (shacha)'),
+    'ingredient.chili_sauce': _o('Chili sauce', '唐辛子ソース（辣椒醤）', '고추 소스', 'Saus sambal', 'Tương ớt'),
+    'ingredient.miso_paste': _o('Miso paste', '味噌（調味料）', '미소 된장(양념)', 'Pasta miso', 'Tương miso'),
+    'ingredient.miso_soup': _o('Miso soup (liquid only)', '味噌汁（汁のみ）', '미소국(국물만)', 'Sup miso (kuahnya saja)', 'Canh miso (chỉ phần nước)'),
+    'ingredient.honey': _o('Honey', 'はちみつ', '꿀', 'Madu', 'Mật ong'),
+    'ingredient.shredded_cheese': _o('Shredded cheese (melted)', 'ピザ用チーズ（溶けたもの）', '슈레드 치즈(녹인 것)', 'Keju parut (leleh)', 'Phô mai bào (tan chảy)'),
+    'ingredient.fried_shallots': _o('Fried shallots', '揚げエシャロット（油葱酥）', '튀긴 샬롯', 'Bawang goreng', 'Hành phi'),
+    'ingredient.peanut_powder': _o('Peanut powder', 'ピーナッツ粉', '땅콩 가루', 'Kacang tanah bubuk', 'Bột đậu phộng'),
+    'ingredient.white_sesame': _o('White sesame seeds (roasted)', '白ごま', '흰깨', 'Wijen putih', 'Mè trắng'),
+    'ingredient.chili_pepper': _o('Red chili pepper', '赤唐辛子（生）', '홍고추', 'Cabai merah', 'Ớt đỏ'),
+    'ingredient.ginger': _o('Ginger', 'しょうが', '생강', 'Jahe', 'Gừng'),
+    'ingredient.lemon': _o('Lemon', 'レモン', '레몬', 'Lemon', 'Chanh vàng'),
+    'ingredient.taiwanese_kimchi': _o('Taiwanese pickled cabbage', '台湾風キャベツの甘酢漬け', '대만식 양배추절임', 'Acar kubis Taiwan', 'Dưa bắp cải kiểu Đài Loan'),
+    'ingredient.preserved_radish': _o('Preserved radish', '干し大根の塩漬け（菜脯）', '말린 무절임(차이푸)', 'Lobak asin kering', 'Củ cải muối khô'),
+    'ingredient.snow_cabbage': _o('Salted snow cabbage (xuelihong)', '雪菜（シュエツァイ）', '갓절임(쉐리훙)', 'Sawi asin xuelihong', 'Dưa cải tuyết lý hồng'),
+    'ingredient.braised_bamboo': _o('Shredded bamboo shoots (braised)', '細切りたけのこ（煮込み）', '죽순채 조림', 'Rebung iris (semur)', 'Măng sợi kho'),
+    'ingredient.daylily': _o('Daylily buds', '金針菜（キンシンサイ）', '원추리꽃(금침채)', 'Bunga sedap malam', 'Hoa kim châm'),
+    'ingredient.yellow_chives': _o('Yellow chives', '黄ニラ', '황부추', 'Kucai kuning', 'Hẹ vàng'),
+    'ingredient.green_garlic': _o('Green garlic', '葉にんにく', '풋마늘', 'Daun bawang putih', 'Lá tỏi non'),
+    'ingredient.chikuwa': _o('Chikuwa (fish cake tube)', 'ちくわ', '지쿠와(구멍 어묵)', 'Chikuwa', 'Chả cá ống chikuwa'),
+    'ingredient.fish_roe': _o('Fish roe (cooked)', '魚卵（加熱）', '생선알(익힘)', 'Telur ikan (matang)', 'Trứng cá (chín)'),
+    'ingredient.dried_tiny_shrimp': _o('Dried tiny shrimp', '小さい干しエビ（蝦皮）', '말린 잔새우', 'Rebon kering', 'Tép khô'),
+    'ingredient.pork_skin': _o('Pork skin (braised)', '豚皮（煮込み）', '돼지껍데기(조림)', 'Kulit babi (semur)', 'Da heo (kho)'),
+    'ingredient.pork_small_intestine': _o('Pork small intestine (cooked)', '豚小腸（粉腸、加熱）', '돼지 소장(익힘)', 'Usus halus babi (matang)', 'Ruột non heo (chín)'),
+    'ingredient.beef_tongue': _o('Beef tongue (cooked)', '牛タン（加熱）', '우설(익힘)', 'Lidah sapi (matang)', 'Lưỡi bò (chín)'),
     # nutrition_model.COOKING_METHODS
     'method.none': _o('Raw / no extra cooking', '生・追加の調理なし', '날것/별도 조리 없음', 'Mentah / tanpa olahan',
                       'Sống / không chế biến thêm'),
