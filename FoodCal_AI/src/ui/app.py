@@ -1228,13 +1228,25 @@ def history_data(apart=False):
                     *(f'{name} (g)' for _, name in macros)]}}
 
 
+def page_title(leave):
+    """The title on every page but the first, which it leads back to; leave() goes there.
+
+    A button keeps the consent and a typed key, and is quick: loading the site anew takes four seconds on the public
+    server. But it would have to wait for an analysis that is running, so meanwhile the title is a link.
+    """
+    if any(key.startswith('going_') for key in st.session_state):
+        st.markdown(theme.title_link(f'/?lang={language()}'), unsafe_allow_html=True)
+    elif st.button(t('header.title'), key='go_home', type='tertiary'):
+        leave()
+
+
 def history_page():
     """The log on a page of its own, /history (pages/history.py)."""
     set_language(page_language())
     st.set_page_config(page_title=f"{t('log.title')} · FoodCal AI", page_icon=':material/restaurant:', layout='wide')
     st.markdown(theme.CSS + theme.lang_css(), unsafe_allow_html=True)
     top_bar(log_button=False)
-    st.markdown(theme.header(compact=True), unsafe_allow_html=True)
+    page_title(lambda: st.switch_page('app.py', query_params={'lang': language()}))
     history_view('history_page', history_data(apart=True))
     st.markdown(theme.footer(), unsafe_allow_html=True)
 
@@ -1665,8 +1677,8 @@ def main():
         show_what_changed(None)
         load_gemini_early()
         return
-    # Photo chosen or result ready: compact header, no 3-step cards, result summary immediately at top.
-    st.markdown(theme.header(compact=True), unsafe_allow_html=True)
+    # Photo chosen or result ready: only the title, no 3-step cards, result summary immediately at top.
+    page_title(change_photo)
     if result:
         summary_card(rows, total, macros)
         preview = preview_image(raw)
