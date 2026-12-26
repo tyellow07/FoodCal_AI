@@ -786,29 +786,74 @@ class StreamlitOfflineTests(unittest.TestCase):
 
     def test_a_meal_can_be_logged_in_the_visitors_browser(self):
         """The page hands over this meal's numbers and the texts; what is in the log stays in the browser."""
-        from src.ui import meal_log
+        from src.ui import history, meal_log
         unknown = {'detection_id': 'G2', 'class_name': 'other', 'display_name': '仙草凍', 'components': [('other', 100)]}
-        with patch('src.ui.meal_log.log_bar') as bar, patch('src.ui.meal_log.log_list') as listed:
+        with patch('src.ui.meal_log.log_bar') as bar, patch('src.ui.history.history_view') as view:
             AppTest.from_file(str(Path(__file__).resolve().parents[1]/'src/ui/app.py'), default_timeout=10).run()
-            listed.assert_called_once()  # on the first page
+            view.assert_called_once()  # its button is on every page, from the first one on
             app = self.grams_app(unknown)
             bar.assert_not_called()  # without a card or a weight there is nothing to log yet
             self.type_grams(app, G1=150)
-            data, log = (json.loads(json.dumps(drawn.call_args.args[1])) for drawn in (bar, listed))  # as the browser gets it
+            data, log = (json.loads(json.dumps(drawn.call_args.args[1])) for drawn in (bar, view))  # as the browser gets it
         self.assertFalse(app.exception)
         self.assertEqual(data['meal'], {'photo': str(app.session_state['input_key'][0])[:12], 'dishes': [
             {'name': '白飯', 'grams': 150, 'kcal': 274, 'protein': 4.6, 'carb': 61.5, 'fat': 0.4},  # as on the page
             {'name': '仙草凍', 'grams': None, 'kcal': None, 'protein': None, 'carb': None, 'fat': None}]})
-        self.assertEqual(set(log), {'lang', 'words'})
+        self.assertEqual(set(log), {'lang', 'words', 'apart', 'links'})
+        self.assertEqual((log['apart'], log['links']), (False, {'home': '/?lang=zh-TW', 'apart': '/history?lang=zh-TW'}))
+        self.assertIn('記下這餐', log['words']['empty'])  # an empty log says which button fills it
         self.assertEqual(log['words']['columns'],
                          ['日期', '時間', '菜名', '重量 (g)', 'kcal', '蛋白質 (g)', '醣類 (g)', '脂肪 (g)'])
-        for script, words in ((meal_log.BAR_JS, data['words']), (meal_log.LIST_JS, log['words'])):
+        for script, words in ((meal_log.BAR_JS, data['words']), (history.JS, log['words'])):
             self.assertEqual(set(re.findall(r'words\.(\w+)', script)) - set(words), set())  # nothing shown 'undefined'
 
-    def test_the_log_is_not_shown_while_a_photo_waits_to_start(self):
-        with patch('src.ui.meal_log.log_list') as listed:
-            self.assertFalse(self.photo_app().exception)
-        listed.assert_not_called()
+    def test_a_logged_meal_keeps_the_page_it_had(self):
+        """The parts of the result page go to the log as they are; the browser adds the photo, which it has already."""
+        from src.ui import history, meal_log
+        dish = {'detection_id': 'G2', 'class_name': 'visible_fried_egg', 'components': [('egg', 100)],
+                'display_name': '<img src=x onerror=alert(1)>蛋'}  # Gemini's words: never HTML
+        with patch('src.ui.meal_log.log_bar') as bar:
+            app = self.grams_app(dish)
+            app.session_state['card_box'], app.session_state['card_source'] = [20, 20, 180, 120], 'manual'
+            self.type_grams(app, G1=150, G2=55)
+            kept = json.loads(json.dumps(bar.call_args.args[1]['page']))
+            self.type_grams(app, G1=160)
+            changed = bar.call_args.args[1]['page']
+        self.assertFalse(app.exception)
+        self.assertEqual(set(kept), {'summary', 'photos', 'dishes', 'nutrition', 'notes'})
+        page = self.page_text(app)
+        for part in ('summary', 'nutrition'):
+            self.assertIn(changed[part], page)  # the very same
+            self.assertNotEqual(changed[part], kept[part])  # and it follows a weight changed later
+        self.assertIn('<b>150 g</b>', kept['dishes'])
+        self.assertIn('<b>160 g</b>', changed['dishes'])
+        self.assertIn('衛福部', kept['notes'])  # where the numbers come from
+        photo, = kept['photos']
+        self.assertEqual((photo['where'], photo['width'], photo['height'], len(photo['card'])), ('fc_plate', 640, 480, 4))
+        self.assertEqual([item['name'] for item in photo['items']], ['白飯', dish['display_name']])  # drawn as text
+        whole = json.dumps([kept[part] for part in ('summary', 'dishes', 'nutrition', 'notes')] + [photo['head'], photo['foot']])
+        self.assertNotIn('<img', whole)
+        self.assertIn('&lt;img', whole)
+        self.assertNotIn('base64', json.dumps(kept))  # no second copy of the photo is sent
+        self.assertLessEqual({'where', 'head', 'foot', 'card', 'card_name'}, set(photo))
+        for script, fields in ((meal_log.BAR_JS, photo), (history.JS, {**photo, 'url': ''})):
+            self.assertLessEqual(set(re.findall(r'\bphoto\.(\w+)', script)), set(fields))
+
+    def test_the_log_has_a_page_of_its_own(self):
+        """/history, opened directly: Streamlit takes the address from the file's name."""
+        page = Path(__file__).resolve().parents[1]/'src/ui/pages/history.py'
+        with patch('src.ui.app.history_view') as view:
+            app = AppTest.from_file(str(page), default_timeout=10)
+            app.query_params['lang'] = 'en'
+            app.run()
+            self.assertFalse(app.exception)
+            view.assert_called_once()  # the log itself, without the button for the window
+            log = json.loads(json.dumps(view.call_args.args[1]))
+            self.assertEqual((log['apart'], log['lang'], log['links']['home']), (True, 'en', '/?lang=en'))
+            app.selectbox(key='lang').set_value('ja').run()
+            self.assertEqual(view.call_args.args[1]['links'], {'home': '/?lang=ja', 'apart': '/history?lang=ja'})
+        self.assertFalse(app.exception)
+        self.assertFalse(app.file_uploader)
 
     def test_grams_field_starts_from_the_estimate(self):
         with patch('src.ui.grams_field.grams_field') as field_drawn:

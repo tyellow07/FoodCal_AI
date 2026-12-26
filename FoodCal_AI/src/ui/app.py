@@ -43,8 +43,9 @@ from src.ui.portions import (LOOKS, dish_components, ingredient_subtitle, left_o
 from src.portion.card_locator import find_card, load_card_designs, load_card_features, load_card_reference
 from src.ui.corner_picker import box_picker, corner_picker
 from src.ui.grams_field import NO_SIGNAL, STEP_GRAMS, grams_field, typed_signal
-from src.ui.meal_log import log_bar, log_list
-from src.ui.photo_labels import COLORS, data_url, labelled_photo
+from src.ui.history import history_view
+from src.ui.meal_log import log_bar
+from src.ui.photo_labels import COLORS, data_url, label_data, labelled_photo
 from src.ui.result_image import save_button
 from src.portion.multi_view import marked_card_geometry, side_view_geometry, vertical_card_scale
 from src.portion.nutrition_model import (COOKING_METHODS, INGREDIENTS, add_nutrients, empty_nutrients, macros_for_grams,
@@ -119,11 +120,14 @@ def remember_language():
     st.query_params['lang'] = st.session_state['lang']
 
 
-def language_picker():
-    """The language menu; CSS pins it to the top right corner of the window."""
-    with st.container(key='fc_lang'):
-        st.selectbox(t('lang.label'), list(LANGUAGES), format_func=LANGUAGES.get, key='lang',
-                     on_change=remember_language, label_visibility='collapsed')
+def top_bar(log_button=True):
+    """The button that opens the meal log, and the language menu; CSS pins both to the top of the window."""
+    with st.container(key='fc_top', horizontal=True):
+        if log_button:
+            history_view('history', history_data())
+        with st.container(key='fc_lang'):
+            st.selectbox(t('lang.label'), list(LANGUAGES), format_func=LANGUAGES.get, key='lang',
+                         on_change=remember_language, label_visibility='collapsed')
 
 
 def card_files():
@@ -578,7 +582,6 @@ def upload_stage(key):
         st.markdown(theme.photo_tips(), unsafe_allow_html=True)
         if not key and gemini_key() is None:
             st.info(t('key.missing'))  # the visitor's own key goes in the next step
-    meal_log_card()
     shooting_guides_section()
     samples = sample_photos()
     if samples:
@@ -657,16 +660,21 @@ def plate_card(result, raw, items, rows, key):
     st.caption(t('photo.waiting', name=photo_name(photo)))
 
 
-def result_photo(photo, items, rows=None):
-    """The recognised photo with dish names + concise ingredient subtitles and single-line action buttons."""
-    shown = items if st.session_state.get('show_boxes', True) else []
+def named_items(items, rows):
+    """The dishes with the name and the short list of ingredients that stand on the photo."""
     row_by_id = {r['id']: r for r in (rows or [])}
-    labelled = []
-    for item in shown:
+    named = []
+    for item in items:
         row = row_by_id.get(item['detection_id'])
         sub = ingredient_subtitle(row) if row else ''
-        labelled.append({**item, 'display_name': dish_name(item), **({'subtitle': sub} if sub else {})})
-    labelled_photo(photo['shown'], photo['size'], labelled, key='top_labels', alt=t('head.plate'))
+        named.append({**item, 'display_name': dish_name(item), **({'subtitle': sub} if sub else {})})
+    return named
+
+
+def result_photo(photo, items, rows=None):
+    """The recognised photo with dish names + concise ingredient subtitles and single-line action buttons."""
+    named = named_items(items if st.session_state.get('show_boxes', True) else [], rows)
+    labelled_photo(photo['shown'], photo['size'], named, key='top_labels', alt=t('head.plate'))
     no_card = st.session_state.get('card_box') is None
     if no_card:
         st.warning(t('warn.no_card'))
@@ -946,6 +954,25 @@ def _reset_dish_edits(dish_id, item):
     state['ing_rev'] += 1
 
 
+def dish_edited(row):
+    """Whether the visitor changed anything about a dish: its weight, or what is in it."""
+    state = _dish_state(row['id'])
+    return bool(row.get('ingredients_edited') or state['ing_grams'] or state['removed'] or state['added']
+                or state['total_override'] is not None)
+
+
+def dish_line(number, row, name):
+    """A dish's number, name and weight, and what its cooking adds, as HTML."""
+    hidden = int(row['hidden_kcal']['mid']) if row.get('hidden_kcal') and 'kcal_missing' not in row['notes'] else 0
+    return theme.item_header(number, name, row_meta(row), t('ing.cooking_note', kcal=hidden) if hidden > 0 else None,
+                             edited_badge=t('ing.edited_badge') if dish_edited(row) else None)
+
+
+def ingredient_line(ing):
+    return theme.ingredient_row_label(ing['name'], edited=ing['is_edited'] and ing['source'] == 'detected',
+                                      added=ing['source'] == 'user_added', zero=ing['grams'] == 0)
+
+
 def recognition_card(result, rows, items):
     tag = input_tag()
     st.markdown(theme.card_head(t('head.recognition'), t('recog.grams_label')), unsafe_allow_html=True)
@@ -961,20 +988,12 @@ def recognition_card(result, rows, items):
         state = _dish_state(did)
         name = row['name'] + (t('recog.manual_tag') if did in manual_ids else '')
         can_weigh = 'kcal_missing' not in row['notes']
-        hidden_mid = int(row['hidden_kcal']['mid']) if row.get('hidden_kcal') else 0
-        hidden_line = t('ing.cooking_note', kcal=hidden_mid) if (can_weigh and hidden_mid > 0) else None
-        is_edited = bool(row.get('ingredients_edited') or state['ing_grams'] or state['removed']
-                         or state['added'] or state['total_override'] is not None)
 
         with st.container(key=f'fc_dish_{tag}_{did}'):
             # 1. Dish header: number, name, range/total kcal, separate orange cooking note, and dish total control.
             with st.container(key=f'fc_dh_{tag}_{did}'):
                 left, right = st.columns([3.2, 1.3])
-                left.markdown(
-                    theme.item_header(index, name, row_meta(row), hidden_line,
-                                      edited_badge=t('ing.edited_badge') if is_edited else None),
-                    unsafe_allow_html=True,
-                )
+                left.markdown(dish_line(index, row, name), unsafe_allow_html=True)
                 if can_weigh:
                     rough = row['grams']['mid'] if row['grams'] and row['grams_source'] == 'rough' else None
                     with right:
@@ -1014,15 +1033,7 @@ def recognition_card(result, rows, items):
                                 if est_g is not None else t('recog.placeholder_grams'))
                     with st.container(key=f'fc_ir_{tag}_{did}_{ing_id}'):
                         c_name, c_grams, c_del = st.columns([2.6, 1.5, 0.42])
-                        c_name.markdown(
-                            theme.ingredient_row_label(
-                                ing['name'],
-                                edited=ing['is_edited'] and ing['source'] == 'detected',
-                                added=ing['source'] == 'user_added',
-                                zero=ing['grams'] == 0,
-                            ),
-                            unsafe_allow_html=True,
-                        )
+                        c_name.markdown(ingredient_line(ing), unsafe_allow_html=True)
                         with c_grams:
                             grams_field(
                                 f'ing_grams_{tag}_{did}_{ing_id}', est_g,
@@ -1081,7 +1092,7 @@ def recognition_card(result, rows, items):
                 if a_add.button(t('ing.add_btn'), key=f'ing_open_add_{tag}_{did}', width='stretch'):
                     state['adding'] = not state['adding']
                     st.rerun()
-                if a_reset.button(t('ing.reset_btn'), key=f'ing_reset_{tag}_{did}', disabled=not is_edited,
+                if a_reset.button(t('ing.reset_btn'), key=f'ing_reset_{tag}_{did}', disabled=not dish_edited(row),
                                   width='stretch'):
                     _reset_dish_edits(did, item)
                     st.rerun()
@@ -1111,14 +1122,15 @@ def counted_grams(rows):
     return sum(r['grams']['mid'] for r in rows if r['kcal'] is not None)
 
 
+def summary_html(rows, total, macros):
+    rounded = {k: round(macros[k], 1) for k in ('protein', 'carb', 'fat')}
+    return theme.result_summary(total, rounded, t('nut.weight', grams=counted_grams(rows)), left_out=left_out_text(rows))
+
+
 def summary_card(rows, total, macros):
     """First layer on the result page: full-width total calories, visible-vs-cooking split, and 3 macros."""
-    if total is None:
-        st.markdown(theme.result_summary(None, None, '', empty_nutrition_reason(rows)), unsafe_allow_html=True)
-        return
-    rounded = {k: round(macros[k], 1) for k in ('protein', 'carb', 'fat')}
-    st.markdown(theme.result_summary(total, rounded, t('nut.weight', grams=counted_grams(rows)),
-                                     left_out=left_out_text(rows)), unsafe_allow_html=True)
+    st.markdown(theme.result_summary(None, None, '', empty_nutrition_reason(rows)) if total is None else
+                summary_html(rows, total, macros), unsafe_allow_html=True)
 
 
 def picture_data(items, rows, total, macros, size):
@@ -1179,15 +1191,58 @@ def log_words(*names):
     return {name: t('log.' + name) for name in names}
 
 
-def meal_log_card():
-    """The meals this browser has logged. The card stays hidden until it says that there are some."""
-    macros = [(k, t('macro.' + k)) for k in theme.MACRO_COLORS]
-    with st.container(key='fc_log'):
-        log_list('meal_list', {'lang': language(), 'words': {
-            **log_words('title', 'meals', 'remove', 'removed', 'undo', 'more', 'export', 'clear', 'clear_sure', 'note',
-                        'note_webkit'), 'cancel': t('btn.cancel'), 'and': t('sep.list'), 'macros': macros,
-            'columns': [t('log.date'), t('log.time'), t('log.dish'), t('log.weight') + ' (g)', 'kcal',
-                        *(f'{name} (g)' for _, name in macros)]}})
+def kept_page(result, items, rows, total, macros):
+    """This result page as the log keeps it, to look at again later (history.py): its parts as HTML, in the language and
+    with the numbers they have now, and what is drawn on each photo. The browser adds the photos, which it has already;
+    'where' says in which part of the page."""
+    def photo(where, name, taken, card, dishes, foot=''):
+        return {'where': where, 'head': theme.card_head(name), 'foot': foot, 'card': _quad(card) if card else None,
+                'card_name': t('image.card'), **label_data(taken['size'], dishes, name)}
+
+    photos = [photo('fc_plate', t('head.plate'), st.session_state['preview'], st.session_state.get('card_box'),
+                    named_items(items, rows))]
+    for kind, args in (('side', side_args() or {}), ('profile', profile_args() or {})):
+        view, taken = st.session_state.get(kind) or {}, st.session_state.get(kind + '_photo')
+        if args and not (view.get('error') or args.get('error')) and taken:
+            found, table, unseen = seen_from_the_side(items, rows, view['boxes'], kind)
+            photos.append(photo(kind + '_labels', t(kind + '.name'), taken, view.get('card'), found,
+                                table + theme.small_print(unseen)))
+    dishes = [(dish_line(n, row, row['name']), [(ingredient_line(ing), f"{ing['grams']} g") for ing in row['ingredients']
+                                                if ing['grams'] is not None]) for n, row in enumerate(rows, 1)]
+    return {'summary': summary_html(rows, total, macros), 'photos': photos,
+            'dishes': theme.card_head(t('head.recognition')) + theme.kept_dishes(dishes),
+            'nutrition': nutrition_html(rows, total, macros),
+            'notes': theme.detail_list([*detail_lines(result, total), t('result.source_body')])}
+
+
+def history_data(apart=False):
+    """What the log needs to show itself: the texts, and the addresses of its own page and of the app. apart: on that
+    page, not in the window over the app."""
+    macros, lang = [(k, t('macro.' + k)) for k in theme.MACRO_COLORS], language()
+    return {'lang': lang, 'apart': apart, 'links': {'home': f'/?lang={lang}', 'apart': f'/history?lang={lang}'}, 'words': {
+        **log_words('open', 'title', 'lead', 'meals', 'remove', 'removed', 'undo', 'more', 'export', 'clear', 'clear_sure',
+                    'note', 'note_webkit', 'window', 'back', 'home', 'no_page', 'missing'),
+        'empty': t('log.empty', button=t('log.save')), 'cancel': t('btn.cancel'), 'close': t('image.close'),
+        'and': t('sep.list'), 'macros': macros,
+        'columns': [t('log.date'), t('log.time'), t('log.dish'), t('log.weight') + ' (g)', 'kcal',
+                    *(f'{name} (g)' for _, name in macros)]}}
+
+
+def history_page():
+    """The log on a page of its own, /history (pages/history.py)."""
+    set_language(page_language())
+    st.set_page_config(page_title=f"{t('log.title')} · FoodCal AI", page_icon=':material/restaurant:', layout='wide')
+    st.markdown(theme.CSS + theme.lang_css(), unsafe_allow_html=True)
+    top_bar(log_button=False)
+    st.markdown(theme.header(compact=True), unsafe_allow_html=True)
+    history_view('history_page', history_data(apart=True))
+    st.markdown(theme.footer(), unsafe_allow_html=True)
+
+
+def nutrition_html(rows, total, macros):
+    per_dish = [(r['name'], r['kcal']['mid'] if r['kcal'] else None, r['hidden_kcal']['mid'] if r['hidden_kcal'] else 0)
+                for r in rows]
+    return theme.nutrition_details_panel(total, per_dish, nutrients=macros.get('nutrients'))
 
 
 def nutrition_card(rows, total, macros):
@@ -1195,10 +1250,7 @@ def nutrition_card(rows, total, macros):
     if total is None:
         st.markdown(theme.nutrition_panel(None, None, '', [], empty_nutrition_reason(rows)), unsafe_allow_html=True)
         return
-    per_dish = [(r['name'], r['kcal']['mid'] if r['kcal'] else None, r['hidden_kcal']['mid'] if r['hidden_kcal'] else 0)
-                for r in rows]
-    st.markdown(theme.nutrition_details_panel(total, per_dish, nutrients=macros.get('nutrients')),
-                unsafe_allow_html=True)
+    st.markdown(nutrition_html(rows, total, macros), unsafe_allow_html=True)
 
 
 def side_args():
@@ -1299,7 +1351,7 @@ def side_section(items, rows, key):
     args = side_args() or {}
     error = side.get('error') or args.get('error')
     measured = bool(args) and not error
-    st.markdown('<div class="fc-divider"></div>' +
+    st.markdown(theme.divider() +
                 theme.card_head(t('side.name'), t('chip.measured') if measured else t('chip.optional')),
                 unsafe_allow_html=True)
     if measured:
@@ -1339,22 +1391,36 @@ def side_section(items, rows, key):
             st.rerun()
 
 
-def side_result(items, rows, side, photo):
-    """The side photo with the dishes Gemini found in it, and the grams with and without it."""
-    numbered, unseen = [], []
-    for index, item in enumerate(items, 1):
-        name = dish_name(item)
-        seen = side['boxes'].get(item['detection_id'])
-        if seen:
-            numbered.append({'detection_id': item['detection_id'], 'display_name': name, 'number': index,
-                             'bounding_box': dict(zip(('x_min', 'y_min', 'x_max', 'y_max'), seen['food']))})
+def seen_from_the_side(items, rows, boxes, kind):
+    """What a side photo (kind 'side') or an eye-level one ('profile') shows: the dishes Gemini found in it, numbered as
+    in the list, the table of the grams with and without it as HTML, and a line on the dishes it does not show, or ''."""
+    found, unseen = [], []
+    for number, item in enumerate(items, 1):
+        name, seen = dish_name(item), boxes.get(item['detection_id']) or {}
+        box = seen.get('food') or (seen.get('container') if kind == 'profile' else None)
+        if box:
+            found.append({'detection_id': item['detection_id'], 'display_name': name, 'number': number,
+                          'bounding_box': dict(zip(('x_min', 'y_min', 'x_max', 'y_max'), box))})
         else:
             unseen.append(name)
-    labelled_photo(photo['shown'], photo['size'], numbered, key='side_labels', alt=t('side.name'))
-    why = [(row['name'], note_text(code)) for row in rows for code in row['notes'] if 'side_' in code]
-    st.markdown(theme.side_table(rows, why), unsafe_allow_html=True)  # as wide as the card: the names need the room
+    if kind == 'side':
+        table = theme.side_table(rows, [(row['name'], note_text(code)) for row in rows for code in row['notes']
+                                        if 'side_' in code])
+    else:
+        table = theme.side_table(rows, [(row['name'], note_text(code)) for row in rows for code in row['notes']
+                                        if code.startswith('profile_')], methods=('profile', '3view'),
+                                 col_key='table.with_profile', empty_key='profile.none_measurable',
+                                 note_key='profile.table_note')
+    return found, table, t(kind + '.unseen', names=join(unseen)) if unseen else ''
+
+
+def side_result(items, rows, side, photo, kind='side'):
+    """A side photo with the dishes Gemini found in it, and the grams with and without it."""
+    found, table, unseen = seen_from_the_side(items, rows, side['boxes'], kind)
+    labelled_photo(photo['shown'], photo['size'], found, key=kind + '_labels', alt=t(kind + '.name'))
+    st.markdown(table, unsafe_allow_html=True)  # as wide as the card: the names need the room
     if unseen:
-        st.caption(t('side.unseen', names=join(unseen)))
+        st.caption(unseen)
 
 
 def profile_args():
@@ -1423,9 +1489,9 @@ def profile_section(items, rows, key):
     measured = bool(args) and not error
     is_three_view = measured and any(r.get('volume_method') == '3view' for r in rows)
     chip = t('chip.three_view') if is_three_view else t('chip.profile_measured') if measured else t('chip.optional')
-    st.markdown('<div class="fc-divider"></div>' + theme.card_head(t('profile.name'), chip), unsafe_allow_html=True)
+    st.markdown(theme.divider() + theme.card_head(t('profile.name'), chip), unsafe_allow_html=True)
     if measured:
-        profile_result(items, rows, profile, staged)
+        side_result(items, rows, profile, staged, 'profile')
         if st.button(t('btn.profile_remove'), key='profile_clear_' + tag):
             remove_profile()
         return
@@ -1455,27 +1521,6 @@ def profile_section(items, rows, key):
                        not (consent and key)):
             analyse_profile_photo(items, key)
             st.rerun()
-
-
-def profile_result(items, rows, profile, photo):
-    """The eye-level vertical profile photo with measured dishes and top-only vs multi-view comparison table."""
-    numbered, unseen = [], []
-    for index, item in enumerate(items, 1):
-        name = dish_name(item)
-        seen = profile['boxes'].get(item['detection_id'])
-        box = (seen.get('food') or seen.get('container')) if seen else None
-        if box:
-            numbered.append({'detection_id': item['detection_id'], 'display_name': name, 'number': index,
-                             'bounding_box': dict(zip(('x_min', 'y_min', 'x_max', 'y_max'), box))})
-        else:
-            unseen.append(name)
-    labelled_photo(photo['shown'], photo['size'], numbered, key='profile_labels', alt=t('profile.name'))
-    why = [(row['name'], note_text(code)) for row in rows for code in row['notes'] if code.startswith('profile_')]
-    st.markdown(theme.side_table(rows, why, methods=('profile', '3view'), col_key='table.with_profile',
-                                 empty_key='profile.none_measurable', note_key='profile.table_note'),
-                unsafe_allow_html=True)
-    if unseen:
-        st.caption(t('profile.unseen', names=join(unseen)))
 
 
 def dev_mode():
@@ -1551,20 +1596,22 @@ def profile_caption(args):
               model=profile.get('model'), seconds=profile.get('latency_s'))]
 
 
+def detail_lines(result, total):
+    """How the numbers came about: the card and the model, the range, Gemini's note, the side photos."""
+    notes = localized_notes(result.get('notes'))
+    lines = [recognition_caption(result)]
+    if total is not None:
+        lines.append(t('result.details_range', low=total['low'], high=total['high']))
+    if notes:
+        lines.append(notes)
+    return lines + side_caption(side_args() or {}) + profile_caption(profile_args() or {})
+
+
 def result_footer_expanders(result, total):
     """Collapsible bottom sections on the result page: engineering telemetry and consolidated data/source notes."""
-    notes = localized_notes(result.get('notes'))
     with st.container(key='fc_result_foot'):
         with st.expander(t('result.details_title'), icon=':material/info:'):
-            lines = [recognition_caption(result)]
-            if total is not None:
-                lines.append(t('result.details_range', low=total['low'], high=total['high']))
-            if notes:
-                lines.append(notes)
-            lines += side_caption(side_args() or {})
-            lines += profile_caption(profile_args() or {})
-            body = ''.join(f'<div>{theme.escape(line)}</div>' for line in lines)
-            st.markdown(f'<div class="fc-detail-list">{body}</div>', unsafe_allow_html=True)
+            st.markdown(theme.detail_list(detail_lines(result, total)), unsafe_allow_html=True)
         with st.expander(t('result.source_title'), icon=':material/description:'):
             st.markdown(theme.key_rule(), unsafe_allow_html=True)
             st.caption(t('result.source_body'))
@@ -1593,7 +1640,7 @@ def main():
     set_language(page_language())
     st.set_page_config(page_title=t('page.title'), page_icon=':material/restaurant:', layout='wide')
     st.markdown(theme.CSS + theme.lang_css(), unsafe_allow_html=True)
-    language_picker()
+    top_bar()
     for kept in ('gemini_consent', OWN_KEY):  # keep consent and the typed key while their boxes are not drawn
         if kept in st.session_state:
             st.session_state[kept] = st.session_state[kept]
@@ -1625,8 +1672,10 @@ def main():
         preview = preview_image(raw)
         if total is not None:
             with st.container(key='fc_keep', horizontal=True):
-                log_bar('log_meal', {'lang': language(), 'meal': meal_data(rows), 'words': log_words(
-                    'save', 'saved', 'failed', 'follows', 'when', 'see', 'meals')})
+                log_bar('log_meal', {'lang': language(), 'meal': meal_data(rows),
+                                     'page': kept_page(result, items, rows, total, macros),
+                                     'words': log_words('save', 'saved', 'failed', 'follows', 'numbers_only', 'when', 'see',
+                                                        'meals')})
                 if 'size' in preview:
                     save_button('save_image', picture_data(items, rows, total, macros, preview['size']))
     left, right = st.columns([1.38, 1], gap='medium')
@@ -1639,7 +1688,6 @@ def main():
     with right:
         if result:
             nutrition_card(rows, total, macros)
-            meal_log_card()
         else:
             with st.container(key='fc_start'):
                 start_card(raw, key)

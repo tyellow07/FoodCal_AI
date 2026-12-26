@@ -9,6 +9,8 @@ gatherUsageStats = false
 [client]
 # Hide developer-only toolbar items such as "Deploy" for demo viewers.
 toolbarMode = "viewer"
+# The meal log's page (src/ui/pages/history.py) opens from the app's own button, not from a side menu.
+showSidebarNavigation = false
 
 [theme]
 # Warm off-white + linen gray + deep sage green palette for FoodCal AI.

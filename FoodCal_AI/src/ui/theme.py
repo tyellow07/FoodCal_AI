@@ -30,14 +30,13 @@ CSS = """
 .block-container { padding-top: 2.8rem; padding-bottom: 2.5rem; max-width: 1180px; }
 
 /* Harmonious cards with generous breathing room */
-.st-key-fc_plate, .st-key-fc_recognition, .st-key-fc_start, .st-key-fc_upload, .st-key-fc_guides, .st-key-fc_samples,
-.st-key-fc_log {
+.st-key-fc_plate, .st-key-fc_recognition, .st-key-fc_start, .st-key-fc_upload, .st-key-fc_guides, .st-key-fc_samples {
   background: var(--fc-card); border-radius: 16px !important; border: 1px solid var(--fc-line) !important;
   padding: 1.25rem 1.35rem !important; box-shadow: 0 1px 3px rgba(43,45,42,.03); }
 .st-key-fc_plate [data-testid="stImage"] img { max-height: 62vh; object-fit: contain; border-radius: 12px; }
 
 /* Homepage centred single-column flow */
-.st-key-fc_upload, .st-key-fc_guides, .st-key-fc_samples, .st-key-fc_log, .st-key-fc_home_info, .fc-or {
+.st-key-fc_upload, .st-key-fc_guides, .st-key-fc_samples, .st-key-fc_home_info, .fc-or {
   max-width: 820px; width: 100%; margin-left: auto !important; margin-right: auto !important; }
 .st-key-fc_upload, .st-key-fc_guides, .st-key-fc_samples { padding: 1.45rem 1.6rem 1.35rem !important; }
 .st-key-fc_guides [data-testid="stImage"] img { border-radius: 12px; border: 1px solid var(--fc-line); }
@@ -53,10 +52,7 @@ CSS = """
 .st-key-fc_home_info [data-testid="stExpander"] details,
 .st-key-fc_result_foot [data-testid="stExpander"] details { border: 0; }
 .st-key-fc_result_foot { margin-top: 1.15rem; }
-.st-key-fc_plate, .st-key-fc_log { scroll-margin-top: 4rem; }  /* the fixed bar at the top must not cover it after a scroll */
-[data-testid="stLayoutWrapper"]:has(> .st-key-fc_log:not([data-full])) { display:none; }  /* meal_log.py: no meal logged yet */
-
-[data-testid="stColumn"] .st-key-fc_log { margin-top: 1rem; }
+.st-key-fc_plate { scroll-margin-top: 4rem; }  /* the fixed bar at the top must not cover it after a scroll */
 
 /* Typography */
 .fc-title2 { font-size:20px; font-weight:700; color:var(--fc-ink); line-height:1.35; margin:.2rem 0 .25rem; }
@@ -159,8 +155,10 @@ CSS = """
 .st-key-fc_side_staged .stButton button p,
 .st-key-fc_profile_staged .stButton button p { white-space:normal; line-height:1.3; }
 
-/* Language menu pinned top right */
-.st-key-fc_lang { position:fixed; top:.6rem; right:3.4rem; width:13rem !important; z-index:999991; }
+/* The meal log's button and the language menu, pinned to the top */
+.st-key-fc_top { position:fixed; top:.6rem; right:3.4rem; width:auto !important; gap:.6rem !important; flex-wrap:nowrap !important;
+  justify-content:flex-end; z-index:999991; }
+.st-key-fc_lang { width:13rem !important; }
 .st-key-fc_lang [data-testid="stSelectbox"] [role="group"] { padding-left:1.8rem; background-repeat:no-repeat;
   background-position:.65rem center; background-size:16px;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233F6A4E' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18'/%3E%3Cpath d='M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18'/%3E%3C/svg%3E"); }
@@ -261,6 +259,10 @@ CSS = """
                 font-weight:600; line-height:1.35; background:var(--fc-green-soft); color:var(--fc-green);
                 border:1px solid var(--fc-green-line); white-space:nowrap; }
 .fc-ing-est { font-size:12.5px; color:var(--fc-muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.fc-kept-dish { padding:.8rem 0; border-top:1px solid var(--fc-line); }  /* a logged meal's dishes, to read only */
+.fc-kept-ings { margin:.35rem 0 0 calc(36px + .8rem); }
+.fc-kept-ing { display:flex; justify-content:space-between; align-items:center; gap:.75rem; }
+.fc-kept-ing b { font-size:15px; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .fc-ing-empty { font-size:13.5px; color:var(--fc-muted); padding:.35rem 0 .2rem; line-height:1.5; }
 
 /* Scoped horizontal layouts inside dish group cards (desktop & phone) */
@@ -360,7 +362,8 @@ table.fc-side-table th { white-space:normal; line-height:1.3; vertical-align:bot
 }
 @media (max-width: 640px) {
   .block-container { padding: 2.6rem .85rem 2.2rem !important; }
-  .st-key-fc_lang { top:.5rem; right:3rem; width:13.5rem !important; }
+  .st-key-fc_top { top:.5rem; left:.85rem; right:3rem; gap:.4rem !important; justify-content:space-between; }
+  .st-key-fc_lang { width:13.5rem !important; min-width:0; flex-shrink:1; }
   .fc-title { font-size:24px; }
   .fc-title-compact { font-size:21px; margin-bottom:.65rem; }
   .fc-tagline { font-size:15px; margin:.25rem 0 .85rem; }
@@ -375,7 +378,7 @@ table.fc-side-table th { white-space:normal; line-height:1.3; vertical-align:bot
   .fc-macro-card { padding:.55rem .55rem; display:flex; flex-direction:column; justify-content:space-between; }
   .fc-macro-card .lbl { font-size:13px; white-space:normal; line-height:1.3; }
   .fc-macro-card .val { font-size:clamp(20px, 5.7vw, 22px); }  /* room for "512.5 g" on a 360 px phone */
-  .st-key-fc_plate, .st-key-fc_recognition, .st-key-fc_start, .st-key-fc_samples, .st-key-fc_log { padding:1rem 1rem !important; }
+  .st-key-fc_plate, .st-key-fc_recognition, .st-key-fc_start, .st-key-fc_samples { padding:1rem 1rem !important; }
   .st-key-fc_upload { padding:1.15rem 1.05rem 1rem !important; }
   .st-key-fc_plate [data-testid="stImage"] img { max-height:32vh; }  /* the start button comes after it */
   .fc-title2 { font-size:18px; }
@@ -559,6 +562,26 @@ def ingredient_row_label(name, *, edited=False, added=False, zero=False, est_tex
     elif est_text:
         badge = f'<span class="fc-ing-est">{escape(est_text)}</span>'
     return f'<div class="fc-ing-label"><span class="{cls}">{escape(name)}</span>{badge}</div>'
+
+
+def divider():
+    return '<div class="fc-divider"></div>'
+
+
+def small_print(text):
+    return f'<div class="fc-meta">{escape(text)}</div>' if text else ''
+
+
+def detail_list(lines):
+    return f'<div class="fc-detail-list">{"".join(f"<div>{escape(line)}</div>" for line in lines)}</div>'
+
+
+def kept_dishes(dishes):
+    """The dishes of a logged meal, to read only. dishes: (item_header, [(ingredient_row_label, its grams), ...])."""
+    def one(head, ingredients):
+        lines = ''.join(f'<div class="fc-kept-ing">{label}<b>{escape(grams)}</b></div>' for label, grams in ingredients)
+        return f'<div class="fc-kept-dish">{head}<div class="fc-kept-ings">{lines}</div></div>'
+    return ''.join(one(*dish) for dish in dishes)
 
 
 NUTRIENT_ORDER = ('sat_fat_g', 'sugar_g', 'fiber_g', 'sodium_mg', 'cholesterol_mg', 'potassium_mg', 'calcium_mg',

@@ -37,14 +37,13 @@ CSS = """
 .fc-labels.compact .tag .sub { font-size: 10.5px; }
 """
 
-JS = """
+DRAW_JS = """
 const NS = 'http://www.w3.org/2000/svg';
 const GAP = 7;       // minimum vertical/horizontal gap between neighbouring pills
 const EDGE_X = 16;   // left & right safe margin so borders and drop shadows never clip
 const EDGE_Y = 10;   // top & bottom safe margin so borders and drop shadows never clip
 
-export default function (component) {
-  const { data, parentElement } = component;
+const drawLabels = ({ data, parentElement }) => {  // returns how to stop; history.py draws a logged meal's photo with it too
   const root = parentElement.querySelector('.fc-labels');
   const items = data.items;
   let img = root.querySelector('img');
@@ -309,8 +308,9 @@ export default function (component) {
   watch.observe(root);
   document.fonts.ready.then(layout);  // the names were measured in another font if the page's own came late
   return () => watch.disconnect();
-}
+};
 """
+JS = DRAW_JS + 'export default drawLabels;\n'
 
 # Low-saturation natural palette of the page: sage green, warm wheat, terracotta, slate blue, muted plum, moss teal.
 COLORS = ('#5B8A68', '#C2954B', '#B86852', '#668499', '#8A7296', '#568A84')
@@ -343,11 +343,16 @@ def label_items(items, size):
     return shown
 
 
-def labelled_photo(jpeg, size, items, key, alt=''):
-    """The photo (JPEG bytes; size is what the boxes are measured in) with the names and boxes of items."""
+def label_data(size, items, alt=''):
+    """What drawLabels draws over a photo; size is what the boxes of items are measured in. Only the photo's url is missing."""
     shown = label_items(items, size)
     names = join(item['name'] for item in shown)
+    return {'width': size[0], 'height': size[1], 'items': shown,
+            'alt': f'{alt}: {names}' if alt and names else alt or names}
+
+
+def labelled_photo(jpeg, size, items, key, alt=''):
+    """The photo (JPEG bytes) with the names and boxes of items; see label_data."""
     # Registered on every call, like the corner picker: each Streamlit runtime has its own registry.
     st.components.v2.component('fc_photo_labels', html=HTML, css=CSS, js=JS)(
-        key=key, width='stretch', data={'url': data_url(jpeg), 'width': size[0], 'height': size[1], 'items': shown,
-                                        'alt': f'{alt}: {names}' if alt and names else alt or names})
+        key=key, width='stretch', data={'url': data_url(jpeg), **label_data(size, items, alt)})
